@@ -751,6 +751,23 @@ final class Workspace: ObservableObject {
 
     // MARK: Werkzeuge
 
+    /// Build 108 (Kai): Extrudieren einer Körperfläche mit „Flanken mitziehen“ – wechselt zu „Fläche versetzen“
+    /// mit denselben Flächen und demselben Abstand (Nachbarflächen werden verlängert).
+    func pullFaceWithFlanks() {
+        let faces = model.selectedFaces
+        guard !faces.isEmpty else { return }
+        let value = model.faceValue != 0 ? model.faceValue : (model.lastExtrudeValue ?? 1)
+        model.dropPreview()
+        startCommand(.offsetFace)
+        // Bleibt die Auswahl beim Wechsel erhalten, nicht wieder abwählen
+        for face in faces where !model.selectedFaces.contains(face) {
+            tapped(face: face, edge: nil, region: nil, point: nil)
+        }
+        offsetFaceValue = value
+        updateOffsetFacePreview()
+        model.message = "Fläche versetzen: angrenzende Flächen werden mitgezogen. Wert am Pfeil oder im Feld ändern."
+    }
+
     func activate(_ newTool: ModelTool) {
         // Ein anderes Werkzeug schließt einen offenen Befehl; seine Auswahl geht an das neue Werkzeug
         if command != nil { cancelCommand(keepSelection: true) }

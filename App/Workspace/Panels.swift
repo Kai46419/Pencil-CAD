@@ -807,6 +807,18 @@ struct ParameterCard: View {
                     .font(.callout.weight(.semibold))
                 NumberField(title: "Abstand", value: model.faceValue) { model.setFaceValue($0) }
                 lastValueButton { model.setFaceValue($0) }
+                // Build 108 (Kai): Fläche verschieben und die Nachbarflächen (Flanken) mitziehen statt einen Quader
+                // in Flächenform anzusetzen – z. B. Zahn wird spitzer
+                Button {
+                    workspace.pullFaceWithFlanks()
+                } label: {
+                    ToolLabel("Flanken mitziehen", icon: "sc.offset_face")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
+                .hoverTip("Flanken mitziehen", "Verschiebt die Fläche und verlängert die angrenzenden Flächen mit – "
+                          + "schräge Flanken laufen weiter, statt dass ein gerader Block entsteht (wie „Fläche versetzen“).")
             }
         }
     }
