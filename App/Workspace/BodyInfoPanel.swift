@@ -62,14 +62,28 @@ struct BodyInfoPanel: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if body.isNegative {
+                        Toggle(isOn: Binding(get: { model.bodies.indices.contains(index) && !model.bodies[index].negativeGhostHidden },
+                                             set: { model.setNegativeGhostHidden(!$0, body: index) })) {
+                            Label("Negativteil rot anzeigen", systemImage: "eye")
+                                .font(.callout)
+                        }
+                    }
                     Divider()
                     HStack(spacing: 6) {
                         action("Eigenschaften", "info.circle", openProperties)
                         action("Oberfläche", "paintpalette") { workspace.showsSurfacePalette = true }
                     }
                     HStack(spacing: 6) {
-                        action(body.isHidden ? "Einblenden" : "Ausblenden", body.isHidden ? "eye" : "eye.slash") {
-                            model.setHidden(!body.isHidden, body: index)
+                        if body.isNegative {
+                            action(body.negativeGhostHidden ? "Einblenden" : "Ausblenden",
+                                   body.negativeGhostHidden ? "eye" : "eye.slash") {
+                                model.setNegativeGhostHidden(!body.negativeGhostHidden, body: index)
+                            }
+                        } else {
+                            action(body.isHidden ? "Einblenden" : "Ausblenden", body.isHidden ? "eye" : "eye.slash") {
+                                model.setHidden(!body.isHidden, body: index)
+                            }
                         }
                         Button(role: .destructive) {
                             model.deleteSelected()

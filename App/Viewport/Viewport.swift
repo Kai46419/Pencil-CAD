@@ -1391,7 +1391,7 @@ final class ViewportView: MTKView {
     private func addToolOverlays(to groups: inout [LineGroup], fills: inout [FillGroup]) {
         guard let workspace, let model else { return }
         // Build 109: Negativteile rot durchscheinend (selbst ausgeblendet)
-        let negatives = model.negativeBodyIndices.map { model.bodies[$0].shape }
+        let negatives = model.negativeBodyIndices.filter { !model.bodies[$0].negativeGhostHidden }.map { model.bodies[$0].shape }
         if !negatives.isEmpty, !workspace.sketch.isActive {
             let overlay = BooleanToolOverlay.shared.tools(negatives)
             if !overlay.triangles.isEmpty {

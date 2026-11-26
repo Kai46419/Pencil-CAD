@@ -123,6 +123,8 @@ struct SceneBody {
     /// Build 109 (Kai): Negativteil – wird von jedem Körper abgezogen, der es berührt (auch später gezeichneten);
     /// selbst ausgeblendet und rot durchscheinend gezeigt
     var isNegative = false
+    /// Build 111: rote Darstellung des Negativteils ausgeblendet (nur das geschnittene Teil sichtbar)
+    var negativeGhostHidden = false
 
     var effectiveStandardPart: StandardPartSpec? {
         standardPart ?? StandardPartSpec.recognizedLegacyName(name)
@@ -1499,8 +1501,22 @@ final class ModelStore: ObservableObject {
         refreshHighlight()
     }
 
+    /// Build 111: rote Darstellung eines Negativteils ein-/ausblenden (Schnitt bleibt wirksam)
+    func setNegativeGhostHidden(_ hidden: Bool, body: Int) {
+        guard bodies.indices.contains(body) else { return }
+        bodies[body].negativeGhostHidden = hidden
+        remesh()
+        refreshHighlight()
+        save()
+    }
+
     func setHidden(_ hidden: Bool, body: Int) {
         guard bodies.indices.contains(body) else { return }
+        if bodies[body].isNegative {
+            // Negativteil ist immer ausgeblendet – Ein-/Ausblenden schaltet seine rote Darstellung
+            setNegativeGhostHidden(hidden, body: body)
+            return
+        }
         commitPreview()
         bodies[body].isHidden = hidden
         if hidden {
@@ -2517,6 +2533,7 @@ final class ModelStore: ObservableObject {
         var standardPart: StandardPartSpec?
         /// Negativteil (Build 109); fehlt in älteren Projekten
         var negative: Bool? = nil
+        var negativeGhostHidden: Bool? = nil
     }
 
     private var modelURL: URL? { folder?.appending(path: "model.step") }
@@ -2567,6 +2584,7 @@ final class ModelStore: ObservableObject {
                 body.sheetMetal = meta.sheetMetal
                 body.standardPart = meta.standardPart
                 body.isNegative = meta.negative ?? false
+                body.negativeGhostHidden = meta.negativeGhostHidden ?? false
                 return body
             }
             return SceneBody(shape: shape, name: "Körper \(index + 1)", color: SceneBody.defaultColor)
@@ -2665,7 +2683,8 @@ final class ModelStore: ObservableObject {
                          folder: $0.folder, componentID: $0.componentID,
                          placement: $0.componentID == nil && $0.effectiveStandardPart == nil ? nil : $0.placementValues,
                          material: $0.material, threads: $0.threads, finish: $0.finish, textLabel: $0.textLabel,
-                         sheetMetal: $0.sheetMetal, standardPart: $0.standardPart, negative: $0.isNegative ? true : nil)
+                         sheetMetal: $0.sheetMetal, standardPart: $0.standardPart, negative: $0.isNegative ? true : nil,
+                         negativeGhostHidden: $0.negativeGhostHidden ? true : nil)
             }
             let metaData = try encoder.encode(metas)
             let stepFiles = PCKShape.stepAvailable && modelURL != nil && metaURL != nil
