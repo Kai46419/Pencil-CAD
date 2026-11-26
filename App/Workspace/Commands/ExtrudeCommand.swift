@@ -406,6 +406,23 @@ enum ExtrudeCommand: ModelCommandDriver {
             ws.refreshCommandPreview()
             return true
         }
+        // Build 109 (Kai): gekrümmte Fläche (z. B. abgerundete Ecke) angetippt – Extrudieren geht nur mit ebenen
+        // Flächen; stattdessen mit allen gewählten Flächen zu „Fläche versetzen“ wechseln (Ecke wächst mit)
+        if tap.region == nil, let face = tap.face, model.plane(of: face) == nil, activeID == "profiles" {
+            let planar = faceRefs(cmd)
+            let value = cmd.number(Key.distance, default: 0)
+            ws.cancelCommand()
+            model.resetSelection()
+            ws.startCommand(.offsetFace)
+            for picked in planar + [face] where !model.selectedFaces.contains(picked) {
+                ws.tapped(face: picked, edge: nil, region: nil, point: nil)
+            }
+            if value != 0 { ws.offsetFaceValue = value }
+            ws.updateOffsetFacePreview()
+            model.message = "Gekrümmte Fläche: weiter mit „Fläche versetzen“ – alle gewählten Flächen wachsen gemeinsam, "
+                + "Rundungen bleiben rund."
+            return true
+        }
         let regions = regionRefs(cmd)
         if let region = tap.region {
             if let first = regions.first, first.sketch != region.sketch {
