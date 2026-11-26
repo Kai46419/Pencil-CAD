@@ -120,6 +120,9 @@ struct SceneBody {
     var sheetMetal: SheetBodyInfo? = nil
     /// Eingefügtes Normteil; ältere Projekte werden anhand ihres ISO-Namens erkannt.
     var standardPart: StandardPartSpec? = nil
+    /// Build 109 (Kai): Negativteil – wird von jedem Körper abgezogen, der es berührt (auch später gezeichneten);
+    /// selbst ausgeblendet und rot durchscheinend gezeigt
+    var isNegative = false
 
     var effectiveStandardPart: StandardPartSpec? {
         standardPart ?? StandardPartSpec.recognizedLegacyName(name)
@@ -1909,7 +1912,7 @@ final class ModelStore: ObservableObject {
         let previous = bodies
         // Komponenten: Änderung einer Instanz auf alle übertragen (ModelComponents.swift)
         let synced = syncedComponents(newBodies)
-        bodies = synced.bodies
+        bodies = applyingNegativeParts(synced.bodies, previous: previous)
         if let newSketches { sketches = newSketches }
         if let newConstructions { constructions = newConstructions }
         if let newCanvases { canvases = newCanvases }
@@ -2512,6 +2515,8 @@ final class ModelStore: ObservableObject {
         var sheetMetal: SheetBodyInfo?
         /// Normteilangaben; fehlt in Projekten vor Build 24.
         var standardPart: StandardPartSpec?
+        /// Negativteil (Build 109); fehlt in älteren Projekten
+        var negative: Bool? = nil
     }
 
     private var modelURL: URL? { folder?.appending(path: "model.step") }
@@ -2561,6 +2566,7 @@ final class ModelStore: ObservableObject {
                 body.textLabel = meta.textLabel
                 body.sheetMetal = meta.sheetMetal
                 body.standardPart = meta.standardPart
+                body.isNegative = meta.negative ?? false
                 return body
             }
             return SceneBody(shape: shape, name: "Körper \(index + 1)", color: SceneBody.defaultColor)
@@ -2659,7 +2665,7 @@ final class ModelStore: ObservableObject {
                          folder: $0.folder, componentID: $0.componentID,
                          placement: $0.componentID == nil && $0.effectiveStandardPart == nil ? nil : $0.placementValues,
                          material: $0.material, threads: $0.threads, finish: $0.finish, textLabel: $0.textLabel,
-                         sheetMetal: $0.sheetMetal, standardPart: $0.standardPart)
+                         sheetMetal: $0.sheetMetal, standardPart: $0.standardPart, negative: $0.isNegative ? true : nil)
             }
             let metaData = try encoder.encode(metas)
             let stepFiles = PCKShape.stepAvailable && modelURL != nil && metaURL != nil

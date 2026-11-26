@@ -187,6 +187,11 @@ private struct WorkspaceContent: View {
                                 // Build 81 (Kai): Oberfläche nur noch über den Knopf in der rechten Leiste
                                 BodySurfacePalette(model: model)
                                     .transition(.opacity.combined(with: .move(edge: .trailing)))
+                            } else if panel == nil, workspace.tool == .select, model.selectedBodies.count == 1,
+                                      let index = model.selectedBodies.first, model.bodies.indices.contains(index) {
+                                // Build 109 (Kai): Körper gewählt → Infofenster kommt immer wieder (BodyInfoPanel.swift)
+                                BodyInfoPanel(workspace: workspace, model: model, index: index) { panel = .properties }
+                                    .transition(.opacity.combined(with: .move(edge: .trailing)))
                             }
                             RightRail(workspace: workspace, sketch: sketch, panel: $panel, screenshot: takeScreenshot)
                         }

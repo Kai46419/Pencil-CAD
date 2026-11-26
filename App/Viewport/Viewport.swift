@@ -1390,6 +1390,15 @@ final class ViewportView: MTKView {
     /// Bohrungen, angetippte Konstruktionspunkte und -kanten, Druckprüfung (Überhang rot, dünne Wände orange).
     private func addToolOverlays(to groups: inout [LineGroup], fills: inout [FillGroup]) {
         guard let workspace, let model else { return }
+        // Build 109: Negativteile rot durchscheinend (selbst ausgeblendet)
+        let negatives = model.negativeBodyIndices.map { model.bodies[$0].shape }
+        if !negatives.isEmpty, !workspace.sketch.isActive {
+            let overlay = BooleanToolOverlay.shared.tools(negatives)
+            if !overlay.triangles.isEmpty {
+                fills.append(FillGroup(triangles: overlay.triangles, color: SIMD4<Float>(0.92, 0.22, 0.24, 0.18)))
+            }
+            groups.append(LineGroup(polylines: overlay.lines, color: SIMD3<Float>(0.86, 0.16, 0.2), width: 1.2, onTop: false))
+        }
         switch workspace.tool {
         case .meshSculpt:
             addSculptOverlay(to: &groups)
