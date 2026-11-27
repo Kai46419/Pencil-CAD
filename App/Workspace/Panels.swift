@@ -2284,7 +2284,6 @@ struct LayersPanel: View {
     private func bodyRow(_ index: Int) -> some View {
         let item = model.bodies[index]
         let isSelected = model.selectedBodies.contains(index) || model.selectedBody == index
-        let sketch = sourceSketch(of: index)
         let hidden = item.isNegative ? item.negativeGhostHidden : item.isHidden
         return HStack(spacing: 8) {
             if picksBodies {
@@ -2314,22 +2313,14 @@ struct LayersPanel: View {
                             .foregroundStyle(.orange)
                     }
                 }
-                Text(item.isNegative ? "Negativteil" : item.sheetMetal != nil ? "Blechteil"
-                     : sketch.map { "aus \(model.sketches[$0].name)" } ?? "ohne Skizze")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                if item.isNegative || item.sheetMetal != nil {
+                    Text(item.isNegative ? "Negativteil" : "Blechteil")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: 0)
-            if let sketch {
-                linkButton("pencil", tint: .blue, tip: "Skizze auswählen") {
-                    setFolder("sketches", open: true)
-                    model.selectSketch(sketch)
-                    model.message = "\(model.sketches[sketch].name) ausgewählt – doppelt antippen öffnet sie zum Bearbeiten."
-                }
-            } else {
-                Color.clear.frame(width: 44, height: 44)
-            }
             eye(!hidden) { model.setHidden(!hidden, body: index) }
         }
         .frame(minHeight: 50)
@@ -2399,7 +2390,6 @@ struct LayersPanel: View {
     /// Skizze: Name, Verwendung, Körper-Knopf, Bearbeiten, Auge; antippen wählt ihre Bereiche.
     private func sketchRow(_ index: Int) -> some View {
         let item = model.sketches[index]
-        let bodies = derivedBodies(of: index)
         return HStack(spacing: 8) {
             Group {
                 if showsThumbnails {
@@ -2417,24 +2407,8 @@ struct LayersPanel: View {
                     .font(.body)
                     .lineLimit(1)
                     .foregroundStyle(item.isHidden ? Color.secondary : Color.primary)
-                Text(bodies.isEmpty ? "noch nicht benutzt"
-                     : "→ " + bodies.prefix(2).map { model.bodies[$0].name }.joined(separator: ", ")
-                       + (bodies.count > 2 ? " …" : ""))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
             }
             Spacer(minLength: 0)
-            if !bodies.isEmpty {
-                linkButton("cube", tint: .indigo, tip: bodies.count == 1 ? "Körper auswählen" : "Körper auswählen (\(bodies.count))") {
-                    setFolder("solids", open: true)
-                    if workspace.tool != .select { workspace.activate(.select) }
-                    model.resetSelection()
-                    for body in bodies { model.toggleBody(body) }
-                }
-            } else {
-                Color.clear.frame(width: 44, height: 44)
-            }
             Button {
                 workspace.editSketch(index)
             } label: {
