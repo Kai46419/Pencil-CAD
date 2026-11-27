@@ -111,7 +111,7 @@ struct AIPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 Button {
-                    speech.toggle()
+                    speech.toggle(keeping: prompt)
                 } label: {
                     Image(systemName: speech.isRecording ? "stop.fill" : "mic.fill")
                         .font(.system(size: 26, weight: .semibold))
@@ -146,7 +146,7 @@ struct AIPanel: View {
                 .accessibilityLabel("Senden")
             }
             if speech.isRecording {
-                Label("Höre zu … zum Beenden auf ■ tippen", systemImage: "waveform")
+                Label("Höre zu … Pausen sind kein Problem – zum Beenden auf ■ tippen", systemImage: "waveform")
                     .font(.caption)
                     .foregroundStyle(.red)
             }

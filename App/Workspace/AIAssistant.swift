@@ -42,6 +42,21 @@ enum AIKeychain {
 
 // MARK: Spracheingabe
 
+/// Aktuelle Erkennungsanfrage, aus dem Audio-Thread erreichbar (wird nach jeder Pause ersetzt)
+private final class SpeechRequestBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: SFSpeechAudioBufferRecognitionRequest?
+
+    func set(_ request: SFSpeechAudioBufferRecognitionRequest?) {
+        lock.lock(); current = request; lock.unlock()
+    }
+
+    func append(_ buffer: AVAudioPCMBuffer) {
+        lock.lock(); let request = current; lock.unlock()
+        request?.append(buffer)
+    }
+}
+
 @MainActor
 final class AISpeechInput: ObservableObject {
     @Published var text = ""
@@ -52,9 +67,24 @@ final class AISpeechInput: ObservableObject {
     private let engine = AVAudioEngine()
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
+    /// Build 118 (Kai): schon gesprochener Text vor einer Pause. Die Erkennung fängt nach einer Pause (bzw. bei
+    /// langem Sprechen) intern neu an – der bisherige Text wird hier festgehalten und vorne angehängt.
+    private var committed = ""
+    private var lastPartial = ""
+    private var userStopped = false
+    private var emptyRounds = 0
+    private let box = SpeechRequestBox()
 
-    func toggle() {
-        isRecording ? stop() : start()
+    /// Vorhandener Text im Feld bleibt stehen; Neues wird angehängt
+    private var keep = ""
+
+    func toggle(keeping existing: String = "") {
+        if isRecording {
+            stop()
+        } else {
+            keep = existing.trimmingCharacters(in: .whitespacesAndNewlines)
+            start()
+        }
     }
 
     func start() {
@@ -83,37 +113,90 @@ final class AISpeechInput: ObservableObject {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
-            let request = SFSpeechAudioBufferRecognitionRequest()
-            request.shouldReportPartialResults = true
-            if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
-            self.request = request
             let input = engine.inputNode
             input.removeTap(onBus: 0)
+            let box = self.box
             input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
-                request.append(buffer)
+                // Puffer an die jeweils aktuelle Anfrage (wird nach einer Pause erneuert)
+                box.append(buffer)
             }
             engine.prepare()
             try engine.start()
-            text = ""
+            committed = keep
+            text = committed
+            lastPartial = ""
+            userStopped = false
+            emptyRounds = 0
             isRecording = true
-            task = recognizer.recognitionTask(with: request) { result, failure in
-                Task { @MainActor in
-                    if let result { self.text = result.bestTranscription.formattedString }
-                    if failure != nil || (result?.isFinal ?? false) { self.stop() }
-                }
-            }
+            startTask()
         } catch {
             self.error = "Aufnahme fehlgeschlagen: \(error.localizedDescription)"
             stop()
         }
     }
 
+    /// Neue Erkennungsrunde; der bisherige Text bleibt in `committed`.
+    private func startTask() {
+        guard let recognizer else { return }
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        request.addsPunctuation = true
+        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        self.request = request
+        box.set(request)
+        lastPartial = ""
+        task = recognizer.recognitionTask(with: request) { [weak self] result, failure in
+            Task { @MainActor in
+                guard let self, self.isRecording else { return }
+                if let result {
+                    let partial = result.bestTranscription.formattedString
+                    // Interner Neubeginn nach einer Pause: neuer Text ist kein Fortsetzen des alten
+                    if !self.lastPartial.isEmpty, !partial.hasPrefix(String(self.lastPartial.prefix(8))),
+                       partial.count < self.lastPartial.count {
+                        self.commit(self.lastPartial)
+                    }
+                    self.lastPartial = partial
+                    self.text = self.joined(partial)
+                }
+                if failure != nil || (result?.isFinal ?? false) {
+                    // Runde zu Ende (Pause, Zeitlimit): Text sichern und weiter zuhören, bis ■ gedrückt wird
+                    self.emptyRounds = self.lastPartial.isEmpty ? self.emptyRounds + 1 : 0
+                    if self.emptyRounds >= 4 {
+                        // Lange nichts erkannt (oder Erkennung meldet nur Fehler): Aufnahme beenden
+                        self.stop()
+                        return
+                    }
+                    self.commit(self.lastPartial)
+                    self.lastPartial = ""
+                    self.text = self.committed
+                    self.request?.endAudio()
+                    self.task = nil
+                    if !self.userStopped { self.startTask() }
+                }
+            }
+        }
+    }
+
+    private func commit(_ partial: String) {
+        let trimmed = partial.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        committed = committed.isEmpty ? trimmed : committed + " " + trimmed
+    }
+
+    private func joined(_ partial: String) -> String {
+        committed.isEmpty ? partial : (partial.isEmpty ? committed : committed + " " + partial)
+    }
+
     func stop() {
+        userStopped = true
         guard isRecording || task != nil else { return }
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
+        // Zuletzt Erkanntes behalten
+        text = joined(lastPartial)
         request?.endAudio()
-        task?.cancel()
+        box.set(nil)
+        task?.finish()
         task = nil
         request = nil
         isRecording = false
