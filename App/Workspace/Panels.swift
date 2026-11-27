@@ -1935,6 +1935,8 @@ struct LayersPanel: View {
     @State private var filter: LayerFilter = .all
     /// Auswählen-Modus des Ordners „Körper“: Häkchen vor jedem Körper, Antippen nimmt hinzu bzw. heraus
     @State private var picksBodies = false
+    /// Build 112: Miniaturen statt Symbolen (Schalter neben dem Filter)
+    @AppStorage("layers.thumbnails") private var showsThumbnails = false
 
     enum LayerFilter: String, CaseIterable, Identifiable {
         case all = "Alle"
@@ -1952,25 +1954,30 @@ struct LayersPanel: View {
 
     var body: some View {
         // Kopf wie der SolidCraft-Browser: „Browser · N Körper“
-        SidePanelFrame(title: model.bodies.count == 1 ? "Browser · 1 Körper" : "Browser · \(model.bodies.count) Körper",
-                       close: close) {
-            Picker("Filter", selection: $filter) {
-                ForEach(LayerFilter.allCases) { Text($0.rawValue).tag($0) }
+        // Build 112 (Kai): größeres Ebenenfenster, nur Körper/Skizzen/Konstruktion im Baum, Projekt-Kram unten
+        SidePanelFrame(title: "Ebenen", close: close, width: 360, maxHeight: 640) {
+            HStack(spacing: 8) {
+                Picker("Filter", selection: $filter) {
+                    ForEach([LayerFilter.all, .bodies, .sketches]) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Button {
+                    showsThumbnails.toggle()
+                } label: {
+                    Image(systemName: showsThumbnails ? "photo.fill" : "photo")
+                        .font(.system(size: 17))
+                        .foregroundStyle(showsThumbnails ? Color.white : Color.accentColor)
+                        .frame(width: 40, height: 32)
+                        .background(showsThumbnails ? Color.accentColor : Color(.secondarySystemBackground),
+                                    in: RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                .hoverTip("Miniaturen", "Körper und Skizzen als kleines Vorschaubild zeigen.")
             }
-            .pickerStyle(.segmented)
-            .controlSize(.small)
             .padding(.bottom, 4)
-            folder("root", title: projectName, systemImage: "cube.transparent", visible: nil) {
-                if filter == .all {
-                    folder("settings", title: "Dokumenteinstellungen", systemImage: "gearshape", visible: nil) {
-                        unitsRow
-                    }
-                    // Variablen des Projekts (SolidCraft „Parameter (n)“): antippen öffnet die Liste
-                    variablesRow
-                    folder("origin", title: "Ursprung", systemImage: "move.3d", visible: workspace.showsOrigin,
-                           toggle: { workspace.showsOrigin.toggle() }, hasChildren: false) {
-                        EmptyView()
-                    }
+            Group {
+                if filter == .all || filter == .bodies {
+                    bodiesFolder
                 }
                 if filter == .all || filter == .sketches {
                     // Genau ein Ordner „Skizzen“: Skizze 1, 2 … direkt darin (Kai, keine Ebenen-Zwischenstufe)
@@ -1981,10 +1988,6 @@ struct LayersPanel: View {
                             sketchEntry(index)
                         }
                     }
-                }
-                if filter == .all || filter == .bodies {
-                    bodiesFolder
-                    sheetsFolder
                 }
                 if filter == .construction || (filter == .all && !model.constructions.isEmpty) {
                     // Hilfsebenen, -achsen und -punkte; im Filter „Konstruktion“ auch leer (blass)
@@ -2006,6 +2009,19 @@ struct LayersPanel: View {
                            toggle: { model.setCanvasesHidden(model.showsCanvases) }) {
                         ForEach(model.canvases) { canvas in
                             canvasRow(canvas)
+                        }
+                    }
+                }
+                if filter == .all {
+                    // Projekt-Einstellungen unten und zugeklappt (vorher oben im Baum)
+                    folder("project", title: "Projekt · \(projectName)", systemImage: "gearshape", visible: nil) {
+                        folder("settings", title: "Dokumenteinstellungen", systemImage: "gearshape", visible: nil) {
+                            unitsRow
+                        }
+                        variablesRow
+                        folder("origin", title: "Ursprung", systemImage: "move.3d", visible: workspace.showsOrigin,
+                               toggle: { workspace.showsOrigin.toggle() }, hasChildren: false) {
+                            EmptyView()
                         }
                     }
                 }
@@ -2068,7 +2084,7 @@ struct LayersPanel: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
-                    .frame(width: 16, height: 30)
+                    .frame(width: 22, height: 44)
                     .opacity(expandable ? 1 : 0)
                 if let visible, let toggle {
                     eye(visible, action: toggle)
@@ -2081,7 +2097,8 @@ struct LayersPanel: View {
                         .frame(width: 20)
                 }
                 Text(title)
-                    .fontWeight(id == "root" ? .semibold : .regular)
+                    .font(.body)
+                    .fontWeight(["solids", "sketches", "constructions"].contains(id) ? .semibold : .regular)
                     .lineLimit(1)
                     .foregroundStyle(visible == false || isEmpty ? Color.secondary : Color.primary)
                 if isEmpty {
@@ -2153,7 +2170,7 @@ struct LayersPanel: View {
     /// Genau ein Ordner „Körper“ mit allen Volumenkörpern (Kai: keine doppelten oder verschachtelten Ordner),
     /// darüber „Auswählen“ und – ab zwei gewählten Körpern – Vereinigen, Subtrahieren, Schneiden.
     private var bodiesFolder: some View {
-        let all = solidIndices
+        let all = Array(model.bodies.indices)
         let anyVisible = all.contains { !model.bodies[$0].isHidden }
         return folder("solids", title: "Körper", systemImage: "folder", badge: "cube.fill", tint: .indigo,
                       count: all.count, visible: all.isEmpty ? nil : anyVisible,
@@ -2226,55 +2243,96 @@ struct LayersPanel: View {
     private func eye(_ visible: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: visible ? "eye" : "eye.slash")
+                .font(.system(size: 19))
                 .foregroundStyle(.secondary)
-                .frame(width: 30, height: 30)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .hoverTip(visible ? "Ausblenden" : "Einblenden")
     }
 
-    /// Körper: Farbe, Name, Auge; antippen wählt ihn.
+    /// Build 112: Skizze, aus der ein Körper entstanden ist (auch wenn er in einem Ordner liegt)
+    private func sourceSketch(of index: Int) -> Int? {
+        guard model.bodies.indices.contains(index), let id = model.bodies[index].sketchID else { return nil }
+        return model.sketches.firstIndex { $0.id == id }
+    }
+
+    /// Build 112: Körper, die aus einer Skizze entstanden sind
+    private func derivedBodies(of sketch: Int) -> [Int] {
+        guard model.sketches.indices.contains(sketch) else { return [] }
+        let id = model.sketches[sketch].id
+        return model.bodies.indices.filter { model.bodies[$0].sketchID == id }
+    }
+
+    /// Farbiger Querverweis-Knopf (Skizze ↔ Körper)
+    private func linkButton(_ systemImage: String, tint: Color, tip: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 40, height: 36)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 9))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverTip(tip)
+    }
+
+    /// Körper: Farbe, Name, Herkunft, Skizzen-Knopf, Auge; antippen wählt ihn.
     private func bodyRow(_ index: Int) -> some View {
         let item = model.bodies[index]
         let isSelected = model.selectedBodies.contains(index) || model.selectedBody == index
-        return HStack(spacing: 6) {
+        let sketch = sourceSketch(of: index)
+        let hidden = item.isNegative ? item.negativeGhostHidden : item.isHidden
+        return HStack(spacing: 8) {
             if picksBodies {
                 pickMark(index)
             }
-            eye(!item.isHidden) { model.setHidden(!item.isHidden, body: index) }
-            // Komponente (verknüpfte Kopien) mit eigenem Symbol
-            // Textkörper mit Textsymbol (SketchTextEdit.swift)
-            Image(systemName: item.browserSymbol)
-                .foregroundStyle(Color(item.displayColor))
-                .frame(width: 20)
-            Text(item.name)
-                .lineLimit(1)
-                .foregroundStyle(item.isHidden ? Color.secondary : Color.primary)
-            if isBooleanTarget(index) {
-                Text("Ziel")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.orange)
+            Group {
+                if showsThumbnails {
+                    LayerThumbnail(drawing: LayerThumbnailCache.shared.body(item.shape),
+                                   color: item.isNegative ? Color.red : Color(item.displayColor))
+                } else {
+                    Image(systemName: item.isNegative ? "cube.transparent" : item.browserSymbol)
+                        .font(.system(size: 18))
+                        .foregroundStyle(item.isNegative ? Color.red : Color(item.displayColor))
+                        .frame(width: 24)
+                }
             }
-            Spacer(minLength: 0)
-            // Stift neben dem Körper (Kai): Export als 3MF oder STL mit einem Tippen
-            Menu {
-                ForEach([ExportFormat.threeMF, .stl]) { format in
-                    Button {
-                        export(format, [index], item.name)
-                    } label: {
-                        Label("Als \(format.rawValue) exportieren – \(format.subtitle)", systemImage: format.systemImage)
+            .opacity(hidden ? 0.45 : 1)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 4) {
+                    Text(item.name)
+                        .font(.body)
+                        .lineLimit(1)
+                        .foregroundStyle(hidden ? Color.secondary : Color.primary)
+                    if isBooleanTarget(index) {
+                        Text("Ziel")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.orange)
                     }
                 }
-            } label: {
-                Image(systemName: "pencil.circle")
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 30, height: 30)
-                    .contentShape(Rectangle())
+                Text(item.isNegative ? "Negativteil" : item.sheetMetal != nil ? "Blechteil"
+                     : sketch.map { "aus \(model.sketches[$0].name)" } ?? "ohne Skizze")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .buttonStyle(.plain)
-            .hoverTip("Als 3MF oder STL exportieren")
+            Spacer(minLength: 0)
+            if let sketch {
+                linkButton("pencil", tint: .blue, tip: "Skizze auswählen") {
+                    setFolder("sketches", open: true)
+                    model.selectSketch(sketch)
+                    model.message = "\(model.sketches[sketch].name) ausgewählt – doppelt antippen öffnet sie zum Bearbeiten."
+                }
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
+            eye(!hidden) { model.setHidden(!hidden, body: index) }
         }
+        .frame(minHeight: 50)
         .padding(.horizontal, 4)
         .background(isSelected ? Color.accentColor.opacity(0.15) : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8))
@@ -2338,28 +2396,59 @@ struct LayersPanel: View {
             .padding(.top, 8)
     }
 
-    /// Skizze: antippen wählt ihre Bereiche, Stift öffnet sie, Auge blendet sie aus.
+    /// Skizze: Name, Verwendung, Körper-Knopf, Bearbeiten, Auge; antippen wählt ihre Bereiche.
     private func sketchRow(_ index: Int) -> some View {
         let item = model.sketches[index]
-        return HStack(spacing: 6) {
-            eye(!item.isHidden) { model.setSketchHidden(!item.isHidden, sketch: index) }
-            Image(systemName: "pencil.and.outline")
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 20)
-            Text(item.name)
-                .lineLimit(1)
-                .foregroundStyle(item.isHidden ? Color.secondary : Color.primary)
+        let bodies = derivedBodies(of: index)
+        return HStack(spacing: 8) {
+            Group {
+                if showsThumbnails {
+                    LayerThumbnail(drawing: LayerThumbnailCache.shared.sketch(item), color: .accentColor)
+                } else {
+                    Image(systemName: "pencil.and.outline")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 24)
+                }
+            }
+            .opacity(item.isHidden ? 0.45 : 1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.name)
+                    .font(.body)
+                    .lineLimit(1)
+                    .foregroundStyle(item.isHidden ? Color.secondary : Color.primary)
+                Text(bodies.isEmpty ? "noch nicht benutzt"
+                     : "→ " + bodies.prefix(2).map { model.bodies[$0].name }.joined(separator: ", ")
+                       + (bodies.count > 2 ? " …" : ""))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 0)
+            if !bodies.isEmpty {
+                linkButton("cube", tint: .indigo, tip: bodies.count == 1 ? "Körper auswählen" : "Körper auswählen (\(bodies.count))") {
+                    setFolder("solids", open: true)
+                    if workspace.tool != .select { workspace.activate(.select) }
+                    model.resetSelection()
+                    for body in bodies { model.toggleBody(body) }
+                }
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
             Button {
                 workspace.editSketch(index)
             } label: {
-                Image(systemName: "pencil")
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 18))
                     .foregroundStyle(Color.accentColor)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 40, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .hoverTip("Skizze bearbeiten", "Öffnet die Skizze zum Zeichnen und Ändern.")
+            eye(!item.isHidden) { model.setSketchHidden(!item.isHidden, sketch: index) }
         }
+        .frame(minHeight: 50)
         .padding(.horizontal, 4)
         .background(model.selectedRegions.first?.sketch == index ? Color.accentColor.opacity(0.15) : Color.clear,
                     in: RoundedRectangle(cornerRadius: 8))
@@ -2474,14 +2563,25 @@ struct LayersPanel: View {
 struct SidePanelFrame<Content: View>: View {
     let title: String
     let close: () -> Void
+    var width: CGFloat = 280
+    var maxHeight: CGFloat = 460
     @ViewBuilder let content: Content
+
+    init(title: String, close: @escaping () -> Void, width: CGFloat = 280, maxHeight: CGFloat = 460,
+         @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.close = close
+        self.width = width
+        self.maxHeight = maxHeight
+        self.content = content()
+    }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
             panel(list)
             panel(ScrollView { list })
         }
-        .frame(maxHeight: 460, alignment: .top)
+        .frame(maxHeight: maxHeight, alignment: .top)
     }
 
     private var list: some View {
@@ -2510,7 +2610,7 @@ struct SidePanelFrame<Content: View>: View {
         }
         .font(.callout)
         .padding(14)
-        .frame(width: 280)
+        .frame(width: width)
         .floatingPanel()
     }
 }
