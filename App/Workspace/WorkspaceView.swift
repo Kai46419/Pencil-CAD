@@ -27,6 +27,8 @@ private struct WorkspaceContent: View {
     let close: () -> Void
 
     @State private var openGroup: ToolGroup?
+    /// Build 115: KI-Schnittstelle (Claude-API)
+    @State private var showsAI = false
     @State private var panel: SidePanel?
     @State private var isRenaming = false
     @State private var newName = ""
@@ -327,6 +329,7 @@ private struct WorkspaceContent: View {
         }
         .quickLookPreview($arPreview)
         .sheet(isPresented: $workspace.showsCommandSearch) { CommandSearchSheet(workspace: workspace) }
+        .sheet(isPresented: $showsAI) { AIPanel(workspace: workspace, model: model) }
         .sheet(item: $meshImportFile) { file in
             MeshImportSheet(file: file) { options in
                 model.importMesh(file, options: options) { workspace.send(.fitAll) }
@@ -461,6 +464,22 @@ private struct WorkspaceContent: View {
             .keyboardShortcut("k", modifiers: .command)
             .accessibilityLabel("Befehl suchen")
             .hoverTip("Befehl suchen", "Jedes Werkzeug per Name finden. Mit Tastatur: ⌘K, Eingabe startet den ersten Treffer.")
+            Divider()
+                .frame(height: 20)
+            Button {
+                showsAI = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                    Text("KI")
+                        .font(.callout.weight(.semibold))
+                }
+                .foregroundStyle(Color.purple)
+                .padding(.horizontal, 8)
+                .frame(height: Theme.barHeight)
+            }
+            .accessibilityLabel("KI-Assistent")
+            .hoverTip("KI-Assistent", "Per Sprache oder Text konstruieren (Claude-API).")
             Divider()
                 .frame(height: 20)
             Menu {
