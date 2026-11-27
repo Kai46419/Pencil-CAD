@@ -73,6 +73,9 @@ final class AISpeechInput: ObservableObject {
     private var lastPartial = ""
     private var userStopped = false
     private var emptyRounds = 0
+    /// Build 119: Nummer der aktuellen Erkennungsrunde – Rückmeldungen alter Runden (z. B. ihr Abbruch nach dem
+    /// Neustart) werden ignoriert, sonst startete die Erkennung mehrfach neu und hörte dann ganz auf
+    private var round = 0
     private let box = SpeechRequestBox()
 
     /// Vorhandener Text im Feld bleibt stehen; Neues wird angehängt
@@ -145,9 +148,11 @@ final class AISpeechInput: ObservableObject {
         self.request = request
         box.set(request)
         lastPartial = ""
+        round += 1
+        let myRound = round
         task = recognizer.recognitionTask(with: request) { [weak self] result, failure in
             Task { @MainActor in
-                guard let self, self.isRecording else { return }
+                guard let self, self.isRecording, myRound == self.round else { return }
                 if let result {
                     let partial = result.bestTranscription.formattedString
                     // Interner Neubeginn nach einer Pause: neuer Text ist kein Fortsetzen des alten
@@ -171,7 +176,12 @@ final class AISpeechInput: ObservableObject {
                     self.text = self.committed
                     self.request?.endAudio()
                     self.task = nil
-                    if !self.userStopped { self.startTask() }
+                    if !self.userStopped {
+                        // kurz warten, damit die alte Runde sauber zu Ende ist
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                            if self.isRecording, !self.userStopped, myRound == self.round { self.startTask() }
+                        }
+                    }
                 }
             }
         }

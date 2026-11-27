@@ -121,11 +121,27 @@ struct AIPanel: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(speech.isRecording ? "Aufnahme beenden" : "Sprechen")
-                TextField("z. B. „Quader 40 mal 20 mal 10, in die Mitte eine 6er Bohrung durch“", text: $prompt,
-                          axis: .vertical)
-                    .lineLimit(2...5)
-                    .padding(10)
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                Group {
+                    if speech.isRecording {
+                        // Build 119: beim Sprechen mitlaufende Anzeige, scrollt immer zum Ende (vorher wurde nach
+                        // 5 Zeilen nichts Neues mehr sichtbar)
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                Text(prompt.isEmpty ? "…" : prompt)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .id("end")
+                            }
+                            .frame(minHeight: 60, maxHeight: 220)
+                            .onChange(of: prompt) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
+                        }
+                    } else {
+                        TextField("z. B. „Quader 40 mal 20 mal 10, in die Mitte eine 6er Bohrung durch“", text: $prompt,
+                                  axis: .vertical)
+                            .lineLimit(2...10)
+                    }
+                }
+                .padding(10)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
                 Button {
                     send()
                 } label: {
