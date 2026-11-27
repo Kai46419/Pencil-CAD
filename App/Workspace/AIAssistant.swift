@@ -130,7 +130,7 @@ struct AIToolCall {
 
 enum ClaudeClient {
     static let modelKey = "ai.model"
-    static let defaultModel = "claude-sonnet-5-5"
+    static let defaultModel = "claude-opus-5-5"
 
     static var model: String {
         let stored = UserDefaults.standard.string(forKey: modelKey) ?? ""
