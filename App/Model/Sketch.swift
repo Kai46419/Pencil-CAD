@@ -2835,6 +2835,22 @@ final class SketchController: ObservableObject {
             constraints.contains { $0.kind == .dimension && Set($0.entities) == entitiesInvolved }
         }
 
+        // Build 114 (Kai): ganze Figur gewählt (z. B. Rechteck mit Konstruktionskreuz) – Breite/Höhe bzw.
+        // Durchmesser der einen Hauptform zeigen und änderbar machen
+        if points.isEmpty, curves.count > 1 {
+            let main = Set(curves.map(\.entity)).filter { !construction.contains($0) }
+            if main.count == 1, let entity = main.first, entities.indices.contains(entity) {
+                switch entities[entity] {
+                case .rectangle, .circle, .ellipse, .regularPolygon:
+                    let fixed = fixedKinds(of: entity)
+                    return Self.dimensions(of: entities[entity], editable: true)
+                        .filter { !fixed.contains($0.kind) }
+                        .map { $0.tagged("s\(entity)-\($0.kind)", .entity(entity)) }
+                default:
+                    break
+                }
+            }
+        }
         switch (points.count, curves.count) {
         case (0, 1):
             let ref = curves[0]
