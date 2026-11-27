@@ -93,17 +93,20 @@ private struct HoverTipBubble: View {
     }
 
     private var bubble: some View {
+        // Build 117 (Kai): feste Breite bei Erklärtext – vorher bekam der Text unter .fixedSize() keine Breite
+        // vorgegeben, lief über den Rahmen hinaus und wurde unten abgeschnitten
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
                 .font(.footnote.weight(.semibold))
+                .fixedSize(horizontal: detail == nil, vertical: true)
             if let detail {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: 260, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: detail == nil ? nil : min(280, max(bounds.width - 2 * margin - 20, 160)), alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .floatingSurface(in: RoundedRectangle(cornerRadius: Theme.Radius.label, style: .continuous), elevation: .overlay)
