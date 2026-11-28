@@ -223,7 +223,13 @@ struct AIToolCall {
 
 enum ClaudeClient {
     static let modelKey = "ai.model"
-    static let defaultModel = "claude-opus-5-5"
+    static let defaultModel = "claude-sonnet-5-5"
+    /// Auswahl im Zahnrad-Menü (Build 120)
+    static let choices: [(id: String, label: String)] = [
+        ("claude-sonnet-5-5", "Sonnet 5.5 – schnell, günstig (empfohlen)"),
+        ("claude-opus-5-5", "Opus 5.5 – gründlicher, teurer"),
+        ("claude-haiku-5-5", "Haiku 5.5 – am schnellsten, einfache Befehle")
+    ]
 
     static var model: String {
         let stored = UserDefaults.standard.string(forKey: modelKey) ?? ""

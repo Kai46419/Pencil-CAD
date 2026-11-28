@@ -94,13 +94,21 @@ struct AIPanel: View {
                      + "im Schlüsselbund dieses iPads gespeichert. Jede Anfrage wird über dein Konto abgerechnet.")
             }
             Section {
-                TextField(ClaudeClient.defaultModel, text: $modelName)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                // Build 120 (Kai): Auswahl statt Textfeld (das leere Feld sah gesperrt aus)
+                Picker("Modell", selection: Binding(
+                    get: { modelName.isEmpty ? ClaudeClient.defaultModel : modelName },
+                    set: { modelName = $0 == ClaudeClient.defaultModel ? "" : $0 })) {
+                    ForEach(ClaudeClient.choices, id: \.id) { choice in
+                        Text(choice.label).tag(choice.id)
+                    }
+                    if !modelName.isEmpty, !ClaudeClient.choices.contains(where: { $0.id == modelName }) {
+                        Text(modelName).tag(modelName)
+                    }
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
             } header: {
                 Text("Modell")
-            } footer: {
-                Text("Leer lassen für \(ClaudeClient.defaultModel).")
             }
         }
     }
