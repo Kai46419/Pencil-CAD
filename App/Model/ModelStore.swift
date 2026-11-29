@@ -1454,6 +1454,8 @@ final class ModelStore: ObservableObject {
             result.remove(at: index)
         }
         noteDelete(chosen.filter { bodies.indices.contains($0) })
+        // Build 122: Auswahl vorher leeren – sonst zeigen Infofenster/Leisten kurz auf nicht mehr vorhandene Körper
+        clearSelectionState()
         commit(result, name: chosen.count == 1 ? "Löschen" : "\(chosen.count) Körper löschen")
     }
 

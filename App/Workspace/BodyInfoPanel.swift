@@ -11,7 +11,14 @@ struct BodyInfoPanel: View {
     @AppStorage("bodyInfo.collapsed") private var collapsed = false
 
     var body: some View {
-        let body = model.bodies[index]
+        // Build 122 (Kai): nach „Löschen“ gibt es den Körper nicht mehr – vorher Absturz beim Neuzeichnen
+        if model.bodies.indices.contains(index) {
+            panel(model.bodies[index])
+        }
+    }
+
+    @ViewBuilder
+    private func panel(_ body: SceneBody) -> some View {
         let box = body.shape.boundingBox?.map(\.doubleValue)
         ScrollView {
             VStack(alignment: .leading, spacing: PaletteStyle.spacing) {
