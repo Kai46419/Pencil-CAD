@@ -171,6 +171,10 @@ final class PartCatalogBrowser: NSObject, ObservableObject, WKNavigationDelegate
     override init() {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        // Build 124 (Kai): ohne „Version/… Safari/…“ halten Seiten wie TraceParts die App für einen veralteten
+        // Browser – wie Safari auf dem iPad melden (Safari-Version = iOS-Version)
+        let major = UIDevice.current.systemVersion.split(separator: ".").first.map(String.init) ?? "18"
+        configuration.applicationNameForUserAgent = "Version/\(major).0 Safari/605.1.15"
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         webView.navigationDelegate = self
