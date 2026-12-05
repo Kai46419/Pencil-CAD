@@ -1552,7 +1552,7 @@ final class ViewportView: MTKView {
         }
         guard let center = workspace.rotationArcs.first?.center else { return [] }
         let radius = gizmoRadius(at: center)
-        return [0, 1, 2].map { axis -> Ring in (center, radius, axis) }
+        return workspace.ringAxes.map { axis -> Ring in (center, radius, axis) }
     }
 
     /// Radius der Drehbögen in Weltmaß: fest in Bildschirmpunkten (wie Blender, Fusion 360, Shapr3D), unabhängig

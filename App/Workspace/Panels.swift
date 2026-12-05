@@ -1647,6 +1647,15 @@ extension ParameterCard {
                 Toggle("Umkehren", isOn: Binding(get: { workspace.section?.flipped ?? false },
                                                  set: { workspace.section?.flipped = $0 }))
                     .fixedSize()
+                // Build 125: Neigung vom Drehring anzeigen und zurücksetzen
+                if let tilt = workspace.sectionTiltDegrees {
+                    Button {
+                        workspace.resetSectionTilt()
+                    } label: {
+                        Label("\(Int(tilt.rounded()))° geneigt", systemImage: "arrow.uturn.backward")
+                    }
+                    .hoverTip("Neigung zurücksetzen", "Schnitt wieder parallel zur gewählten Ebene.")
+                }
                 Button("Aus", systemImage: "xmark") {
                     workspace.section = nil
                     workspace.activate(.select)

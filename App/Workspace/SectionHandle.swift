@@ -7,7 +7,7 @@ extension Workspace {
     /// Ziehpfeil der Schnittansicht: Fuß auf der Schnittebene in der Mitte der sichtbaren Körper, Richtung = Normale
     /// der Bezugsebene (in diese Richtung wächst der Versatz), Wert = Versatz.
     var sectionHandle: DragHandle? {
-        guard tool == .section, !sketch.isActive, let section, let plane = model.resolve(section.plane) else {
+        guard tool == .section, !sketch.isActive, let section, let plane = sectionPlane else {
             return nil
         }
         let normal = simd_normalize(plane.normal)

@@ -18,9 +18,17 @@ enum PatternKind: String, CaseIterable, Identifiable {
 
 /// Schnittansicht: Ebene, Versatz entlang der Normale, Seite.
 struct SectionSettings: Equatable {
-    var plane: ReferencePlane = .world(1)
+    var plane: ReferencePlane = .world(1) {
+        // Andere Bezugsebene: Neigung vom Drehring verwerfen
+        didSet { if plane != oldValue { tiltNormal = nil; tiltBase = nil; tiltStart = nil } }
+    }
     var offset: Double = 0
     var flipped = false
+    /// Build 125 (Kai): am Drehring geneigte Schnittebene – Normale und Drehpunkt (Versatz 0); nil = wie Bezugsebene
+    var tiltNormal: SIMD3<Double>?
+    var tiltBase: SIMD3<Double>?
+    /// Normale beim Ansetzen des Rings (Drehung wird darauf bezogen)
+    var tiltStart: SIMD3<Double>?
 }
 
 /// „Fläche versetzen“ wie Shapr3D: Wert als Versatz, als Gesamtmaß des Körpers oder als Durchmesser (Zylinder).
@@ -1724,10 +1732,40 @@ final class Workspace: ObservableObject {
             let plane = sketch.plane
             return (plane.normal, simd_dot(plane.normal, plane.origin) + 1e-3)
         }
-        guard let section, let plane = model.resolve(section.plane) else { return nil }
+        guard let section, let plane = sectionPlane else { return nil }
         let normal = section.flipped ? -plane.normal : plane.normal
         let origin = plane.origin + plane.normal * section.offset
         return (normal, simd_dot(normal, origin))
+    }
+
+    /// Build 125: wirksame Schnitt-Bezugsebene (Versatz 0) – Bezugsebene oder am Drehring geneigt
+    var sectionPlane: (origin: SIMD3<Double>, normal: SIMD3<Double>)? {
+        guard let section else { return nil }
+        if let normal = section.tiltNormal, let base = section.tiltBase { return (base, simd_normalize(normal)) }
+        guard let plane = model.resolve(section.plane) else { return nil }
+        return (plane.origin, simd_normalize(plane.normal))
+    }
+
+    /// Neigung der Schnittebene gegenüber der Bezugsebene in Grad (nil = nicht geneigt)
+    var sectionTiltDegrees: Double? {
+        guard let section, let normal = section.tiltNormal, let plane = model.resolve(section.plane) else { return nil }
+        let cosine = min(1, abs(simd_dot(simd_normalize(normal), simd_normalize(plane.normal))))
+        let degrees = acos(cosine) * 180 / .pi
+        return degrees < 0.05 ? nil : degrees
+    }
+
+    /// Neigung zurücksetzen (Schnitt wieder parallel zur Bezugsebene)
+    func resetSectionTilt() {
+        guard var current = section else { return }
+        if let plane = model.resolve(current.plane), let base = current.tiltBase, let normal = current.tiltNormal {
+            // Lage des Schnitts ungefähr halten: Drehpunkt auf die Bezugsnormale projizieren
+            let point = base + simd_normalize(normal) * current.offset
+            current.offset = simd_dot(point - plane.origin, simd_normalize(plane.normal))
+        }
+        current.tiltNormal = nil
+        current.tiltBase = nil
+        current.tiltStart = nil
+        section = current
     }
 
     // MARK: Rahmenauswahl und Vereinigen
@@ -2331,6 +2369,15 @@ final class Workspace: ObservableObject {
 
     /// Drehen am Ring beginnt: eine offene Verschiebung wird vorher übernommen.
     func beginRingRotation() {
+        if tool == .section, var current = section, let plane = sectionPlane, let handle = sectionHandle {
+            // Drehpunkt = Fuß des Pfeils (liegt in der Schnittebene); Versatz ab dort neu zählen
+            current.tiltBase = SIMD3<Double>(handle.base)
+            current.tiltNormal = plane.normal
+            current.tiltStart = plane.normal
+            current.offset = 0
+            section = current
+            return
+        }
         let chosen = model.selectedBodies
         if model.hasPreview {
             model.commitPreview()
@@ -2351,6 +2398,11 @@ final class Workspace: ObservableObject {
 
     /// Drehbögen um X und Y (Shapr3D): senkrecht stehende Ringe durch die Mitte der Auswahl.
     var rotationArcs: [(axis: Int, center: SIMD3<Double>, radius: Double)] {
+        // Build 125 (Kai): Schnittansicht – Ringe am Fuß des Schnittpfeils kippen die Schnittebene
+        if tool == .section, !sketch.isActive, let handle = sectionHandle {
+            let center = SIMD3<Double>(handle.base)
+            return ringAxes.map { ($0, center, 20) }
+        }
         guard !sketch.isActive, tool == .move, model.movingSketch == nil, !model.selectedBodies.isEmpty else { return [] }
         var low = SIMD3<Float>(repeating: .infinity), high = SIMD3<Float>(repeating: -.infinity)
         for body in model.selectedBodies {
@@ -2364,8 +2416,25 @@ final class Workspace: ObservableObject {
         return [(0, center, radius), (1, center, radius)]
     }
 
+    /// Achsen der Drehringe: im Verschieben-Werkzeug X, Y, Z; in der Schnittansicht ohne die Achse, die fast
+    /// entlang der Schnittnormale läuft (Drehen darum ändert den Schnitt nicht)
+    var ringAxes: [Int] {
+        guard tool == .section, let plane = sectionPlane else { return [0, 1, 2] }
+        let n = plane.normal
+        let along = [0, 1, 2].max { abs(n[$0]) < abs(n[$1]) } ?? 2
+        return [0, 1, 2].filter { $0 != along || abs(n[$0]) < 0.9 }
+    }
+
     /// Drehwinkel am Ring (Vorschau); axis 0 = X, 1 = Y, 2 = Z.
     func ringRotation(degrees: Double, center: SIMD3<Double>, axis: Int = 2) {
+        if tool == .section, var current = section, let start = current.tiltStart {
+            var vector = SIMD3<Double>(0, 0, 0)
+            vector[axis] = 1
+            let turn = simd_quatd(angle: degrees * .pi / 180, axis: vector)
+            current.tiltNormal = simd_normalize(turn.act(start))
+            section = current
+            return
+        }
         var vector = SIMD3<Double>(0, 0, 0)
         vector[axis] = 1
         model.previewRotation(degrees: degrees, center: center, axis: vector)
@@ -2374,6 +2443,10 @@ final class Workspace: ObservableObject {
     /// Ring losgelassen: Drehung übernehmen, Auswahl bleibt für weiteres Drehen oder Verschieben
     /// (beim Kopieren die neuen Kopien).
     func endRingRotation() {
+        if tool == .section {
+            section?.tiltStart = nil
+            return
+        }
         let chosen = model.selectedBodies
         let count = model.bodies.count
         let copies = model.moveCopies && model.hasPreview
