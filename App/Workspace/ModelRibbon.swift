@@ -243,6 +243,8 @@ enum ModelRibbon {
             RibbonCommand(id: "insert.standard", title: "Normteile", subtitle: "Schrauben, Muttern, Lager",
                           icon: PartTool.standard.systemImage, heading: "TEILE",
                           isActive: ws.tool == .part(.standard)) { ws.activate(.part(.standard)) },
+            RibbonCommand(id: "insert.catalog", title: "Teilekatalog", subtitle: "McMaster-Carr, TraceParts …",
+                          icon: "books.vertical", heading: "TEILE", featured: true) { ws.showsPartCatalog = true },
             RibbonCommand(id: "insert.template", title: "Vorlagen", subtitle: "Gehäuse, Stirnrad",
                           icon: PartTool.template.systemImage, heading: "TEILE",
                           isActive: ws.tool == .part(.template)) { ws.activate(.part(.template)) },

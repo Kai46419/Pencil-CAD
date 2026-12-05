@@ -256,6 +256,9 @@ private struct WorkspaceContent: View {
             importsImages = true
             isImporting = true
         }
+        .fullScreenCover(isPresented: $workspace.showsPartCatalog) {
+            PartCatalogView(model: model) { workspace.showsPartCatalog = false }
+        }
         .fullScreenCover(isPresented: $workspace.isTakingPhoto) {
             CameraCaptureView { image in
                 workspace.isTakingPhoto = false

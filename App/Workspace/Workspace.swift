@@ -439,6 +439,8 @@ final class Workspace: ObservableObject {
     /// „Bild aus Dateien“ (PNG, JPEG, HEIC, PDF) bzw. „Foto aufnehmen“ (Kamera), CameraCapture.swift
     @Published var isImportingImageFile = false
     @Published var isTakingPhoto = false
+    /// Build 123: Teilekatalog (McMaster-Carr, TraceParts, PARTcommunity) – PartCatalog.swift
+    @Published var showsPartCatalog = false
     /// Kontextleiste: alle Werkzeuggruppen zeigen („Mehr“)
     @Published var showsAllTools = false
     /// Ursprung (Achsen) zeigen – im Browser „Ebenen“ ein- und ausblendbar
