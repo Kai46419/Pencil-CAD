@@ -509,8 +509,15 @@ final class ViewportView: MTKView {
     /// und SwiftUI während eines Updates keine Änderungen veröffentlichen darf.
     func cameraMoved() {
         if let camera = renderer?.camera {
+            // Build 128: schräg auf die Skizze geschaut? (Knopf „Normal zu Skizze“ wie in Shapr3D)
+            var tilted = false
+            if let sketch, sketch.isActive, !sketch.isChoosingPlane {
+                let normal = simd_normalize(SIMD3<Float>(sketch.plane.normal))
+                tilted = abs(simd_dot(normal, -camera.forward)) < cos(8 * Float.pi / 180)
+            }
             DispatchQueue.main.async { [weak self] in
                 self?.workspace?.cameraChanged(yaw: camera.yaw, pitch: camera.pitch)
+                if self?.workspace?.sketchViewTilted != tilted { self?.workspace?.sketchViewTilted = tilted }
             }
         }
         refresh()
@@ -1388,6 +1395,40 @@ final class ViewportView: MTKView {
     }
 
     /// Bohrungen, angetippte Konstruktionspunkte und -kanten, Druckprüfung (Überhang rot, dünne Wände orange).
+    /// Build 128 (Kai, nach Shapr3D): gestrichelter Winkelring um die Pfeilspitze beim Extrudieren – zeigt, dass der
+    /// orange Griff daneben die Wände neigt (Formschräge). Ring in der Ebene aus Pfeilrichtung und Ziehrichtung des
+    /// Griffs, dazu ein kräftiger Bogen von der Pfeilrichtung bis zum eingestellten Winkel.
+    private func addTaperRing(_ workspace: Workspace, to groups: inout [LineGroup]) {
+        guard let renderer, workspace.command != nil, !workspace.sketch.isActive,
+              let taper = workspace.handles.first(where: { $0.kind == .command("taper") }),
+              let arrow = workspace.handles.first(where: { $0.kind == .command("distance") }) else { return }
+        let center = arrow.base
+        let up = simd_normalize(arrow.pointing)
+        var side = taper.direction - simd_dot(taper.direction, up) * up
+        guard simd_length(side) > 1e-6 else { return }
+        side = simd_normalize(side)
+        let perPoint = renderer.camera.worldUnitsPerPoint(at: center, viewHeight: Float(bounds.height))
+        let radius = perPoint * 95
+        let circle = (0...72).map { k -> SIMD3<Float> in
+            let a = Float(k) / 72 * 2 * .pi
+            return center + (up * cos(a) + side * sin(a)) * radius
+        }
+        groups.append(LineGroup(polylines: dashed(circle, dash: perPoint * 5),
+                                color: SIMD3<Float>(0.35, 0.35, 0.38), width: 1.2))
+        // Eingestellter Winkel als Bogen ab der Pfeilrichtung
+        let length = max(abs(arrow.value), 1e-6)
+        let angle = Float(atan2(taper.value, length))
+        if abs(angle) > 0.002 {
+            let steps = 24
+            let arc = (0...steps).map { k -> SIMD3<Float> in
+                let a = angle * Float(k) / Float(steps)
+                return center + (up * cos(a) + side * sin(a)) * radius
+            }
+            groups.append(LineGroup(polylines: [arc], color: SIMD3<Float>(0.95, 0.55, 0.12), width: 3,
+                                    dots: [arc[arc.count - 1]], dotRadius: 5))
+        }
+    }
+
     private func addToolOverlays(to groups: inout [LineGroup], fills: inout [FillGroup]) {
         guard let workspace, let model else { return }
         // Build 109: Negativteile rot durchscheinend (selbst ausgeblendet)
@@ -1399,6 +1440,7 @@ final class ViewportView: MTKView {
             }
             groups.append(LineGroup(polylines: overlay.lines, color: SIMD3<Float>(0.86, 0.16, 0.2), width: 1.2, onTop: false))
         }
+        addTaperRing(workspace, to: &groups)
         switch workspace.tool {
         case .meshSculpt:
             addSculptOverlay(to: &groups)

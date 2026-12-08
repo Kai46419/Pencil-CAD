@@ -546,7 +546,7 @@ enum ExtrudeCommand: ModelCommandDriver {
             let lean: Double = abs(value) * tan(model.regionTaper * .pi / 180)
             list.append(DragHandle(kind: .command(Key.taper), axisOrigin: SIMD3<Float>(tip),
                                    direction: SIMD3<Float>(sideways), value: lean,
-                                   color: SIMD3<Float>(0.95, 0.55, 0.12), scale: 0.6))
+                                   color: SIMD3<Float>(0.95, 0.55, 0.12), scale: 0.85))
         }
         return list
     }

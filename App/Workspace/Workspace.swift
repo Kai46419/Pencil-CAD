@@ -449,6 +449,8 @@ final class Workspace: ObservableObject {
     @Published var isTakingPhoto = false
     /// Build 123: Teilekatalog (McMaster-Carr, TraceParts, PARTcommunity) – PartCatalog.swift
     @Published var showsPartCatalog = false
+    /// Build 128: Kamera schaut schräg auf die offene Skizze (zeigt „Normal zu Skizze“)
+    @Published var sketchViewTilted = false
     /// Kontextleiste: alle Werkzeuggruppen zeigen („Mehr“)
     @Published var showsAllTools = false
     /// Ursprung (Achsen) zeigen – im Browser „Ebenen“ ein- und ausblendbar

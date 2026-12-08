@@ -77,6 +77,13 @@ private struct WorkspaceContent: View {
         return workspaceSize.height - keyboardLift - 76 - 84 - 230
     }
 
+    /// Build 128: Höhe der Bedingungsspalte – bis über „Fertig“ unten, darüber scrollt sie
+    private var constraintRailHeight: CGFloat {
+        let top: CGFloat = toolbarOnTop ? TopToolbarSetting.height + 28 + Theme.barHeight : 80
+        let available = workspaceSize.height - top - 84 - 16 - keyboardLift
+        return max(220, available)
+    }
+
     private var projectName: String {
         projects.project(workspace.project.id)?.name ?? workspace.project.name
     }
@@ -132,6 +139,30 @@ private struct WorkspaceContent: View {
                     .padding(.top, toolbarOnTop ? TopToolbarSetting.height + 14 : 12)
                     .animation(Theme.spring, value: workspace.showsLayers)
                 }
+                .overlay(alignment: .top) {
+                    // Build 128 (nach Shapr3D): schräg auf die Skizze geschaut – großer Knopf zum Geradestellen
+                    if sketch.isActive, !sketch.isChoosingPlane, workspace.sketchViewTilted {
+                        Button {
+                            workspace.send(.alignToSketchPlane)
+                        } label: {
+                            Label("Normal zu Skizze", systemImage: "arrow.down.to.line")
+                                .font(.headline)
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 18)
+                                .padding(.vertical, 10)
+                                .background(Color.black.opacity(0.85), in: Capsule())
+                        }
+                        .buttonStyle(.pressable)
+                        .padding(.top, (toolbarOnTop ? TopToolbarSetting.height + 14 : 12) + Theme.barHeight + 62)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    // Build 128: Anzahl und Gesamtmaß der Auswahl (nach Shapr3D)
+                    SelectionInfoBar(model: model, sketch: sketch)
+                        .padding(.bottom, 98)
+                        .allowsHitTesting(false)
+                }
                 .overlay(alignment: .topTrailing) {
                     HStack(alignment: .top, spacing: 12) {
                         switch panel {
@@ -146,11 +177,11 @@ private struct WorkspaceContent: View {
                         // die Eigenschaften von Werkzeug bzw. Auswahl (SketchPalette) oder des offenen Modellbefehls
                         // (FeaturePanel); unten bleibt Platz für Hinweise und Rückgängig. Ohne beides die Säule RightRail.
                         if sketch.isActive {
-                            VStack(spacing: 10) {
+                            // Build 128 (Kai, nach Shapr3D): Bedingungen als immer sichtbare Spalte rechts daneben
+                            HStack(alignment: .top, spacing: 8) {
                                 SketchPalette(workspace: workspace, model: model, sketch: sketch, panel: $panel,
                                               screenshot: takeScreenshot)
-                                // Build 63 (Kai): Bedingungen als eigenes Fenster unter dem Fenster mit dem „U“
-                                SketchConstraintWindow(sketch: sketch)
+                                SketchConstraintRail(sketch: sketch, maxHeight: constraintRailHeight)
                             }
                                 .padding(.bottom, 84)
                                 .transition(.opacity.combined(with: .move(edge: .trailing)))
