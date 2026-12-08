@@ -198,7 +198,12 @@ enum SketchArrangement {
                 }
             case .bezier, .bspline:
                 let samples = segment.samples
-                if simd_distance(segment.start, segment.end) <= tolerance {
+                // Build 126 (Kai): ein einzelner Spline, dessen Ende sichtbar auf dem Anfang liegt (Lücke < 1 % seiner
+                // Länge), gilt als geschlossen – sonst gab es keine Fläche, obwohl die Kontur geschlossen aussah
+                var length = 0.0
+                for k in 1..<max(samples.count, 1) { length += simd_distance(samples[k - 1], samples[k]) }
+                let gap = simd_distance(segment.start, segment.end)
+                if gap <= tolerance || (samples.count > 8 && gap <= length * 0.01) {
                     // Geschlossene Kurve aus einem Stück
                     let polygon = Array(samples.dropLast())
                     guard polygon.count >= 3 else { continue }

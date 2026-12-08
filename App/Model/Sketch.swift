@@ -2152,7 +2152,10 @@ final class SketchController: ObservableObject {
             if simd_distance(start, end) > 1e-6 { splinePoints.append(end) }
             return
         }
-        if splinePoints.count >= 3, let first = splinePoints.first, simd_distance(first, end) < 1e-6 {
+        // Build 126 (Kai): nah am ersten Punkt (Fangweite) schließt auch ohne exakten Fang – vorher blieb der Spline
+        // offen, sah geschlossen aus, ergab aber keine Fläche zum Extrudieren
+        if splinePoints.count >= 3, let first = splinePoints.first,
+           simd_distance(first, end) < max(strokeTolerance * 0.5, 1e-6) {
             add(.spline(points: splinePoints, kind: splineKind, closed: true))
             splinePoints = []
         } else if let last = splinePoints.last, simd_distance(last, end) < 1e-6 {
@@ -2176,6 +2179,11 @@ final class SketchController: ObservableObject {
     }
 
     func finishSpline() {
+        // Build 126: Ende fast auf dem Anfang (sichtbar geschlossen) – exakt schließen, damit eine Fläche entsteht
+        if splinePoints.count >= 4, let first = splinePoints.first, let last = splinePoints.last,
+           simd_distance(first, last) < max(strokeTolerance * 0.5, 1e-6) {
+            splinePoints[splinePoints.count - 1] = first
+        }
         if splinePoints.count >= 2 {
             add(.spline(points: splinePoints, kind: splineKind, closed: false))
         }
