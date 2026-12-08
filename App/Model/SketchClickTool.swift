@@ -1052,7 +1052,10 @@ extension SketchController {
                 clickPlace(candidate)
             }
         } else if press.placedFirst {
-            if dragged { clickPlace(candidate) }
+            // Build 126: beim Tangentialbogen erzeugte schon ein kleines Verrutschen am Linienende einen winzigen
+            // Bogen, an den der nächste Bogen dann „falsch herum“ ansetzte – erst ab einem deutlichen Zug
+            let tinyArc = kind == .arcTangent && moved < metrics.pointPick * 2
+            if dragged, !tinyArc { clickPlace(candidate) }
         } else if press.restart, dragged {
             // Abseits des Zugendes gezogen: neuer Linienzug ab dem Aufsetzpunkt (meist schon beim Ziehen begonnen)
             if !press.restarted {
@@ -1138,7 +1141,12 @@ extension SketchController {
             return
         }
         if kind == .arcTangent, click.points.isEmpty, tangentStart(point) == nil {
-            notice = "Tangentialbogen: am Ende einer Linie oder eines Bogens ansetzen."
+            // Build 126 (Kai): kein Linien-/Bogenende angetippt – statt zu blockieren als Bogen über 3 Punkte
+            // beginnen (Start, Ende, Wölbung); tangential geht es weiter, sobald an einem Ende angesetzt wird
+            arcMode = .threePoint
+            notice = "Kein Linienende – Bogen über 3 Punkte: Start gesetzt, jetzt Ende und Wölbung antippen."
+            guard clickKind == .arcThreePoint else { return }
+            clickPlace(candidate)
             return
         }
         click.points.append(point)
