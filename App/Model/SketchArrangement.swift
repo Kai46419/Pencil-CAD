@@ -207,7 +207,19 @@ enum SketchArrangement {
                     // Geschlossene Kurve aus einem Stück
                     let polygon = Array(samples.dropLast())
                     guard polygon.count >= 3 else { continue }
-                    result.append(Curve(shape: .sampled(polygon, closed: true), loop: .chain([segment])))
+                    // Lücke exakt schließen (letzter Pol = erster), damit auch der Körper eine geschlossene Kontur bekommt
+                    var closedSegment = segment
+                    switch segment {
+                    case .bspline(var poles) where poles.count > 1:
+                        poles[poles.count - 1] = poles[0]
+                        closedSegment = .bspline(poles)
+                    case .bezier(var poles) where poles.count > 1:
+                        poles[poles.count - 1] = poles[0]
+                        closedSegment = .bezier(poles)
+                    default:
+                        break
+                    }
+                    result.append(Curve(shape: .sampled(polygon, closed: true), loop: .chain([closedSegment])))
                 } else {
                     result.append(Curve(shape: .sampled(samples, closed: false), segment: segment))
                 }
