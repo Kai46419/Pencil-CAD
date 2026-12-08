@@ -786,6 +786,16 @@ struct ToolRail: View {
             toolEntry(.fillet, category: .modify),
             toolEntry(.chamfer, category: .modify),
             toolEntry(.scale, category: .modify),
+            // Build 129 (nach Shapr3D): zwei gewählte Kurven weich verbinden
+            RailEntry(id: "sketch.bridge", title: "Kurvenbrücke", subtitle: "2 Kurven wählen",
+                      systemImage: "point.topleft.down.to.point.bottomright.curvepath", category: .modify, action: {
+                if sketch.canBridgeCurves {
+                    sketch.bridgeSelectedCurves()
+                } else {
+                    sketch.tool = .select
+                    sketch.notice = "Kurvenbrücke: zwei offene Kurven antippen, dann nochmal „Kurvenbrücke“."
+                }
+            }),
             RailEntry(id: "sketch.delete", title: "Löschen", subtitle: sketch.selection.isEmpty ? nil : "Auswahl",
                       systemImage: "sc.delete", category: .modify, isEnabled: !sketch.selection.isEmpty, action: {
                 sketch.deleteSelection()
@@ -804,6 +814,11 @@ struct ToolRail: View {
             // (SketchConstraintWindow.swift)
             // REFERENZ
             toolEntry(.project, category: .reference),
+            // Build 129 (nach Shapr3D): Schnittkurve der Körper mit der Skizzenebene
+            RailEntry(id: "sketch.sectionCurve", title: "Schnittkurve", subtitle: "Körper ∩ Skizzenebene",
+                      systemImage: "square.split.diagonal", category: .reference, action: {
+                workspace.addSectionCurve()
+            }),
             // PRÜFEN
             toolEntry(.measure, category: .inspect),
             RailEntry(id: "sketch.section", title: "Schnittansicht", subtitle: workspace.sketchSection ? "Ein" : "Aus",

@@ -60,6 +60,16 @@ struct PlaneGraphic {
 }
 
 /// Linienzüge in Weltkoordinaten, mit fester Bildschirmbreite gezeichnet.
+/// Build 129: Deckkraft der Körper im Röntgen-Modus (Menü „Anzeigemodus“)
+enum XRaySetting {
+    static let key = "display.xrayOpacity"
+    static let choices: [Double] = [0.15, 0.28, 0.5, 0.7]
+    static var opacity: Float {
+        let stored = UserDefaults.standard.double(forKey: key)
+        return Float(stored > 0 ? stored : 0.28)
+    }
+}
+
 struct LineGroup {
     var polylines: [[SIMD3<Float>]]
     var color: SIMD3<Float>
@@ -694,6 +704,8 @@ final class Renderer: NSObject, MTKViewDelegate {
                 encoder.setDepthStencilState(readOnlyDepthState)
                 encoder.setVertexBuffer(vertexBuffer, offset: 0, index: 0)
                 setUniforms(&uniforms)
+                var opacity = XRaySetting.opacity
+                encoder.setFragmentBytes(&opacity, length: MemoryLayout<Float>.size, index: 2)
                 encoder.drawIndexedPrimitives(type: .triangle, indexCount: indexCount, indexType: .uint32,
                                               indexBuffer: indexBuffer, indexBufferOffset: 0)
             }
@@ -756,6 +768,8 @@ final class Renderer: NSObject, MTKViewDelegate {
                 encoder.setDepthStencilState(readOnlyDepthState)
                 encoder.setVertexBuffer(buffer, offset: 0, index: 0)
                 setUniforms(&uniforms)
+                var planeOpacity: Float = 0.28
+                encoder.setFragmentBytes(&planeOpacity, length: MemoryLayout<Float>.size, index: 2)
                 encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: fill.count)
             }
             for plane in planes {

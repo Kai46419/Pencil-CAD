@@ -56,6 +56,10 @@ enum PlaneMethod: String, CaseIterable, Identifiable {
     case threePoints = "Drei Punkte"
     case normalToEdge = "Senkrecht zur Kante"
     case edgeAngle = "Kante und Winkel"
+    /// Build 129 (nach Shapr3D): Ebene parallel zu einer Fläche/Ebene durch einen angetippten Punkt
+    case parallelThroughPoint = "Parallel durch Punkt"
+    /// Build 129: Ebene senkrecht zu einer (auch gebogenen) Kante am angetippten Punkt
+    case onCurve = "Auf Kurve am Punkt"
 
     var id: Self { self }
 }
@@ -66,6 +70,8 @@ enum AxisMethod: String, CaseIterable, Identifiable {
     case twoPoints = "Zwei Punkte"
     case twoPlanes = "Zwei Ebenen"
     case cylinder = "Zylinderachse"
+    /// Build 129 (nach Shapr3D): Achse senkrecht zu einer ebenen Fläche durch den angetippten Punkt
+    case normalAtPoint = "Senkrecht zur Fläche am Punkt"
 
     var id: Self { self }
 }
@@ -386,6 +392,8 @@ final class Workspace: ObservableObject {
     @Published var constructPoint: SIMD3<Double> = .zero
     @Published var planeMethod: PlaneMethod = .offset
     @Published var axisMethod: AxisMethod = .pick
+    /// Build 129: „Auf Kurve am Punkt“ – Punkt auf der Kante und Laufrichtung dort
+    @Published var constructCurvePoint: (point: SIMD3<Double>, tangent: SIMD3<Double>)?
     /// Angetippte ebene Flächen (Mittelebene, Achse aus zwei Ebenen)
     @Published private(set) var constructPlanes: [(origin: SIMD3<Double>, normal: SIMD3<Double>)] = []
     /// Angetippte Punkte (Ebene durch drei Punkte, Achse durch zwei Punkte)
@@ -609,6 +617,31 @@ final class Workspace: ObservableObject {
             }
             self.sketch.addProjected(loops)
             self.model.message = "Skizze mit Umriss (\(loops.count) Konturen) – Linien prüfen, dann z. B. extrudieren"
+        }
+    }
+
+    /// Build 129 (nach Shapr3D): Schnittkurve – wo die Skizzenebene durch die sichtbaren Körper läuft, als Linien
+    /// in die offene Skizze (SectionCurve.swift)
+    func addSectionCurve() {
+        guard sketch.isActive, !sketch.isChoosingPlane else { return }
+        let mesh = model.mesh, plane = sketch.plane
+        let visible = Set(model.bodies.indices.filter { !model.bodies[$0].isHidden })
+        guard !visible.isEmpty else {
+            model.message = "Keine sichtbaren Körper zum Schneiden."
+            return
+        }
+        model.message = "Schnittkurve wird berechnet …"
+        Task {
+            let lines = await Task.detached(priority: .userInitiated) {
+                SectionCurve.polylines(mesh: mesh, plane: plane, bodies: visible)
+            }.value
+            guard self.sketch.isActive else { return }
+            guard !lines.isEmpty else {
+                self.model.message = "Die Skizzenebene schneidet keinen Körper – Ebene in den Körper legen."
+                return
+            }
+            self.sketch.addProjected(lines)
+            self.model.message = "Schnittkurve übernommen (\(lines.count) \(lines.count == 1 ? "Linienzug" : "Linienzüge"))"
         }
     }
 
@@ -1239,8 +1272,8 @@ final class Workspace: ObservableObject {
         switch tool {
         case .translate: return !model.selectedBodies.isEmpty
         case .hole: return true
-        case .construct(.plane): return planeMethod == .threePoints
-        case .construct(.axis): return axisMethod == .twoPoints
+        case .construct(.plane): return planeMethod == .threePoints || planeMethod == .parallelThroughPoint
+        case .construct(.axis): return axisMethod == .twoPoints || axisMethod == .normalAtPoint
         case .measure: return measureMode == .points
         default: return false
         }
@@ -1908,6 +1941,9 @@ final class Workspace: ObservableObject {
         case .twoPlanes:
             guard constructPlanes.count == 2 else { return nil }
             return Self.intersection(constructPlanes[0], constructPlanes[1])
+        case .normalAtPoint:
+            if let custom = constructCustomAxis { return (custom.origin, custom.direction) }
+            return nil
         }
     }
 
@@ -1939,6 +1975,12 @@ final class Workspace: ObservableObject {
             guard simd_length(flat) > 1e-9 else { return nil }
             let rotation = simd_quatd(angle: constructAngle * .pi / 180, axis: d)
             return ((edge.a + edge.b) / 2, rotation.act(simd_normalize(flat)))
+        case .parallelThroughPoint:
+            guard let reference = model.resolve(constructReference), let point = constructPoints.last else { return nil }
+            return (point, simd_normalize(reference.normal))
+        case .onCurve:
+            guard let curve = constructCurvePoint else { return nil }
+            return (curve.point, curve.tangent)
         }
     }
 
@@ -1981,6 +2023,7 @@ final class Workspace: ObservableObject {
         constructPlanes = []
         constructPoints = []
         constructEdge = nil
+        constructCurvePoint = nil
         if axisMethod != .pick { constructCustomAxis = nil }
     }
 
@@ -2013,6 +2056,34 @@ final class Workspace: ObservableObject {
                 addPlane(of: face)
             case .threePoints:
                 addPoint(limit: 3)
+            case .parallelThroughPoint:
+                // Erst eine ebene Fläche als Bezug (oder Standardebene im Fenster), dann den Punkt
+                if let face, model.plane(of: face) != nil, constructPoints.isEmpty, case .world = constructReference {
+                    constructReference = .face(face)
+                    model.message = "Bezug gewählt – jetzt den Punkt antippen, durch den die Ebene laufen soll."
+                } else {
+                    addPoint(limit: 1)
+                }
+            case .onCurve:
+                guard let edge, let point else {
+                    model.message = "Eine Kante (auch gebogen) an der gewünschten Stelle antippen."
+                    return
+                }
+                let raw = SIMD3<Double>(point)
+                var best: (distance: Double, point: SIMD3<Double>, tangent: SIMD3<Double>)?
+                for line in model.edgePolylines(edge) where line.count > 1 {
+                    for k in 1..<line.count {
+                        let a = line[k - 1], b = line[k]
+                        let d = b - a
+                        let lengthSquared = simd_length_squared(d)
+                        guard lengthSquared > 1e-12 else { continue }
+                        let t = min(max(simd_dot(raw - a, d) / lengthSquared, 0), 1)
+                        let foot = a + d * t
+                        let distance = simd_distance(foot, raw)
+                        if distance < (best?.distance ?? .infinity) { best = (distance, foot, simd_normalize(d)) }
+                    }
+                }
+                if let best { constructCurvePoint = (best.point, best.tangent) }
             case .normalToEdge, .edgeAngle:
                 if let edge, let line = straightEdge(edge) {
                     constructEdge = line
@@ -2040,6 +2111,14 @@ final class Workspace: ObservableObject {
                     return
                 }
                 constructCustomAxis = AxisSpec(origin: cylinder.origin, direction: cylinder.axis, name: "Zylinderachse")
+            case .normalAtPoint:
+                guard let face, let plane = model.plane(of: face), let point else {
+                    model.message = "Eine ebene Fläche an der gewünschten Stelle antippen."
+                    return
+                }
+                let snapped = model.snappedModelPoint(SIMD3<Double>(point), tolerance: pickTolerance)
+                constructCustomAxis = AxisSpec(origin: snapped, direction: simd_normalize(plane.normal),
+                                               name: "Flächennormale")
             }
         case .point:
             // Build 105 (Kai): fängt an Ecken, Kantenmitten, Kreismitten und am Ursprung; sonst Raster (1 mm)
@@ -2558,6 +2637,10 @@ final class Workspace: ObservableObject {
             case .threePoints: return "Drei Punkte antippen (\(constructPoints.count) von 3)"
             case .normalToEdge: return constructEdge == nil ? "Gerade Kante antippen" : "Lage auf der Kante einstellen"
             case .edgeAngle: return constructEdge == nil ? "Gerade Kante antippen" : "Winkel eingeben · ebene Fläche antippen ändert den Bezug"
+            case .parallelThroughPoint:
+                return constructPoints.isEmpty ? "Bezugsfläche antippen (oder Standardebene wählen), dann den Punkt"
+                    : "Punkt gesetzt – „Fertig“ erstellt die Ebene"
+            case .onCurve: return constructCurvePoint == nil ? "Kante an der gewünschten Stelle antippen" : "Andere Stelle antippen oder „Fertig“"
             }
         case .construct(.axis):
             switch axisMethod {
@@ -2565,6 +2648,7 @@ final class Workspace: ObservableObject {
             case .twoPoints: return "Zwei Punkte antippen (\(constructPoints.count) von 2)"
             case .twoPlanes: return "Zwei ebene Flächen antippen (\(constructPlanes.count) von 2)"
             case .cylinder: return "Zylinderfläche antippen"
+            case .normalAtPoint: return "Ebene Fläche an der gewünschten Stelle antippen"
             }
         case .construct(.point): return "Punkt auf einem Körper antippen oder Koordinaten eingeben"
         case .canvas: return "Größe und Lage des Bilds einstellen"

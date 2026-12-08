@@ -615,6 +615,11 @@ final class SketchController: ObservableObject {
     /// Bogen ohne Finger (Werkzeugrad bzw. Knopf „Bogen“): der nächste Strich mit dem Linienwerkzeug wird ein
     /// tangentialer Bogen, danach geht es mit Linien weiter
     @Published var arcNext = false
+    /// Build 129 (Kai, nach Shapr3D „Automatisch“): Stift beim Linienzeichnen geschüttelt – dieses Stück wird ein
+    /// tangentialer Bogen (nochmal schütteln: wieder Linie)
+    @Published var lineArcShake = false
+    /// Letzte Stiftpunkte zum Erkennen des Schüttelns (Punkt, Zeit)
+    var shakeTrail: [(point: Point2, time: TimeInterval)] = []
     /// Tangentialbogen: dieselbe Kreisbahn über die andere Seite zwischen den Endpunkten führen.
     @Published var tangentArcOpposite = false
     /// Ein Finger liegt auf (auch einer, den der Viewport nicht als Bogen-Taste gezählt hat): Strich wird Bogen
@@ -5777,5 +5782,67 @@ extension SketchController {
         selectedMarks = []
         notice = lines.count == 1 ? "Linie erstellt." : "\(lines.count) Linien erstellt."
         changed()
+    }
+}
+
+// MARK: - Kurvenbrücke
+
+// Build 129 (Kai, nach Shapr3D „Kurvenbrücke“): zwei gewählte Kurven an den nächstliegenden Enden mit einem weichen
+// Spline verbinden, der an beiden Enden tangential anschließt (Richtung der Kurve setzt sich fort).
+extension SketchController {
+    /// Enden eines offenen Elements mit der Richtung, in die die Kurve dort hinausläuft.
+    private func openEnds(_ index: Int) -> [(point: Point2, outward: Point2)] {
+        guard entities.indices.contains(index) else { return [] }
+        let segments = entities[index].openSegments
+        guard let first = segments.first, let last = segments.last else { return [] }
+        var ends: [(Point2, Point2)] = []
+        let a = first.samples, b = last.samples
+        if a.count >= 2, simd_distance(a[0], a[1]) > 1e-12 { ends.append((a[0], simd_normalize(a[0] - a[1]))) }
+        if b.count >= 2, simd_distance(b[b.count - 1], b[b.count - 2]) > 1e-12 {
+            ends.append((b[b.count - 1], simd_normalize(b[b.count - 1] - b[b.count - 2])))
+        }
+        return ends.map { (point: $0.0, outward: $0.1) }
+    }
+
+    var canBridgeCurves: Bool {
+        let chosen = Array(Set(selection.compactMap { ref -> Int? in
+            if case .curve(let c) = ref { return c.entity }
+            return nil
+        }))
+        return chosen.count == 2 && chosen.allSatisfy { !openEnds($0).isEmpty }
+    }
+
+    func bridgeSelectedCurves() {
+        let chosen = Array(Set(selection.compactMap { ref -> Int? in
+            if case .curve(let c) = ref { return c.entity }
+            return nil
+        })).sorted()
+        guard chosen.count == 2 else {
+            notice = "Kurvenbrücke: genau zwei offene Kurven (Linie, Bogen, Spline) wählen."
+            return
+        }
+        let endsA = openEnds(chosen[0]), endsB = openEnds(chosen[1])
+        guard !endsA.isEmpty, !endsB.isEmpty else {
+            notice = "Kurvenbrücke geht nur mit offenen Kurven (keine Kreise oder geschlossenen Formen)."
+            return
+        }
+        var best: (a: (point: Point2, outward: Point2), b: (point: Point2, outward: Point2), d: Double)?
+        for a in endsA {
+            for b in endsB {
+                let d = simd_distance(a.point, b.point)
+                if d > 1e-9, d < (best?.d ?? .infinity) { best = (a, b, d) }
+            }
+        }
+        guard let best else {
+            notice = "Die Kurven berühren sich schon – nichts zu überbrücken."
+            return
+        }
+        // Kubischer Kontroll-Spline: Pole in Austrittsrichtung, Länge ein Drittel des Abstands (weicher Übergang)
+        let reach = best.d / 3
+        let poles = [best.a.point, best.a.point + best.a.outward * reach,
+                     best.b.point + best.b.outward * reach, best.b.point]
+        add(.spline(points: poles, kind: .control, closed: false))
+        clearSelection()
+        notice = "Kurvenbrücke erstellt – Pole lassen sich wie bei jedem Spline verschieben."
     }
 }

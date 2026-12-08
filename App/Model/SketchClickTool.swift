@@ -981,7 +981,36 @@ extension SketchController {
         let candidate = clickCandidate(raw, tolerance: tolerance)
         click.hover = candidate
         activeCandidate = candidate
+        if kind == .line, !click.points.isEmpty { detectShake(raw, tolerance: tolerance) }
         changed(publish: false)
+    }
+
+    /// Build 129: Schütteln = mindestens drei scharfe Richtungswechsel innerhalb von 0,8 s auf kleinem Raum
+    private func detectShake(_ raw: Point2, tolerance: Double) {
+        let now = ProcessInfo.processInfo.systemUptime
+        shakeTrail.append((raw, now))
+        shakeTrail.removeAll { now - $0.time > 0.8 }
+        let step = snapMetrics(tolerance).tapSlop * 0.4
+        // Nur deutliche Bewegungen zählen (Zittern ignorieren)
+        var moves: [Point2] = []
+        var anchor = shakeTrail.first?.point
+        for sample in shakeTrail.dropFirst() {
+            guard let from = anchor else { break }
+            let d = sample.point - from
+            if simd_length(d) >= step {
+                moves.append(simd_normalize(d))
+                anchor = sample.point
+            }
+        }
+        var reversals = 0
+        if moves.count >= 2 {
+            for k in 1..<moves.count where simd_dot(moves[k], moves[k - 1]) < -0.5 { reversals += 1 }
+        }
+        guard reversals >= 3 else { return }
+        shakeTrail = []
+        lineArcShake.toggle()
+        notice = lineArcShake ? "Bogen – tangential am Linienende (nochmal schütteln: Linie)"
+            : "Linie (nochmal schütteln: Bogen)"
     }
 
     func clickEnded(at raw: Point2, tolerance: Double) {
@@ -1190,6 +1219,24 @@ extension SketchController {
             }
             return
         }
+        // Build 129: nach Schütteln wird dieses Stück ein tangentialer Bogen (am Ende einer Linie bzw. eines Bogens)
+        if lineArcShake, tangentStart(last) != nil {
+            commitClickShape(.arcTangent, [last, point], sweep: 0, circleInference: nil)
+            lineArcShake = false
+            shakeTrail = []
+            placedPointCount += 1
+            if !options.locked.isEmpty { options.locked = [:] }
+            click.points = [SketchClickPoint(point: point.point, target: point.target, alsoEqual: point.alsoEqual)]
+            if let index = entities.indices.last, case .arc(_, _, let end) = entities[index],
+               simd_distance(end, point.point) < 1e-6 {
+                // Weiter am Bogenende (tangential fortsetzbar)
+                click.points = [SketchClickPoint(point: point.point, target: .point(SketchPointRef(entity: index, index: 1)))]
+            }
+            return
+        } else if lineArcShake {
+            notice = "Bogen geht erst am Ende einer Linie – dieses Stück wird eine Linie."
+            lineArcShake = false
+        }
         guard let index = commitLine(from: last, to: point) else { return }
         placedPointCount += 1
         click.latchedLength = nil
@@ -1263,6 +1310,14 @@ extension SketchController {
         var shapes: [SketchEntity] = []
         var lines: [[Point2]] = []
         switch (kind, points.count) {
+        case (.line, 1) where lineArcShake:
+            // Build 129: geschüttelt – Vorschau als tangentialer Bogen
+            if let h, let start = tangentStart(click.points[0]),
+               let arc = Self.tangentArcShape(start: points[0], direction: start.direction, end: h) {
+                shapes.append(arc)
+            } else if let h {
+                lines.append([points[0], h])
+            }
         case (.line, 1), (.rectangleThreePoint, 1), (.circleThreePoint, 1), (.arcThreePoint, 1), (.slot, 1):
             if let h { lines.append([points[0], h]) }
         case (.rectangle, 1):

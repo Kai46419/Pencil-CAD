@@ -327,6 +327,21 @@ struct DisplayModeMenuItems: View {
                 Label(mode.rawValue, systemImage: mode.systemImage).tag(mode)
             }
         }
+        if workspace.displayMode == .xray {
+            // Build 129 (nach Shapr3D): Deckkraft im Röntgen-Modus
+            Picker("Deckkraft", selection: Binding(get: {
+                let stored = UserDefaults.standard.double(forKey: XRaySetting.key)
+                return stored > 0 ? stored : 0.28
+            }, set: { value in
+                UserDefaults.standard.set(value, forKey: XRaySetting.key)
+                workspace.objectWillChange.send()
+            })) {
+                ForEach(XRaySetting.choices, id: \.self) { value in
+                    Text("Deckkraft \(Int((value * 100).rounded())) %").tag(value)
+                }
+            }
+            .pickerStyle(.menu)
+        }
         Divider()
         Toggle("Orthografisch", systemImage: "cube.transparent", isOn: $workspace.isOrthographic)
         AppearanceToggle()

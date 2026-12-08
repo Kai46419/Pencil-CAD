@@ -78,6 +78,11 @@ private struct ConstructPlaneRows: View {
                 PaletteNumberRow(title: "Winkel", value: workspace.constructAngle, unit: "°") { value in
                     workspace.constructAngle = value
                 }
+            case .parallelThroughPoint:
+                reference
+                ConstructCount(count: workspace.constructPoints.count, total: 1, noun: "Punkt")
+            case .onCurve:
+                ConstructCount(count: workspace.constructCurvePoint == nil ? 0 : 1, total: 1, noun: "Stelle auf der Kante")
             }
         }
     }
@@ -171,6 +176,8 @@ private struct ConstructAxisRows: View {
                 ConstructCount(count: workspace.constructPlanes.count, total: 2, noun: "Flächen")
             case .cylinder:
                 ConstructCount(count: workspace.constructCustomAxis == nil ? 0 : 1, total: 1, noun: "Zylinder")
+            case .normalAtPoint:
+                ConstructCount(count: workspace.constructCustomAxis == nil ? 0 : 1, total: 1, noun: "Punkt auf Fläche")
             }
         }
     }

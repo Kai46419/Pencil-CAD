@@ -1735,6 +1735,11 @@ extension ParameterCard {
                         NumberField(title: "Winkel", value: workspace.constructAngle, unit: "°", width: 52) {
                             workspace.constructAngle = $0
                         }
+                    case .parallelThroughPoint:
+                        planePicker("Bezug", selection: $workspace.constructReference)
+                        pickCount(workspace.constructPoints.count, of: 1, "Punkt")
+                    case .onCurve:
+                        pickCount(workspace.constructCurvePoint == nil ? 0 : 1, of: 1, "Stelle")
                     }
                 case .axis:
                     Picker("Art", selection: Binding(get: { workspace.axisMethod }, set: { method in
@@ -1762,6 +1767,8 @@ extension ParameterCard {
                         pickCount(workspace.constructPlanes.count, of: 2, "Flächen")
                     case .cylinder:
                         pickCount(workspace.constructCustomAxis == nil ? 0 : 1, of: 1, "Zylinder")
+                    case .normalAtPoint:
+                        pickCount(workspace.constructCustomAxis == nil ? 0 : 1, of: 1, "Punkt")
                     }
                 case .point:
                     ForEach(0..<3, id: \.self) { axis in

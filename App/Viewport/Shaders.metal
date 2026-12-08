@@ -323,10 +323,12 @@ fragment float4 fragment_glass(VertexOut in [[stage_in]],
 
 /// Röntgenansicht: halbtransparent.
 fragment float4 fragment_xray(VertexOut in [[stage_in]],
-                              constant Uniforms &uniforms [[buffer(1)]]) {
+                              constant Uniforms &uniforms [[buffer(1)]],
+                              constant float &opacity [[buffer(2)]]) {
     float footprint = length(fwidth(in.world));
     if (clipped(in, uniforms)) discard_fragment();
-    return float4(shadeSurface(in, uniforms, decodeSurface(in.color), footprint), 0.28);
+    // Build 129: Deckkraft einstellbar (Röntgen-Menü), Konstruktionsebenen 0.28
+    return float4(shadeSurface(in, uniforms, decodeSurface(in.color), footprint), opacity);
 }
 
 /// Kanten und Auswahl, mit Schnittansicht.
