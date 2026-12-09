@@ -1271,12 +1271,14 @@ extension SketchController {
     // MARK: Tangentenkreise
 
     private func pickTangentCurve(at raw: Point2, metrics: SnapMetrics, count: Int) {
-        guard let curve = inference.curveHit(raw, radius: metrics.curvePick) else {
-            notice = "Linie, Kreis oder Bogen antippen."
+        // Build 130 (Kai): größere Fangweite, Splines/Ellipsen erlaubt (werden an der Tippstelle als Tangente genommen)
+        guard let curve = inference.curveHit(raw, radius: metrics.curvePick)
+                ?? inference.curveHit(raw, radius: metrics.curvePick * 2.5) else {
+            notice = "Kurve nicht getroffen – näher an einer Linie, einem Kreis oder Bogen antippen."
             return
         }
-        if case .polyline = curve.shape {
-            notice = "Tangentenkreis: nur Linien, Kreise und Bögen."
+        if count == 2, case .polyline = curve.shape {
+            notice = "2-Tangenten-Kreis: nur Linien, Kreise und Bögen."
             return
         }
         if click.picks.contains(where: { $0.ref == curve.ref }) {

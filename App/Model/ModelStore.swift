@@ -359,6 +359,8 @@ final class ModelStore: ObservableObject {
     /// Flächenmitte und Normale der gewählten ebenen Fläche (Extrudieren per Pfeil).
     @Published private(set) var faceHandle: (origin: SIMD3<Double>, direction: SIMD3<Double>)?
     @Published private(set) var faceValue: Double = 0
+    /// Build 130 (Kai): Formschräge beim Herausziehen einer einzelnen Körperfläche (Grad, 0 = gerade)
+    var faceTaper: Double = 0
     @Published private(set) var moveOffset: SIMD3<Double> = .zero
     /// Verschieben, Drehen und Übersetzen erzeugen Kopien; die Originale bleiben stehen
     @Published var moveCopies = false
@@ -972,7 +974,75 @@ final class ModelStore: ObservableObject {
         // Mehrere Flächen: je Körper alle zugleich, jede entlang ihrer eigenen Normale. Gerechnet wird im Hintergrund
         // an einer Kopie mit Zeitlimit (FaceExtrudeJobs.swift; vorher synchron hier – Absturz bei großen Importen)
         let faces = selectedFaces.filter { bodies.indices.contains($0.body) }
+        if faceTaper != 0, faces.count == 1 {
+            cancelFaceExtrudeJobs()
+            taperedFaceExtrude(faces[0], distance: value)
+            return
+        }
         requestFaceExtrude(faces, distance: value)
+    }
+
+    /// Build 130: Fläche mit Formschräge herausziehen bzw. hineindrücken – der Flächenumriss wird wie ein
+    /// Skizzenprofil mit Verjüngung extrudiert und mit dem Körper vereinigt bzw. abgezogen.
+    private func taperedFaceExtrude(_ face: FaceRef, distance: Double) {
+        guard let plane = plane(of: face) else {
+            message = "Formschräge geht nur bei ebenen Flächen."
+            dropPreview()
+            return
+        }
+        let polylines = edgePolylines(ofFace: face).map { $0.map(plane.local) }
+        let loops = Self.chainLoops(polylines)
+        guard let outerIndex = loops.indices.max(by: { abs(signedArea(loops[$0])) < abs(signedArea(loops[$1])) }) else {
+            message = "Umriss der Fläche nicht lesbar."
+            dropPreview()
+            return
+        }
+        func loop(_ points: [Point2]) -> SketchLoop {
+            .chain(points.indices.map { SketchSegment.line(points[$0], points[($0 + 1) % points.count]) })
+        }
+        let outer = loops[outerIndex]
+        let holes = loops.indices.filter { $0 != outerIndex }.map { loop(loops[$0]) }
+        let region = SketchRegion(outer: loop(outer), holes: holes, polygon: outer, area: abs(signedArea(outer)))
+        let mode: ExtrudeMode = distance >= 0 ? .union : .cut
+        guard let solid = extrudeRegions([region], plane: plane, distance: distance, mode: mode, taper: faceTaper),
+              let result = extrusionResult(solid, sourceBody: face.body, mode: mode) else {
+            message = "Mit diesem Verjüngungswinkel nicht möglich – kleineren Winkel versuchen."
+            dropPreview()
+            return
+        }
+        message = nil
+        showPreview(result, name: "Extrudieren")
+    }
+
+    /// Kanten-Linienzüge einer Fläche zu geschlossenen Umrissen verketten (ohne doppelten Endpunkt).
+    private static func chainLoops(_ polylines: [[Point2]]) -> [[Point2]] {
+        var pieces = polylines.filter { $0.count >= 2 }
+        var loops: [[Point2]] = []
+        let tolerance = 1e-5
+        while !pieces.isEmpty {
+            var chain = pieces.removeFirst()
+            var grew = true
+            while grew, simd_distance(chain[0], chain[chain.count - 1]) > tolerance {
+                grew = false
+                for (k, piece) in pieces.enumerated() {
+                    if simd_distance(piece[0], chain[chain.count - 1]) <= tolerance {
+                        chain += piece.dropFirst()
+                    } else if simd_distance(piece[piece.count - 1], chain[chain.count - 1]) <= tolerance {
+                        chain += piece.reversed().dropFirst()
+                    } else {
+                        continue
+                    }
+                    pieces.remove(at: k)
+                    grew = true
+                    break
+                }
+            }
+            if chain.count > 3, simd_distance(chain[0], chain[chain.count - 1]) <= tolerance {
+                chain.removeLast()
+                loops.append(chain)
+            }
+        }
+        return loops
     }
 
     private static let regionPreviewName = "Extrudieren"

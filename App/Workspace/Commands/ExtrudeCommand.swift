@@ -153,6 +153,7 @@ enum ExtrudeCommand: ModelCommandDriver {
         model.message = nil
         // Ergebnis aus dem Hintergrund (FaceExtrudeJobs.swift): Fehlertext im Panel nachtragen
         model.faceJobs.finished = FaceExtrudePanel.finished(cmd, ws)
+        model.faceTaper = faces.count == 1 ? cmd.number(Key.taper, default: 0) : 0
         model.setFaceValue(value)
         // Rechnet noch im Hintergrund: (noch) kein Fehler
         if model.isFaceComputing { return nil }
@@ -518,9 +519,20 @@ enum ExtrudeCommand: ModelCommandDriver {
         let regions = regionRefs(cmd)
         if regions.isEmpty {
             guard !faceRefs(cmd).isEmpty, let handle = model.faceHandle else { return [] }
-            return [DragHandle(kind: .command(Key.distance), axisOrigin: SIMD3<Float>(handle.origin),
-                               direction: simd_normalize(SIMD3<Float>(handle.direction)), value: model.faceValue,
-                               color: blue)]
+            var faceList = [DragHandle(kind: .command(Key.distance), axisOrigin: SIMD3<Float>(handle.origin),
+                                       direction: simd_normalize(SIMD3<Float>(handle.direction)), value: model.faceValue,
+                                       color: blue)]
+            // Build 130 (Kai): Formschräge auch beim Herausziehen einer Körperfläche (eine Fläche)
+            if model.faceValue != 0, faceRefs(cmd).count == 1, let face = faceRefs(cmd).first,
+               let plane = model.plane(of: face) {
+                let axis = simd_normalize(handle.direction)
+                let tip = handle.origin + axis * model.faceValue
+                let lean = abs(model.faceValue) * tan(model.faceTaper * .pi / 180)
+                faceList.append(DragHandle(kind: .command(Key.taper), axisOrigin: SIMD3<Float>(tip),
+                                           direction: SIMD3<Float>(simd_normalize(plane.u)), value: lean,
+                                           color: SIMD3<Float>(0.95, 0.55, 0.12), scale: 0.85))
+            }
+            return faceList
         }
         guard let handle = model.regionHandle, model.sketches.indices.contains(regions[0].sketch) else { return [] }
         let plane = model.sketches[regions[0].sketch].plane
@@ -584,7 +596,7 @@ enum ExtrudeCommand: ModelCommandDriver {
             guard second != cmd.number(Key.distance2, default: 10) else { return }
             cmd.setNumber(Key.distance2, second)
         case Key.taper:
-            let height = abs(model.regionValue)
+            let height = regionRefs(cmd).isEmpty ? abs(model.faceValue) : abs(model.regionValue)
             guard height > 1e-9 else { return }
             var degrees: Double = atan2(value, height) * 180 / .pi
             degrees = min(45, max(-45, (degrees * 2).rounded() / 2))
@@ -795,6 +807,10 @@ private struct ExtrudeRows: View {
             ExtrudeTotalRow(total: summary.total)
         }
         CheckRow(title: "Richtung umkehren", isOn: commandFlag("flip", cmd, ws))
+        if ExtrudeCommand.faceRefs(cmd).count == 1 {
+            // Build 130: Formschräge (oranger runder Pfeil am Ring oder hier eintippen)
+            value("Verjüngung", Key.taper, unit: "°", default: 0)
+        }
         PaletteHint(text: "Ebene Flächen werden direkt verschoben (Press Pull). Weitere Flächen antippen zieht sie mit.")
     }
 

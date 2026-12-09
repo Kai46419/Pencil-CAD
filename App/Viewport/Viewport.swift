@@ -1395,38 +1395,66 @@ final class ViewportView: MTKView {
     }
 
     /// Bohrungen, angetippte Konstruktionspunkte und -kanten, Druckprüfung (Überhang rot, dünne Wände orange).
-    /// Build 128 (Kai, nach Shapr3D): gestrichelter Winkelring um die Pfeilspitze beim Extrudieren – zeigt, dass der
-    /// orange Griff daneben die Wände neigt (Formschräge). Ring in der Ebene aus Pfeilrichtung und Ziehrichtung des
-    /// Griffs, dazu ein kräftiger Bogen von der Pfeilrichtung bis zum eingestellten Winkel.
-    private func addTaperRing(_ workspace: Workspace, to groups: inout [LineGroup]) {
-        guard let renderer, workspace.command != nil, !workspace.sketch.isActive,
+    /// Build 128/130 (Kai, nach Shapr3D): Winkelring um die Pfeilspitze beim Extrudieren. Der orange Griff sitzt als
+    /// runder Doppelpfeil auf dem Ring (beim eingestellten Winkel) – rund ziehen neigt die Wände (Formschräge).
+    private struct TaperRing {
+        let center: SIMD3<Float>
+        let up: SIMD3<Float>
+        let side: SIMD3<Float>
+        let radius: Float
+        let height: Double
+        let angle: Float
+        let handle: DragHandle
+    }
+
+    private func taperRing() -> TaperRing? {
+        guard let renderer, let workspace, workspace.command != nil, !workspace.sketch.isActive,
               let taper = workspace.handles.first(where: { $0.kind == .command("taper") }),
-              let arrow = workspace.handles.first(where: { $0.kind == .command("distance") }) else { return }
+              let arrow = workspace.handles.first(where: { $0.kind == .command("distance") }) else { return nil }
         let center = arrow.base
         let up = simd_normalize(arrow.pointing)
         var side = taper.direction - simd_dot(taper.direction, up) * up
-        guard simd_length(side) > 1e-6 else { return }
+        guard simd_length(side) > 1e-6 else { return nil }
         side = simd_normalize(side)
         let perPoint = renderer.camera.worldUnitsPerPoint(at: center, viewHeight: Float(bounds.height))
-        let radius = perPoint * 95
-        let circle = (0...72).map { k -> SIMD3<Float> in
-            let a = Float(k) / 72 * 2 * .pi
-            return center + (up * cos(a) + side * sin(a)) * radius
-        }
+        let height = max(abs(arrow.value), 1e-6)
+        return TaperRing(center: center, up: up, side: side, radius: perPoint * 80, height: height,
+                         angle: Float(atan2(taper.value, height)), handle: taper)
+    }
+
+    private func ringPoint(_ ring: TaperRing, _ angle: Float) -> SIMD3<Float> {
+        ring.center + (ring.up * cos(angle) + ring.side * sin(angle)) * ring.radius
+    }
+
+    /// Runder Doppelpfeil auf dem Ring um den eingestellten Winkel
+    private func taperArrow(_ ring: TaperRing) -> [SIMD3<Float>] {
+        let span: Float = 0.42
+        return (0...20).map { ringPoint(ring, ring.angle - span + 2 * span * Float($0) / 20) }
+    }
+
+    private func addTaperRing(_ workspace: Workspace, to groups: inout [LineGroup]) {
+        guard let renderer, let ring = taperRing() else { return }
+        let perPoint = renderer.camera.worldUnitsPerPoint(at: ring.center, viewHeight: Float(bounds.height))
+        let circle = (0...72).map { ringPoint(ring, Float($0) / 72 * 2 * .pi) }
         groups.append(LineGroup(polylines: dashed(circle, dash: perPoint * 5),
                                 color: SIMD3<Float>(0.35, 0.35, 0.38), width: 1.2))
-        // Eingestellter Winkel als Bogen ab der Pfeilrichtung
-        let length = max(abs(arrow.value), 1e-6)
-        let angle = Float(atan2(taper.value, length))
-        if abs(angle) > 0.002 {
-            let steps = 24
-            let arc = (0...steps).map { k -> SIMD3<Float> in
-                let a = angle * Float(k) / Float(steps)
-                return center + (up * cos(a) + side * sin(a)) * radius
-            }
-            groups.append(LineGroup(polylines: [arc], color: SIMD3<Float>(0.95, 0.55, 0.12), width: 3,
-                                    dots: [arc[arc.count - 1]], dotRadius: 5))
+        let lit = handleDrag?.handle.kind == .command("taper") || gizmoHover == .arrow(.command("taper"))
+        let orange = lit ? SIMD3<Float>(1, 0.68, 0.3) : SIMD3<Float>(0.95, 0.55, 0.12)
+        // Eingestellter Winkel: dünner Bogen ab der Pfeilrichtung
+        if abs(ring.angle) > 0.002 {
+            let arc = (0...24).map { ringPoint(ring, ring.angle * Float($0) / 24) }
+            groups.append(LineGroup(polylines: [arc], color: orange, width: 1.5))
         }
+        // Runder Doppelpfeil mit Spitzen an beiden Enden
+        let body = taperArrow(ring)
+        var lines: [[SIMD3<Float>]] = [body]
+        let head = perPoint * 9
+        for (tip, before) in [(body[0], body[1]), (body[body.count - 1], body[body.count - 2])] {
+            let along = simd_normalize(tip - before)
+            let outward = simd_normalize(tip - ring.center)
+            lines.append([tip - along * head + outward * head * 0.6, tip, tip - along * head - outward * head * 0.6])
+        }
+        groups.append(LineGroup(polylines: lines, color: orange, width: lit ? 5 : 4))
     }
 
     private func addToolOverlays(to groups: inout [LineGroup], fills: inout [FillGroup]) {
@@ -1885,6 +1913,8 @@ final class ViewportView: MTKView {
         var result: [HandleGraphic] = []
         for handle in handles {
             if let drag = handleDrag, drag.handle.kind != handle.kind { continue }
+            // Build 130: Formschräge als runder Pfeil auf dem Winkelring (addTaperRing)
+            if handle.kind == .command("taper") { continue }
             let lit = handleDrag != nil || gizmoHover == .arrow(handle.kind)
             let color = lit ? TransformGizmo.highlighted(handle.color) : handle.color
             let scale: Float = lit ? handle.scale * 1.08 : handle.scale
@@ -2680,7 +2710,15 @@ final class ViewportView: MTKView {
     private func handleHit(at point: CGPoint) -> DragHandle? {
         guard let renderer, let workspace else { return nil }
         var best: (distance: CGFloat, handle: DragHandle)?
-        for handle in workspace.handles {
+        // Build 130: runder Formschräge-Pfeil auf dem Ring
+        if let ring = taperRing() {
+            let screen = taperArrow(ring).compactMap { renderer.camera.project($0, viewSize: bounds.size) }
+            if screen.count > 1 {
+                let distance = (1..<screen.count).map { point.distance(toSegment: screen[$0 - 1], screen[$0]) }.min() ?? .infinity
+                if distance <= 30 { best = (distance, ring.handle) }
+            }
+        }
+        for handle in workspace.handles where handle.kind != .command("taper") {
             let base = arrowBase(handle)
             let length = Renderer.handleLength * handle.scale * renderer.camera.worldUnitsPerPoint(at: base, viewHeight: Float(bounds.height))
             guard let a = renderer.camera.project(base, viewSize: bounds.size),
@@ -3074,6 +3112,23 @@ final class ViewportView: MTKView {
                     ringDrag = drag
                 }
                 updateRingLabel()
+                refresh()
+            }
+            return
+        }
+        if var drag = handleDrag, touches.contains(drag.touch), drag.handle.kind == .command("taper"),
+           let ring = taperRing(), let renderer {
+            // Build 130: rund ziehen – Winkel = Lage des Fingers auf dem Ring (max. ±45°)
+            if let hit = renderer.camera.intersect(screenPoint: drag.touch.location(in: self), viewSize: bounds.size,
+                                                   planeOrigin: ring.center,
+                                                   planeNormal: simd_normalize(simd_cross(ring.up, ring.side))) {
+                let local = hit - ring.center
+                let angle = min(max(atan2(simd_dot(local, ring.side), simd_dot(local, ring.up)), -.pi / 4), .pi / 4)
+                let value = ring.height * tan(Double(angle))
+                guard drag.lastAppliedValue != value else { return }
+                drag.lastAppliedValue = value
+                handleDrag = drag
+                workspace?.apply(drag.handle.kind, value: value)
                 refresh()
             }
             return

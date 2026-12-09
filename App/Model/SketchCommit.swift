@@ -490,6 +490,12 @@ extension SketchController {
     func commitThreeTangentCircle(_ picks: [(ref: SketchCurveRef, at: Point2)]) {
         let curves = picks.compactMap { inference.curve($0.ref) }
         guard picks.count >= 3, curves.count == picks.count else { return }
+        // Build 130: mit Spline/Ellipse (oder wenn der Löser scheitert) geometrisch über die Tangenten an den
+        // Tippstellen – ein Kreis, der alle drei berührt, Mittelpunkt auf der Seite der Tippstellen
+        if curves.contains(where: { if case .polyline = $0.shape { return true } else { return false } }) {
+            commitThreeTangentCircleGeometric(picks, curves: curves)
+            return
+        }
         let centroid = picks.map { $0.at }.reduce(Point2.zero, +) / Double(picks.count)
         let r0 = curves.map { $0.shape.distance(to: centroid) }.reduce(0, +) / Double(curves.count)
         guard r0 > 1e-9 else {
@@ -509,11 +515,83 @@ extension SketchController {
         guard let solved = ConstraintSolver.solve(entities, constraints: constraints + tangents, locked: old),
               solved.indices.contains(index), case .circle(_, let radius) = solved[index], radius > 1e-6 else {
             revertCommit()
-            notice = "Kein Tangentenkreis an dieser Stelle."
+            commitThreeTangentCircleGeometric(picks, curves: curves)
             return
         }
         replaceCommitted(solved)
         for tangent in tangents { addCommitConstraint(tangent.variant, lockBelow: base) }
+        notice = nil
+        finishCommit(editable: index)
+    }
+
+    /// Tangente (Punkt, Richtung) einer Kurve nahe der Tippstelle.
+    private func tangentLine(_ shape: SketchInference.Shape, near p: Point2) -> (point: Point2, direction: Point2)? {
+        switch shape {
+        case .line(let a, let b):
+            guard simd_distance(a, b) > 1e-12 else { return nil }
+            return (a, simd_normalize(b - a))
+        case .circle(let c, let r):
+            let radial = p - c
+            guard simd_length(radial) > 1e-12 else { return nil }
+            let foot = c + simd_normalize(radial) * r
+            return (foot, Point2(-radial.y, radial.x) / simd_length(radial))
+        case .arc(let arc):
+            let radial = p - arc.center
+            guard simd_length(radial) > 1e-12 else { return nil }
+            let foot = arc.center + simd_normalize(radial) * arc.radius
+            return (foot, Point2(-radial.y, radial.x) / simd_length(radial))
+        case .polyline(let points):
+            var best: (d: Double, a: Point2, b: Point2)?
+            for k in 1..<max(points.count, 1) {
+                let a = points[k - 1], b = points[k]
+                let ab = b - a
+                let l2 = simd_length_squared(ab)
+                guard l2 > 1e-18 else { continue }
+                let t = min(max(simd_dot(p - a, ab) / l2, 0), 1)
+                let d = simd_distance(a + ab * t, p)
+                if d < (best?.d ?? .infinity) { best = (d, a, b) }
+            }
+            guard let best else { return nil }
+            return (best.a, simd_normalize(best.b - best.a))
+        }
+    }
+
+    private func commitThreeTangentCircleGeometric(_ picks: [(ref: SketchCurveRef, at: Point2)],
+                                                   curves: [SketchInference.Curve]) {
+        let lines = picks.indices.compactMap { tangentLine(curves[$0].shape, near: picks[$0].at) }
+        guard lines.count == 3 else {
+            notice = "Kein Tangentenkreis an dieser Stelle."
+            return
+        }
+        let centroid = picks.map { $0.at }.reduce(Point2.zero, +) / 3
+        // n·(c − p) = s·r  →  n.x·cx + n.y·cy − s·r = n·p
+        var m: [[Double]] = []
+        var rhs: [Double] = []
+        for line in lines {
+            let n = Point2(-line.direction.y, line.direction.x)
+            let s: Double = simd_dot(n, centroid - line.point) >= 0 ? 1 : -1
+            m.append([n.x, n.y, -s])
+            rhs.append(simd_dot(n, line.point))
+        }
+        func det(_ a: [[Double]]) -> Double {
+            a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+                + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
+        }
+        let d = det(m)
+        guard abs(d) > 1e-12 else {
+            notice = "Kein Tangentenkreis: zwei der Kurven laufen parallel."
+            return
+        }
+        func replaced(_ column: Int) -> [[Double]] {
+            m.indices.map { row in m[row].indices.map { $0 == column ? rhs[row] : m[row][$0] } }
+        }
+        let cx = det(replaced(0)) / d, cy = det(replaced(1)) / d, r = det(replaced(2)) / d
+        guard r > 1e-6, r.isFinite, cx.isFinite, cy.isFinite else {
+            notice = "Kein Tangentenkreis an dieser Stelle."
+            return
+        }
+        beginCommit()
+        let index = appendCommitted(.circle(center: Point2(cx, cy), radius: r))
         notice = nil
         finishCommit(editable: index)
     }
