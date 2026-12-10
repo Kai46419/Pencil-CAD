@@ -990,7 +990,17 @@ final class ModelStore: ObservableObject {
             dropPreview()
             return
         }
-        let polylines = edgePolylines(ofFace: face).map { $0.map(plane.local) }
+        // Build 131 (Kai): gerade Kanten exakt aus dem Kernel (das Anzeigenetz hat Float-Rundung, die Enden passten
+        // dann nicht zusammen – „Umriss der Fläche nicht lesbar“); gebogene Kanten als Linienzug
+        let shape = bodies[face.body].shape
+        var polylines: [[Point2]] = []
+        for number in shape.edgeNumbers(ofFace: face.face).map(\.intValue) {
+            if let g = shape.geometry(ofEdge: number)?.map(\.doubleValue), g.count >= 8, g[0] == 0 {
+                polylines.append([plane.local(SIMD3(g[2], g[3], g[4])), plane.local(SIMD3(g[5], g[6], g[7]))])
+            } else {
+                polylines += edgePolylines(EdgeRef(body: face.body, edge: number)).map { $0.map(plane.local) }
+            }
+        }
         let loops = Self.chainLoops(polylines)
         guard let outerIndex = loops.indices.max(by: { abs(signedArea(loops[$0])) < abs(signedArea(loops[$1])) }) else {
             message = "Umriss der Fläche nicht lesbar."
@@ -1018,7 +1028,9 @@ final class ModelStore: ObservableObject {
     private static func chainLoops(_ polylines: [[Point2]]) -> [[Point2]] {
         var pieces = polylines.filter { $0.count >= 2 }
         var loops: [[Point2]] = []
-        let tolerance = 1e-5
+        // relativ zur Größe (Anzeigenetz ist Float)
+        let extent = polylines.flatMap { $0 }.reduce(1.0) { max($0, abs($1.x), abs($1.y)) }
+        let tolerance = max(1e-4, extent * 2e-5)
         while !pieces.isEmpty {
             var chain = pieces.removeFirst()
             var grew = true
@@ -1037,7 +1049,7 @@ final class ModelStore: ObservableObject {
                     break
                 }
             }
-            if chain.count > 3, simd_distance(chain[0], chain[chain.count - 1]) <= tolerance {
+            if chain.count >= 4, simd_distance(chain[0], chain[chain.count - 1]) <= tolerance {
                 chain.removeLast()
                 loops.append(chain)
             }
