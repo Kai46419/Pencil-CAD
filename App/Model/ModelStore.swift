@@ -361,6 +361,8 @@ final class ModelStore: ObservableObject {
     @Published private(set) var faceValue: Double = 0
     /// Build 130 (Kai): Formschräge beim Herausziehen einer einzelnen Körperfläche (Grad, 0 = gerade)
     var faceTaper: Double = 0
+    /// Build 132 (Kai): mehrere Flächen als eine hochziehen – oben eine geschlossene, ebene Fläche, Lücken gefüllt
+    var faceClosedTop = false
     @Published private(set) var moveOffset: SIMD3<Double> = .zero
     /// Verschieben, Drehen und Übersetzen erzeugen Kopien; die Originale bleiben stehen
     @Published var moveCopies = false
@@ -974,6 +976,11 @@ final class ModelStore: ObservableObject {
         // Mehrere Flächen: je Körper alle zugleich, jede entlang ihrer eigenen Normale. Gerechnet wird im Hintergrund
         // an einer Kopie mit Zeitlimit (FaceExtrudeJobs.swift; vorher synchron hier – Absturz bei großen Importen)
         let faces = selectedFaces.filter { bodies.indices.contains($0.body) }
+        if faceClosedTop, faces.count > 1, value > 0 {
+            cancelFaceExtrudeJobs()
+            closedTopFaceExtrude(faces, distance: value)
+            return
+        }
         if faceTaper != 0, faces.count == 1 {
             cancelFaceExtrudeJobs()
             taperedFaceExtrude(faces[0], distance: value)
@@ -1017,6 +1024,62 @@ final class ModelStore: ObservableObject {
         guard let solid = extrudeRegions([region], plane: plane, distance: distance, mode: mode, taper: faceTaper),
               let result = extrusionResult(solid, sourceBody: face.body, mode: mode) else {
             message = "Mit diesem Verjüngungswinkel nicht möglich – kleineren Winkel versuchen."
+            dropPreview()
+            return
+        }
+        message = nil
+        showPreview(result, name: "Extrudieren")
+    }
+
+    /// Umrisse einer Fläche in 3D: gerade Kanten exakt aus dem Kernel, gebogene als Linienzug.
+    private func faceOutline3D(_ face: FaceRef, onto plane: SketchPlane) -> [[Point2]] {
+        let shape = bodies[face.body].shape
+        var polylines: [[Point2]] = []
+        for number in shape.edgeNumbers(ofFace: face.face).map(\.intValue) {
+            if let g = shape.geometry(ofEdge: number)?.map(\.doubleValue), g.count >= 8, g[0] == 0 {
+                polylines.append([plane.local(SIMD3(g[2], g[3], g[4])), plane.local(SIMD3(g[5], g[6], g[7]))])
+            } else {
+                polylines += edgePolylines(EdgeRef(body: face.body, edge: number)).map { $0.map(plane.local) }
+            }
+        }
+        return Self.chainLoops(polylines)
+    }
+
+    /// Build 132: gewählte Flächen gemeinsam hochziehen – ihr Umriss (in Zugrichtung projiziert) wird vom tiefsten
+    /// Punkt bis zur höchsten Stelle + Abstand extrudiert und mit dem Körper vereinigt. Oben entsteht eine geschlossene,
+    /// ebene Fläche; schräge Teilflächen und Spalte dazwischen werden aufgefüllt.
+    private func closedTopFaceExtrude(_ faces: [FaceRef], distance: Double) {
+        guard let handle = faceHandle else { return dropPreview() }
+        let n = simd_normalize(handle.direction)
+        // Höhen aller Kantenpunkte in Zugrichtung
+        var levels: [Double] = []
+        for face in faces {
+            for line in edgePolylines(ofFace: face) { levels += line.map { simd_dot($0, n) } }
+        }
+        guard let low = levels.min(), let high = levels.max() else { return dropPreview() }
+        // Etwas unter dem tiefsten Punkt beginnen, damit das Stück sicher mit dem Körper verschmilzt
+        let overlap = max((high - low) * 0.02, 0.01)
+        let base = SketchPlane(point: n * (low - overlap), normal: n, isOnFace: false)
+        var regions: [SketchRegion] = []
+        func loop(_ points: [Point2]) -> SketchLoop {
+            .chain(points.indices.map { SketchSegment.line(points[$0], points[($0 + 1) % points.count]) })
+        }
+        for face in faces {
+            // Flächen fast parallel zur Zugrichtung (Seitenwände) haben keinen Grundriss
+            guard let plane = plane(of: face), abs(simd_dot(simd_normalize(plane.normal), n)) > 0.2 else { continue }
+            let loops = faceOutline3D(face, onto: base)
+            guard let outerIndex = loops.indices.max(by: { abs(signedArea(loops[$0])) < abs(signedArea(loops[$1])) }) else {
+                continue
+            }
+            let outer = loops[outerIndex]
+            let holes = loops.indices.filter { $0 != outerIndex }.map { loop(loops[$0]) }
+            regions.append(SketchRegion(outer: loop(outer), holes: holes, polygon: outer, area: abs(signedArea(outer))))
+        }
+        guard !regions.isEmpty,
+              let solid = extrudeRegions(regions, plane: base, distance: high - low + overlap + distance, mode: .union,
+                                         taper: faceTaper),
+              let result = extrusionResult(solid, sourceBody: faces[0].body, mode: .union) else {
+            message = "Die Flächen lassen sich so nicht gemeinsam hochziehen."
             dropPreview()
             return
         }

@@ -153,7 +153,8 @@ enum ExtrudeCommand: ModelCommandDriver {
         model.message = nil
         // Ergebnis aus dem Hintergrund (FaceExtrudeJobs.swift): Fehlertext im Panel nachtragen
         model.faceJobs.finished = FaceExtrudePanel.finished(cmd, ws)
-        model.faceTaper = faces.count == 1 ? cmd.number(Key.taper, default: 0) : 0
+        model.faceClosedTop = faces.count > 1 && cmd.flag("closedTop")
+        model.faceTaper = faces.count == 1 || model.faceClosedTop ? cmd.number(Key.taper, default: 0) : 0
         model.setFaceValue(value)
         // Rechnet noch im Hintergrund: (noch) kein Fehler
         if model.isFaceComputing { return nil }
@@ -523,7 +524,7 @@ enum ExtrudeCommand: ModelCommandDriver {
                                        direction: simd_normalize(SIMD3<Float>(handle.direction)), value: model.faceValue,
                                        color: blue)]
             // Build 130 (Kai): Formschräge auch beim Herausziehen einer Körperfläche (eine Fläche)
-            if model.faceValue != 0, faceRefs(cmd).count == 1, let face = faceRefs(cmd).first,
+            if model.faceValue != 0, faceRefs(cmd).count == 1 || model.faceClosedTop, let face = faceRefs(cmd).first,
                let plane = model.plane(of: face) {
                 let axis = simd_normalize(handle.direction)
                 let tip = handle.origin + axis * model.faceValue
@@ -807,7 +808,11 @@ private struct ExtrudeRows: View {
             ExtrudeTotalRow(total: summary.total)
         }
         CheckRow(title: "Richtung umkehren", isOn: commandFlag("flip", cmd, ws))
-        if ExtrudeCommand.faceRefs(cmd).count == 1 {
+        if ExtrudeCommand.faceRefs(cmd).count > 1 {
+            // Build 132 (Kai): alle gewählten Flächen als eine hochziehen, oben geschlossen
+            CheckRow(title: "Als ganze Fläche (oben geschlossen)", isOn: commandFlag("closedTop", cmd, ws))
+        }
+        if ExtrudeCommand.faceRefs(cmd).count == 1 || cmd.flag("closedTop") {
             // Build 130: Formschräge (oranger runder Pfeil am Ring oder hier eintippen)
             value("Verjüngung", Key.taper, unit: "°", default: 0)
         }
