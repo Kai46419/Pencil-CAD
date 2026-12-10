@@ -1066,8 +1066,14 @@ final class ModelStore: ObservableObject {
         }
         for face in faces {
             // Flächen fast parallel zur Zugrichtung (Seitenwände) haben keinen Grundriss
-            guard let plane = plane(of: face), abs(simd_dot(simd_normalize(plane.normal), n)) > 0.2 else { continue }
-            let loops = faceOutline3D(face, onto: base)
+            // Build 133 (Kai): auch gebogene/verwundene Flächen (kein plane(of:)) mitnehmen – sonst blieb die Mitte offen
+            if let plane = plane(of: face), abs(simd_dot(simd_normalize(plane.normal), n)) <= 0.2 { continue }
+            var loops = faceOutline3D(face, onto: base).filter { abs(signedArea($0)) > 1e-6 }
+            if loops.isEmpty {
+                // Umriss nicht verkettbar: konvexe Hülle aller Kantenpunkte als Grundriss
+                let hull = Self.convexHull(edgePolylines(ofFace: face).flatMap { $0 }.map(base.local))
+                if hull.count >= 3 { loops = [hull] }
+            }
             guard let outerIndex = loops.indices.max(by: { abs(signedArea(loops[$0])) < abs(signedArea(loops[$1])) }) else {
                 continue
             }
@@ -1085,6 +1091,23 @@ final class ModelStore: ObservableObject {
         }
         message = nil
         showPreview(result, name: "Extrudieren")
+    }
+
+    /// Konvexe Hülle (Andrew), gegen den Uhrzeigersinn
+    private static func convexHull(_ points: [Point2]) -> [Point2] {
+        let sorted = points.sorted { $0.x == $1.x ? $0.y < $1.y : $0.x < $1.x }
+        guard sorted.count >= 3 else { return sorted }
+        func cross(_ o: Point2, _ a: Point2, _ b: Point2) -> Double { (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x) }
+        var lower: [Point2] = [], upper: [Point2] = []
+        for p in sorted {
+            while lower.count >= 2, cross(lower[lower.count - 2], lower[lower.count - 1], p) <= 1e-12 { lower.removeLast() }
+            lower.append(p)
+        }
+        for p in sorted.reversed() {
+            while upper.count >= 2, cross(upper[upper.count - 2], upper[upper.count - 1], p) <= 1e-12 { upper.removeLast() }
+            upper.append(p)
+        }
+        return Array(lower.dropLast() + upper.dropLast())
     }
 
     /// Kanten-Linienzüge einer Fläche zu geschlossenen Umrissen verketten (ohne doppelten Endpunkt).
