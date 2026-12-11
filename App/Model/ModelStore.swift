@@ -1093,9 +1093,15 @@ final class ModelStore: ObservableObject {
             let holes = loops.indices.filter { $0 != outerIndex }.map { loop(loops[$0]) }
             regions.append(SketchRegion(outer: loop(outer), holes: holes, polygon: outer, area: abs(signedArea(outer))))
         }
-        guard !regions.isEmpty,
-              let solid = extrudeRegions(regions, plane: base, distance: high - low + overlap + distance, mode: .union,
-                                         taper: faceTaper),
+        // Build 135: jede Teilfläche einzeln extrudieren und nacheinander vereinigen (mehrere angrenzende Bereiche
+        // in einem Zug lieferten teils nur einen davon)
+        var solid: PCKShape?
+        for region in regions {
+            guard let piece = extrudeRegions([region], plane: base, distance: high - low + overlap + distance,
+                                             mode: .union, taper: faceTaper) else { continue }
+            solid = solid.flatMap { $0.fusing(piece) } ?? solid ?? piece
+        }
+        guard !regions.isEmpty, let solid,
               let result = extrusionResult(solid, sourceBody: faces[0].body, mode: .union) else {
             message = "Die Flächen lassen sich so nicht gemeinsam hochziehen."
             dropPreview()
