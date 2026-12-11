@@ -211,6 +211,8 @@ enum HandleKind: Equatable {
     case section
     /// Pfeil eines offenen Modellbefehls (ModelCommand); Schlüssel des Werts, z. B. "distance", "taper"
     case command(String)
+    /// Build 140: Explosionsansicht – Wert = Faktor × Bezugslänge der Baugruppe (ExplodedView.swift)
+    case explode
 }
 
 /// Ziehpfeil: Achse (Ursprung + Richtung), aktueller Wert in mm entlang der Achse.
@@ -455,6 +457,8 @@ final class Workspace: ObservableObject {
     /// „Bild aus Dateien“ (PNG, JPEG, HEIC, PDF) bzw. „Foto aufnehmen“ (Kamera), CameraCapture.swift
     @Published var isImportingImageFile = false
     @Published var isTakingPhoto = false
+    /// Build 140: Explosionsansicht an (Pfeil sichtbar), ExplodedView.swift
+    @Published var explodeActive = false
     /// Build 123: Teilekatalog (McMaster-Carr, TraceParts, PARTcommunity) – PartCatalog.swift
     @Published var showsPartCatalog = false
     /// Build 128: Kamera schaut schräg auf die offene Skizze (zeigt „Normal zu Skizze“)
@@ -2287,6 +2291,8 @@ final class Workspace: ObservableObject {
             let own = driver.handles(command, self)
             if !own.isEmpty { return own }
         }
+        // Build 140: Explosionsansicht – ein Pfeil, Ziehen zieht die Körper auseinander
+        if !sketch.isActive, command == nil, let handle = explodeHandle { return [handle] }
         // Wie in Fusion 360: blauer Pfeil aus Schaft und Kegelspitze
         let blue = Self.handleBlue
         if sketch.isActive {
@@ -2421,6 +2427,8 @@ final class Workspace: ObservableObject {
             setRadiusOffset(value)
         case .section:
             if value != section?.offset { section?.offset = value }
+        case .explode:
+            setExplodeHandleValue(value)
         }
     }
 

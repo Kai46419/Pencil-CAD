@@ -470,6 +470,12 @@ final class ModelStore: ObservableObject {
     @Published private(set) var history: [HistoryEntry] = []
     @Published private(set) var future: [HistoryEntry] = []
     private var previewBodies: [SceneBody]?
+    /// Build 140: Explosionsansicht, nur Darstellung (0 = aus); jeder Körper rückt um Faktor × Abstand seiner Mitte
+    /// von der Mitte aller Körper nach außen (ExplodedView.swift)
+    @Published var explodeFactor: Double = 0 {
+        didSet { if oldValue != explodeFactor { remesh(); refreshHighlight() } }
+    }
+    var explodeCenters: [ObjectIdentifier: (shape: PCKShape, center: SIMD3<Double>)] = [:]
     /// Build 139: ausgeschnittene Form → Form vor dem Abziehen der Negativteile (verschobenes Negativteil schneidet neu)
     var negativeBases: [ObjectIdentifier: (cut: PCKShape, base: PCKShape)] = [:]
     /// Build 139: Negativteil mit Spiel (vergrößert) je Form und Spiel
@@ -2263,6 +2269,7 @@ final class ModelStore: ObservableObject {
         // Alle anderen Vorschauen und fertigen Körper behalten die bisherige Auflösung,
         // damit die allgemeine Darstellung und Interaktionsleistung unverändert bleiben.
         let deflection = previewBodies != nil && previewName == Self.regionPreviewName ? 0.025 : 0.05
+        let exploded = explodeOffsets(shown)
         for (index, body) in shown.enumerated() where !body.isHidden {
             let color = override ?? body.renderColor
             let placement = body.placementValues
@@ -2285,7 +2292,11 @@ final class ModelStore: ObservableObject {
                                                color: color, placement: placement, mesh: bodyMesh)
                 cacheBytes += bytes
             }
-            combined.append(bodyMesh)
+            if let offset = exploded[index] {
+                combined.append(bodyMesh.translated(by: offset))
+            } else {
+                combined.append(bodyMesh)
+            }
         }
         remeshCache = nextCache
         lastRemeshReuseCount = reused

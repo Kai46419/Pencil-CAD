@@ -575,6 +575,11 @@ private struct ModelRailButtons: View {
                isActive: sectionOn) {
             toggleSection()
         }
+        // Build 140 (Kai): Explosionsansicht – Pfeil ziehen zieht die Körper auseinander
+        button("Explosion", subtitle: workspace.explodeActive ? "Ein – Pfeil ziehen" : "Aus",
+               systemImage: "arrow.up.left.and.arrow.down.right.circle", isActive: workspace.explodeActive) {
+            workspace.toggleExplode()
+        }
         button("Isolieren", subtitle: isolated ? "Ein" : "Aus", systemImage: "scope", isActive: isolated) {
             workspace.toggleIsolate()
         }
