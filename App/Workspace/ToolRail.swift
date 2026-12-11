@@ -1673,6 +1673,9 @@ struct TopMenuPanel: View {
     let close: () -> Void
 
     private let columns = Array(repeating: GridItem(.fixed(74), spacing: 6), count: 4)
+    /// Build 138 (Kai): Werkzeug unter dem Stift – voller Name groß oben im Feld (Kachelnamen sind oft abgeschnitten;
+    /// die normalen Schilder erreichen das Popover nicht)
+    @State private var hovered: TopMenuItem?
 
     var body: some View {
         ScrollView {
@@ -1681,6 +1684,24 @@ struct TopMenuPanel: View {
                     .font(.system(size: 13, weight: .bold))
                     .tracking(0.6)
                     .foregroundStyle(color)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(hovered?.title ?? "Stift über ein Symbol halten")
+                        .font(.system(size: 19, weight: .semibold))
+                        .foregroundStyle(hovered == nil ? Color.secondary.opacity(0.6) : Color.primary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let detail = hovered.flatMap({ $0.detail ?? ToolTips.detail(for: $0.title) }) {
+                        Text(detail)
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                .padding(8)
+                .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                .animation(.easeOut(duration: 0.12), value: hovered?.id)
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: 6) {
                         if !section.title.isEmpty {
@@ -1702,7 +1723,9 @@ struct TopMenuPanel: View {
                                 .disabled(!item.isEnabled)
                                 .opacity(item.isEnabled ? 1 : 0.4)
                                 .accessibilityLabel(item.title)
-                                .hoverTip(item.title, item.detail)
+                                .onHover { inside in
+                                    if inside { hovered = item } else if hovered?.id == item.id { hovered = nil }
+                                }
                             }
                         }
                     }
