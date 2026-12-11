@@ -1705,6 +1705,8 @@ extension ModelStore {
         }
         var result = state
         result[target] = result[target].with(shape)
+        // Build 141: getrennte Stücke als eigene Körper (wie applyBoolean)
+        if kind != .union { result = splittingDisconnected(result, at: target) }
         if feature.data.keepTools != true {
             for tool in tools.sorted(by: >) where result.indices.contains(tool) {
                 result.remove(at: tool)

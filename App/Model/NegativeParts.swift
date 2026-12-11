@@ -64,6 +64,10 @@ extension ModelStore {
         for body in bodies { negativeBases[ObjectIdentifier(body.shape)] = nil }
         var result = bodies
         let name = result[index].name
+        // Build 141: zerfallene Körper in getrennte Körper aufteilen (hinten angehängt, Nummern bleiben)
+        for target in result.indices where target != index && !result[target].isNegative {
+            result = Self.splittingDisconnected(result, at: target)
+        }
         result.remove(at: index)
         resetSelection()
         commit(result, name: "Negativteil anwenden: \(name)")
@@ -139,6 +143,26 @@ extension ModelStore {
         guard negativeBases.count > 96 else { return }
         let live = Set((list + bodies).map { ObjectIdentifier($0.shape) })
         negativeBases = negativeBases.filter { live.contains($0.key) }
+    }
+
+    /// Build 141 (Kai): Körper, der nach einem Schnitt aus getrennten Stücken besteht → erstes Stück bleibt, die
+    /// übrigen werden eigene Körper (hinten angehängt, damit die Nummern der übrigen Körper gleich bleiben).
+    /// Höchstens 24 Stücke (sonst bleibt alles ein Körper); Blech und Normteile bleiben unverändert.
+    static func splittingDisconnected(_ list: [SceneBody], at index: Int) -> [SceneBody] {
+        guard list.indices.contains(index), list[index].sheetMetal == nil, list[index].effectiveStandardPart == nil,
+              list[index].componentID == nil else { return list }
+        let pieces = list[index].shape.separatedSolids()
+        guard pieces.count > 1, pieces.count <= 24 else { return list }
+        var result = list
+        let source = list[index]
+        result[index] = source.with(pieces[0])
+        for (k, piece) in pieces.dropFirst().enumerated() {
+            var body = source.with(piece)
+            body.name = "\(source.name).\(k + 2)"
+            body.color = SceneBody.palette[(result.count + k) % SceneBody.palette.count]
+            result.append(body)
+        }
+        return result
     }
 
     static func boxesOverlap(_ a: PCKShape, _ b: PCKShape) -> Bool {

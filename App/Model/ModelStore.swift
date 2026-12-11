@@ -1582,6 +1582,10 @@ final class ModelStore: ObservableObject {
         }
         var result = bodies
         result[target] = result[target].with(shape)
+        // Build 141 (Kai): zerfällt das Ergebnis in getrennte Stücke, wird jedes ein eigener Körper
+        let before = result.count
+        if kind != .union { result = Self.splittingDisconnected(result, at: target) }
+        let extra = result.count - before
         if !keepTools {
             for tool in tools.filter({ $0 != target && result.indices.contains($0) }).sorted(by: >) {
                 result.remove(at: tool)
@@ -1589,6 +1593,9 @@ final class ModelStore: ObservableObject {
         }
         noteBoolean(kind, target: target, tools: tools, keepTools: keepTools, clearance: clearance)
         commit(result, name: kind.rawValue)
+        if extra > 0 {
+            message = "\(kind.rawValue): Ergebnis in \(extra + 1) getrennte Körper zerlegt."
+        }
     }
 
     func commitPreview() {
