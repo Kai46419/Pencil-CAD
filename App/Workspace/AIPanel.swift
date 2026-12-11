@@ -1,9 +1,10 @@
 import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 // Build 142: Fenster des KI-Assistenten (Knopf „KI“ oben in der Titelleiste). Text (gern per Diktier-Mikrofon der
 // Tastatur), optional ein Foto bzw. eine Handskizze. Claude baut in Runden und misst nach jedem Schritt nach;
-// der Verlauf zeigt Antwort und jeden ausgeführten Schritt. Alles zusammen ist ein Rückgängig-Schritt.
+// der Verlauf zeigt Antwort und jeden ausgeführten Schritt. Jeder Schritt steht als eigenes Feature im Verlauf.
 
 struct AIPanel: View {
     @ObservedObject var workspace: Workspace
@@ -19,6 +20,8 @@ struct AIPanel: View {
         var rounds = 0
         var failed = false
         var done = false
+        /// Änderungsbericht (Werte, Körper, Masse vorher → nachher)
+        var report: [String] = []
     }
 
     @State private var prompt = ""
@@ -30,6 +33,8 @@ struct AIPanel: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var attachment: UIImage?
     @State private var takesPhoto = false
+    /// Build 143: Zeichnung als PDF bzw. Bild aus Dateien (Zeichnung → Teil)
+    @State private var importsFile = false
     @AppStorage(ClaudeClient.modelKey) private var modelName = ""
 
     var body: some View {
@@ -68,6 +73,15 @@ struct AIPanel: View {
                     attachment = image
                 }
                 photoItem = nil
+            }
+        }
+        .fileImporter(isPresented: $importsFile, allowedContentTypes: [.pdf, .image]) { result in
+            guard case .success(let url) = result else { return }
+            let accessing = url.startAccessingSecurityScopedResource()
+            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+            if let image = Self.firstPageImage(url) ?? (try? Data(contentsOf: url)).flatMap(UIImage.init(data:)) {
+                attachment = image
+                if prompt.isEmpty { prompt = "Bau das Teil aus dieser Zeichnung nach." }
             }
         }
         .fullScreenCover(isPresented: $takesPhoto) {
@@ -139,6 +153,16 @@ struct AIPanel: View {
                             .background(Color(.secondarySystemBackground), in: Circle())
                     }
                     .accessibilityLabel("Foto oder Skizze anhängen")
+                    Button {
+                        importsFile = true
+                    } label: {
+                        Image(systemName: "doc.richtext")
+                            .font(.system(size: 20, weight: .semibold))
+                            .frame(width: 44, height: 44)
+                            .background(Color(.secondarySystemBackground), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Zeichnung (PDF) anhängen")
                     if CameraCapture.isAvailable {
                         Button {
                             takesPhoto = true
@@ -214,9 +238,10 @@ struct AIPanel: View {
             VStack(alignment: .leading, spacing: 12) {
                 if entries.isEmpty {
                     Text("Schreib, was entstehen soll, oder häng ein Foto bzw. eine Handskizze mit Maßen an. Claude kann "
-                         + "Quader, Zylinder und Rohre, Kugeln, beliebige Umrisse, Bohrungen, Vereinigen/Abziehen/Schneiden, "
-                         + "Verschieben, Drehen, Löschen und Umbenennen – und misst nach jedem Schritt nach. Jede Anweisung "
-                         + "ist ein Schritt im Verlauf und lässt sich rückgängig machen.")
+                         + "Skizzen zeichnen und extrudieren, abrunden und fasen, Profilrahmen, Bohrungen, Boolesch, "
+                         + "Material setzen und vorhandene Werte im Verlauf ändern („mach die Platte 30 mm länger“) – und "
+                         + "misst nach jedem Schritt nach. Jeder Schritt steht als Feature im Verlauf; danach kommt ein "
+                         + "Änderungsbericht mit Masse vorher und nachher.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -246,11 +271,32 @@ struct AIPanel: View {
                                 .font(.callout)
                                 .foregroundStyle(entry.failed ? Color.red : Color.primary)
                         }
-                        ForEach(entry.log.indices, id: \.self) { k in
-                            let line = entry.log[k]
-                            Text(line)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(line.hasPrefix("✗") ? Color.red : Color.secondary)
+                        if !entry.report.isEmpty {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("ÄNDERUNGSBERICHT")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                ForEach(entry.report.indices, id: \.self) { k in
+                                    Text(entry.report[k]).font(.caption)
+                                }
+                            }
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        if !entry.log.isEmpty {
+                            // Build 143: ausführliches Protokoll (jeder Aufruf, Ergebnis, Dauer) zum Aufklappen
+                            DisclosureGroup("Protokoll · \(entry.log.filter { $0.hasPrefix("✓") }.count) ok, "
+                                            + "\(entry.log.filter { $0.hasPrefix("✗") }.count) fehlgeschlagen") {
+                                ForEach(entry.log.indices, id: \.self) { k in
+                                    let line = entry.log[k]
+                                    Text(line)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(line.hasPrefix("✗") ? Color.red : Color.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            .font(.caption)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -279,7 +325,7 @@ struct AIPanel: View {
         }
         let instruction = text.isEmpty ? "Bau das Teil auf dem Foto nach." : text
         content.append(["type": "text", "text": "AKTUELLES MODELL:\n\(model.aiContext)\n\nANWEISUNG:\n\(instruction)"])
-        let session = AIBuildSession(bodies: model.bodies)
+        let agent = AIAgent(model: model)
         Task { @MainActor in
             defer {
                 isSending = false
@@ -296,28 +342,45 @@ struct AIPanel: View {
                     guard !reply.calls.isEmpty else { break }
                     var results: [[String: Any]] = []
                     for call in reply.calls {
-                        let result = session.execute(call)
+                        let result = agent.execute(call)
                         results.append(["type": "tool_result", "tool_use_id": call.id, "content": result,
                                         "is_error": result.hasPrefix("Fehler")])
+                        entries[index].log = agent.log
                     }
-                    entries[index].log = session.log
                     if round == ClaudeClient.maxRounds - 1 {
                         answer += answer.isEmpty ? "" : " "
                         answer += "(Nach \(ClaudeClient.maxRounds) Runden beendet – bitte prüfen.)"
                     }
                     messages.append(["role": "user", "content": results])
                 }
-                model.commitAISession(session, title: instruction)
-                entries[index].log = session.log
-                entries[index].answer = answer.isEmpty && session.log.isEmpty ? "Keine Antwort." : answer
-                if session.changedSomething { workspace.send(.fitAll) }
+                entries[index].answer = answer.isEmpty && agent.log.isEmpty ? "Keine Antwort." : answer
             } catch {
-                // Was bis dahin gebaut ist, trotzdem übernehmen (ein Rückgängig-Schritt)
-                model.commitAISession(session, title: instruction)
-                entries[index].log = session.log
                 entries[index].answer = error.localizedDescription
                 entries[index].failed = true
             }
+            entries[index].log = agent.log
+            if agent.changedSomething {
+                entries[index].report = agent.report()
+                workspace.send(.fitAll)
+            }
+        }
+    }
+
+    /// Erste Seite einer PDF als Bild (lange Seite 2000 px)
+    static func firstPageImage(_ url: URL) -> UIImage? {
+        guard url.pathExtension.lowercased() == "pdf", let document = CGPDFDocument(url as CFURL),
+              let page = document.page(at: 1) else { return nil }
+        let box = page.getBoxRect(.mediaBox)
+        let scale = 2000 / max(box.width, box.height, 1)
+        let size = CGSize(width: box.width * scale, height: box.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            context.cgContext.translateBy(x: 0, y: size.height)
+            context.cgContext.scaleBy(x: scale, y: -scale)
+            context.cgContext.drawPDFPage(page)
         }
     }
 

@@ -62,6 +62,8 @@ enum ModelCommandID: String, CaseIterable {
     case sheetBox
     // Build 142: Profilrahmen aus Skizzenlinien (FrameCommand.swift)
     case frame
+    // Build 143: Bewegung prüfen (MotionCommand.swift)
+    case motion
 }
 
 /// Offener Modellbefehl nach SolidCraft-Vorbild: gehört dem Workspace (`workspace.command`), nil = kein Panel.

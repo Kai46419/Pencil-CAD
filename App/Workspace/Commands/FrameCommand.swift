@@ -66,6 +66,8 @@ struct FrameCutRow: Identifiable, Hashable {
     var profile: String
     var length: Double
     var angles: String
+    /// Build 143: Masse je Stück in g (Stahl 7,85 g/cm³)
+    var mass: Double = 0
 }
 
 final class FrameState: ObservableObject {
@@ -194,6 +196,11 @@ extension ModelStore {
             body.name = "\(label) – \(i + 1)"
             body.color = SceneBody.palette[(bodies.count + i) % SceneBody.palette.count]
             body.sketchID = sketches[index].id
+            // Build 143: Profile sind Stahl (Masse in Zuschnittliste und Stückliste)
+            if let steel = BodyMaterial.named("Stahl") {
+                body.material = steel.id
+                body.color = steel.color
+            }
             added.append(body)
             // Zuschnitt: Außenlänge (Gehrung: längste Kante)
             let outer = (length * 2).rounded() / 2
@@ -202,7 +209,8 @@ extension ModelStore {
             if let k = rows.firstIndex(where: { $0.length == outer && $0.angles == angles && $0.profile == label }) {
                 rows[k].count += 1
             } else {
-                rows.append(FrameCutRow(count: 1, profile: label, length: outer, angles: angles))
+                rows.append(FrameCutRow(count: 1, profile: label, length: outer, angles: angles,
+                                        mass: solid.volume / 1000 * (BodyMaterial.named("Stahl")?.density ?? 7.85)))
             }
         }
         message = nil
@@ -410,14 +418,15 @@ private struct FrameRows: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(row.length.formatted(.number.precision(.fractionLength(0...1)))) mm")
                             .font(.callout.monospacedDigit())
-                        Text("\(row.profile) · \(row.angles)")
+                        Text("\(row.profile) · \(row.angles) · \(FrameRows.kilograms(row.mass)) je Stück")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }
             }
             let total = state.cutList.reduce(0.0) { $0 + Double($1.count) * $1.length }
-            Text("Gesamt \((total / 1000).formatted(.number.precision(.fractionLength(2)))) m")
+            let weight = state.cutList.reduce(0.0) { $0 + Double($1.count) * $1.mass }
+            Text("Gesamt \((total / 1000).formatted(.number.precision(.fractionLength(2)))) m · \(Self.kilograms(weight)) (Stahl)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -425,10 +434,14 @@ private struct FrameRows: View {
         .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
     }
 
+    static func kilograms(_ grams: Double) -> String {
+        (grams / 1000).formatted(.number.precision(.fractionLength(2))) + " kg"
+    }
+
     static func text(_ rows: [FrameCutRow]) -> String {
-        var lines = ["Stück\tProfil\tLänge (mm)\tSchnittwinkel"]
+        var lines = ["Stück\tProfil\tLänge (mm)\tSchnittwinkel\tMasse je Stück"]
         for row in rows {
-            lines.append("\(row.count)\t\(row.profile)\t\(row.length.formatted(.number.precision(.fractionLength(0...1))))\t\(row.angles)")
+            lines.append("\(row.count)\t\(row.profile)\t\(row.length.formatted(.number.precision(.fractionLength(0...1))))\t\(row.angles)\t\(kilograms(row.mass))")
         }
         return lines.joined(separator: "\n")
     }

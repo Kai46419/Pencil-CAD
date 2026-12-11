@@ -13,6 +13,9 @@ struct AssemblyItem: Identifiable {
     var name: String
     var size: String
     var members: [Int]
+    /// Build 143: Werkstoff und Masse je Stück
+    var material = ""
+    var mass = 0.0
 }
 
 /// Gerechnete Zeichnung (in mm in der Ansichtsebene)
@@ -44,9 +47,12 @@ enum AssemblyDrawing {
                 result[k].members.append(index)
             } else {
                 keys.append(key)
+                let material = model.weighingMaterial(ofBody: index)
                 result.append(AssemblyItem(position: result.count + 1, count: 1, name: baseName(model.bodies[index].name),
                                            size: dims.count == 3 ? "\(n(dims[0]))×\(n(dims[1]))×\(n(dims[2]))" : "",
-                                           members: [index]))
+                                           members: [index],
+                                           material: model.bodies[index].bodyMaterial?.name ?? "\(material.name) (Std.)",
+                                           mass: shape.volume / 1000 * material.density))
             }
         }
         return result
@@ -193,7 +199,8 @@ enum AssemblyDrawing {
 
         // Stückliste
         context.setLineWidth(0.35 * k)
-        let columns: [(String, Double)] = [("Pos.", 12), ("Menge", 14), ("Benennung", 70), ("Abmessungen (mm)", 54)]
+        let columns: [(String, Double)] = [("Pos.", 9), ("Menge", 11), ("Benennung", 50), ("Abmessungen (mm)", 38),
+                                           ("Werkstoff", 22), ("Masse", 20)]
         let small = UIFont.systemFont(ofSize: 2.6 * k)
         let bold = UIFont.systemFont(ofSize: 2.6 * k, weight: .semibold)
         var y = 10.0
@@ -207,7 +214,12 @@ enum AssemblyDrawing {
             y += rowHeight
         }
         row(columns.map(\.0), font: bold)
-        for item in rows { row(["\(item.position)", "\(item.count)", item.name, item.size], font: small) }
+        func weight(_ g: Double) -> String {
+            g >= 1000 ? String(format: "%.2f kg", g / 1000) : String(format: "%.0f g", g)
+        }
+        for item in rows {
+            row(["\(item.position)", "\(item.count)", item.name, item.size, item.material, weight(item.mass)], font: small)
+        }
         if layout.items.count > rows.count {
             text("… \(layout.items.count - rows.count) weitere Positionen", at: pt(tableX + 1.5, tableBottom + 3),
                  font: small, center: false)
@@ -223,7 +235,9 @@ enum AssemblyDrawing {
         text(explode ? "Baugruppe · Explosionsdarstellung · Isometrie" : "Baugruppe · Isometrie",
              at: pt(tableX + 3, titleTop + 19), font: small, center: false)
         let total = layout.items.reduce(0) { $0 + $1.count }
-        text("\(layout.items.count) Positionen · \(total) Teile", at: pt(tableX + 3, titleTop + 25), font: small, center: false)
+        let totalMass = layout.items.reduce(0.0) { $0 + Double($1.count) * $1.mass }
+        text("\(layout.items.count) Positionen · \(total) Teile · \(weight(totalMass)) gesamt", at: pt(tableX + 3, titleTop + 25),
+             font: small, center: false)
         text(Date.now.formatted(date: .numeric, time: .omitted), at: pt(tableX + 103, titleTop + 19), font: small, center: false)
         text("A3 · PencilCAD", at: pt(tableX + 103, titleTop + 25), font: small, center: false)
 

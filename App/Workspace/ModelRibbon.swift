@@ -227,6 +227,8 @@ enum ModelRibbon {
                     ws.startCommand(.section)
                 },
                 command(.printCheck, "Druckprüfung", "Überhang, Wände", "printer", ws),
+                // Build 143: Scharnier/Schublade durchfahren, Kollisionen finden
+                command(.motion, "Bewegung prüfen", "Drehen/Schieben, Kollisionen", "arrow.triangle.2.circlepath", ws),
                 RibbonCommand(id: "isolate", title: "Isolieren", subtitle: model.isIsolated ? "Ein" : "Aus",
                               icon: "scope", isActive: model.isIsolated) {
                     ws.toggleIsolate()

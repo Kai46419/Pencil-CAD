@@ -126,15 +126,20 @@ enum ClaudeClient {
     Nach jedem Werkzeug bekommst du die GEMESSENEN Werte des Ergebnisses (Hüllmaße, Lage, Volumen). Prüfe sie gegen \
     die Anweisung bzw. die Skizze. Stimmt etwas nicht (falsche Lage, falsches Maß, Bohrung verfehlt), korrigiere es \
     mit weiteren Werkzeugen. Stimmt alles, antworte ohne weitere Werkzeuge mit höchstens zwei kurzen Sätzen auf \
-    Deutsch, was entstanden ist. Rundungen und Fasen kannst du noch nicht – sag das dann ehrlich.
+    Deutsch, was entstanden ist.
+    BEVORZUGE ECHTE FEATURES: Zeichne Profile mit sketch_profile und extrudiere sie mit extrude (neuer Körper,     vereinigen oder abziehen) – dann steht alles im Verlauf und bleibt änderbar. Rohrrahmen und Gestelle baust du mit     sketch_profile (Linien/Rechteck) und frame. Kanten rundest bzw. fast du mit fillet_edges.
+    BESTEHENDE MODELLE ÄNDERN: Rufe zuerst list_features auf und ändere den steuernden Wert mit     set_feature_parameter, statt neu zu bauen. Namen von Körpern und Features bleiben.
+    Material setzt du mit set_material (z. B. Stahl, Aluminium, PLA); measure_body liefert dann auch die Masse.
     """
 }
+
 
 // MARK: Werkzeuge
 
 enum AITools {
     private static func num(_ description: String) -> [String: Any] { ["type": "number", "description": description] }
     private static func int(_ description: String) -> [String: Any] { ["type": "integer", "description": description] }
+    private static let text: [String: Any] = ["type": "string"]
 
     private static func tool(_ name: String, _ description: String, _ properties: [String: [String: Any]],
                              required: [String]) -> [String: Any] {
@@ -142,67 +147,126 @@ enum AITools {
          "input_schema": ["type": "object", "properties": properties, "required": required]]
     }
 
+    private static let shapeItem: [String: Any] = [
+        "type": "object",
+        "description": "Element: rect (x, y = Mitte, width, height), circle (x, y, diameter), "
+            + "polygon (points [[x, y], …], geschlossen), line (x1, y1, x2, y2), slot (x1, y1, x2, y2, width = Langloch)",
+        "properties": [
+            "type": ["type": "string", "enum": ["rect", "circle", "polygon", "line", "slot"]],
+            "x": ["type": "number"], "y": ["type": "number"], "width": ["type": "number"],
+            "height": ["type": "number"], "diameter": ["type": "number"],
+            "x1": ["type": "number"], "y1": ["type": "number"], "x2": ["type": "number"], "y2": ["type": "number"],
+            "points": ["type": "array", "items": ["type": "array", "items": ["type": "number"]]]
+        ],
+        "required": ["type"]
+    ]
+
     static let definitions: [[String: Any]] = [
-        tool("add_box", "Quader. Mitte in X/Y bei (x, y), Unterseite bei z.",
+        tool("sketch_profile", "Neue Skizze (echtes Feature) auf einer Standardebene: XY (Draufsicht, Höhe offset in Z), "
+             + "XZ (Vorderansicht, offset in Y) oder YZ (Seitenansicht, offset in X). Koordinaten (x, y) sind die "
+             + "2D-Koordinaten der Ebene: XY → (X, Y); XZ → (X, Z); YZ → (Y, Z). Ergebnis: Skizzennummer und ihre "
+             + "geschlossenen Bereiche (Nummer, Fläche, Mitte). Kreise in einem Rechteck ergeben Löcher im Bereich.",
+             ["plane": ["type": "string", "enum": ["XY", "XZ", "YZ"]], "offset": num("Abstand der Ebene vom Ursprung"),
+              "shapes": ["type": "array", "items": shapeItem]],
+             required: ["plane", "shapes"]),
+        tool("extrude", "Bereiche einer Skizze extrudieren (echtes Feature im Verlauf). mode: new (neuer Körper), join "
+             + "(an berührte Körper anfügen), cut (abziehen). distance > 0 in Richtung der Ebenennormale (+Z, +Y bzw. +X), "
+             + "< 0 entgegen. symmetric: je Seite die Hälfte.",
+             ["sketch": int("Skizzennummer"), "regions": ["type": "array", "items": ["type": "integer"],
+                                                         "description": "Bereichsnummern; weglassen = alle"],
+              "distance": num("Abstand"), "mode": ["type": "string", "enum": ["new", "join", "cut"]],
+              "symmetric": ["type": "boolean"]],
+             required: ["sketch", "distance"]),
+        tool("fillet_edges", "Kanten eines Körpers abrunden oder fasen. which: all, vertical (senkrechte Kanten), top "
+             + "(Kanten oben), bottom (Kanten unten).",
+             ["body": int("Körpernummer"), "radius": num("Radius bzw. Fasenbreite"),
+              "which": ["type": "string", "enum": ["all", "vertical", "top", "bottom"]],
+              "chamfer": ["type": "boolean", "description": "true = Fase statt Rundung"]],
+             required: ["body", "radius"]),
+        tool("frame", "Profilrahmen aus den geraden Linien einer Skizze (Rohr-/Stahlbau), jeder Stab ein Körper, mit "
+             + "Zuschnittliste. profile: square (Vierkant-/Rechteckrohr b×h×t), round (Rundrohr Ø b, Wand t), angle "
+             + "(Winkel b×h×t), flat (Flachstahl b×t).",
+             ["sketch": int("Skizzennummer"), "profile": ["type": "string", "enum": ["square", "round", "angle", "flat"]],
+              "b": num("Breite bzw. Durchmesser"), "h": num("Höhe"), "t": num("Wandstärke bzw. Dicke"),
+              "joint": ["type": "string", "enum": ["miter", "butt"]],
+              "on_plane": ["type": "boolean", "description": "Profil liegt auf der Skizzenebene statt mittig"]],
+             required: ["sketch", "profile", "b", "t"]),
+        tool("list_features", "Verlauf (Features) mit Nummer, Name und änderbaren Werten auflisten.", [:], required: []),
+        tool("set_feature_parameter", "Einen Wert eines Features im Verlauf ändern; alles danach baut sich neu auf.",
+             ["feature": int("Featurenummer aus list_features"), "key": text, "value": num("neuer Wert")],
+             required: ["feature", "key", "value"]),
+        tool("set_material", "Material eines Körpers setzen (bestimmt die Masse). Mögliche: "
+             + BodyMaterial.all.map(\.id).joined(separator: ", "),
+             ["body": int("Körpernummer"), "material": text], required: ["body", "material"]),
+        tool("add_box", "Quader. Mitte in X/Y bei (x, y), Unterseite bei z. (Nur für einfache Klötze – sonst "
+             + "sketch_profile + extrude.)",
              ["x": num("Mitte X"), "y": num("Mitte Y"), "z": num("Unterseite Z"), "width": num("Breite in X"),
-              "depth": num("Tiefe in Y"), "height": num("Höhe in Z"), "name": ["type": "string"]],
+              "depth": num("Tiefe in Y"), "height": num("Höhe in Z"), "name": text],
              required: ["width", "depth", "height"]),
         tool("add_cylinder", "Zylinder: Grundkreis-Mitte (x, y, z), Achse x/y/z (Standard z), Durchmesser, Länge. "
              + "Mit inner_diameter > 0 wird es ein Rohr.",
              ["x": num("Mitte X"), "y": num("Mitte Y"), "z": num("Grundfläche Z"), "diameter": num("Durchmesser"),
-              "inner_diameter": num("Innendurchmesser (Rohr), optional"),
-              "height": num("Länge entlang der Achse"),
-              "axis": ["type": "string", "enum": ["x", "y", "z"]], "name": ["type": "string"]],
+              "inner_diameter": num("Innendurchmesser (Rohr), optional"), "height": num("Länge entlang der Achse"),
+              "axis": ["type": "string", "enum": ["x", "y", "z"]], "name": text],
              required: ["diameter", "height"]),
         tool("add_sphere", "Kugel um den Mittelpunkt (x, y, z).",
-             ["x": num("Mitte X"), "y": num("Mitte Y"), "z": num("Mitte Z"), "diameter": num("Durchmesser"),
-              "name": ["type": "string"]],
+             ["x": num("Mitte X"), "y": num("Mitte Y"), "z": num("Mitte Z"), "diameter": num("Durchmesser"), "name": text],
              required: ["diameter"]),
-        tool("add_prism", "Beliebiger Umriss (z. B. aus einer Skizze): geschlossenes Polygon in der XY-Ebene bei Höhe z, "
-             + "nach oben extrudiert. Punkte gegen den Uhrzeigersinn oder im Uhrzeigersinn, ohne den ersten am Ende zu wiederholen.",
-             ["points": ["type": "array", "description": "Eckpunkte [[x, y], …]",
-                         "items": ["type": "array", "items": ["type": "number"]]],
-              "z": num("Unterseite Z"), "height": num("Höhe"), "name": ["type": "string"]],
-             required: ["points", "height"]),
         tool("drill_hole", "Senkrechte Bohrung von oben in einen Körper an (x, y). Ohne depth = durchgehend.",
              ["body": int("Körpernummer"), "x": num("X"), "y": num("Y"), "diameter": num("Durchmesser"),
               "depth": num("Tiefe ab Oberseite; weglassen = durchgehend")],
              required: ["body", "x", "y", "diameter"]),
-        tool("boolean", "Boolesche Operation: union vereinigt tool in target, subtract zieht tool von target ab, "
-             + "intersect behält die Schnittmenge. Der Werkzeugkörper verschwindet danach.",
+        tool("boolean", "Boolesche Operation (Feature): union vereinigt tool in target, subtract zieht tool von target "
+             + "ab, intersect behält die Schnittmenge. Der Werkzeugkörper verschwindet danach.",
              ["operation": ["type": "string", "enum": ["union", "subtract", "intersect"]],
               "target": int("Zielkörper"), "tool": int("Werkzeugkörper")],
              required: ["operation", "target", "tool"]),
         tool("move_body", "Körper verschieben um (dx, dy, dz).",
-             ["body": int("Körpernummer"), "dx": num("X"), "dy": num("Y"), "dz": num("Z")],
-             required: ["body"]),
+             ["body": int("Körpernummer"), "dx": num("X"), "dy": num("Y"), "dz": num("Z")], required: ["body"]),
         tool("rotate_body", "Körper um seine Mitte drehen.",
-             ["body": int("Körpernummer"), "axis": ["type": "string", "enum": ["x", "y", "z"]],
-              "degrees": num("Winkel in Grad")],
+             ["body": int("Körpernummer"), "axis": ["type": "string", "enum": ["x", "y", "z"]], "degrees": num("Grad")],
              required: ["body", "axis", "degrees"]),
         tool("delete_body", "Körper löschen.", ["body": int("Körpernummer")], required: ["body"]),
-        tool("rename_body", "Körper umbenennen.", ["body": int("Körpernummer"), "name": ["type": "string"]],
-             required: ["body", "name"]),
-        tool("measure_body", "Nur messen: Hüllmaße, Lage und Volumen eines Körpers.",
+        tool("rename_body", "Körper umbenennen.", ["body": int("Körpernummer"), "name": text], required: ["body", "name"]),
+        tool("measure_body", "Nur messen: Hüllmaße, Lage, Volumen, Material und Masse eines Körpers.",
              ["body": int("Körpernummer")], required: ["body"])
     ]
 }
 
-// MARK: Ausführen
+// MARK: Ausführen (direkt am Modell: jeder Schritt steht im Verlauf)
 
-/// Arbeitsstand einer Anweisung: alle Runden rechnen hierauf, am Ende ein Verlaufsschritt.
-final class AIBuildSession {
-    var list: [SceneBody]
-    var removed = Set<Int>()
+@MainActor
+final class AIAgent {
+    let model: ModelStore
+    /// Protokoll: jede Zeile ein Aufruf mit Ergebnis und Dauer
     var log: [String] = []
+    var changes: [String] = []
+    private let start = Date()
+    private let before: [String: (volume: Double, mass: Double)]
+    private let bodyCountBefore: Int
 
-    init(bodies: [SceneBody]) { list = bodies }
+    init(model: ModelStore) {
+        self.model = model
+        var snapshot: [String: (Double, Double)] = [:]
+        for index in model.bodies.indices {
+            snapshot[model.bodies[index].name] = (model.bodies[index].shape.volume, Self.mass(model, index))
+        }
+        before = snapshot
+        bodyCountBefore = model.bodies.count
+    }
 
-    var result: [SceneBody] { list.indices.filter { !removed.contains($0) }.map { list[$0] } }
-    var changedSomething: Bool { log.contains { $0.hasPrefix("✓") } }
+    var changedSomething: Bool { log.contains { $0.contains("✓") } }
+
+    static func mass(_ model: ModelStore, _ index: Int) -> Double {
+        model.bodies[index].shape.volume / 1000 * model.weighingMaterial(ofBody: index).density
+    }
 
     private func fmt(_ value: Double) -> String {
         value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
+    }
+
+    private func grams(_ g: Double) -> String {
+        g >= 1000 ? String(format: "%.2f kg", g / 1000) : String(format: "%.1f g", g)
     }
 
     private func d(_ input: [String: Any], _ key: String, _ fallback: Double = 0) -> Double {
@@ -215,7 +279,7 @@ final class AIBuildSession {
 
     private func bodyIndex(_ input: [String: Any], _ key: String = "body") -> Int? {
         let index = Int(d(input, key, -1)) - 1
-        return list.indices.contains(index) && !removed.contains(index) ? index : nil
+        return model.bodies.indices.contains(index) ? index : nil
     }
 
     private func axisVector(_ name: String?) -> SIMD3<Double> {
@@ -228,25 +292,30 @@ final class AIBuildSession {
 
     /// Gemessene Werte für Claude
     func measurement(_ index: Int) -> String {
-        let body = list[index]
+        guard model.bodies.indices.contains(index) else { return "body \(index + 1) fehlt" }
+        let body = model.bodies[index]
         var text = "body \(index + 1) „\(body.name)“"
         if let b = body.shape.boundingBox?.map(\.doubleValue), b.count == 6 {
             text += ": Größe \(fmt(b[3] - b[0]))×\(fmt(b[4] - b[1]))×\(fmt(b[5] - b[2])) mm, X \(fmt(b[0]))…\(fmt(b[3])), "
                 + "Y \(fmt(b[1]))…\(fmt(b[4])), Z \(fmt(b[2]))…\(fmt(b[5])), Volumen \(fmt(body.shape.volume)) mm³, "
-                + "\(body.shape.faceCount) Flächen"
+                + "\(body.shape.faceCount) Flächen, \(model.weighingMaterial(ofBody: index).name) \(grams(Self.mass(model, index)))"
         }
         return text
     }
 
-    private func append(_ shape: PCKShape?, name: Any?, kind: String) -> String {
-        guard let shape, shape.volume > 1e-9 else {
-            log.append("✗ \(kind): Maße ungültig")
-            return "Fehler: \(kind) – Maße ungültig."
+    private func newAndChanged(since previous: [SceneBody]) -> String {
+        var parts: [String] = []
+        for index in model.bodies.indices {
+            if index >= previous.count || previous[index].shape !== model.bodies[index].shape {
+                parts.append(measurement(index))
+            }
         }
-        let title = (name as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Körper \(list.count + 1)"
-        list.append(SceneBody(shape: shape, name: title, color: SceneBody.defaultColor))
-        log.append("✓ \(kind) → \(title) (Nr. \(list.count))")
-        return "OK, neu: " + measurement(list.count - 1)
+        return parts.isEmpty ? "keine Körper geändert" : parts.joined(separator: "; ")
+    }
+
+    private func ok(_ line: String, _ result: String) -> String {
+        log.append("✓ " + line)
+        return "OK: " + result
     }
 
     private func fail(_ text: String) -> String {
@@ -254,15 +323,83 @@ final class AIBuildSession {
         return "Fehler: " + text
     }
 
-    /// Ein Werkzeug ausführen; Rückgabe = Ergebnis mit Messwerten (geht als tool_result an Claude)
+    private func addBody(_ shape: PCKShape?, name: Any?, kind: String) -> String {
+        guard let shape, shape.volume > 1e-9 else { return fail("\(kind): Maße ungültig") }
+        let title = (name as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Körper \(model.bodies.count + 1)"
+        model.commit(model.bodies + [SceneBody(shape: shape, name: title, color: SceneBody.defaultColor)],
+                     name: "KI: \(kind)")
+        return ok("\(kind) → \(title) (Nr. \(model.bodies.count))", "neu: " + measurement(model.bodies.count - 1))
+    }
+
+    private func replace(_ index: Int, with shape: PCKShape, name: String) {
+        var list = model.bodies
+        list[index] = list[index].with(shape)
+        model.commit(list, name: "KI: \(name)")
+    }
+
+    // MARK: Werkzeug ausführen
+
     func execute(_ call: AIToolCall) -> String {
+        let started = Date()
+        let result = run(call)
+        if let last = log.indices.last {
+            log[last] += String(format: "  (%.1f s)", Date().timeIntervalSince(started))
+        }
+        return result
+    }
+
+    private func run(_ call: AIToolCall) -> String {
         let i = call.input
+        guard PCKShape.kernelAvailable else { return fail("Geometriekern nicht verfügbar") }
+        model.commitPreview()
         switch call.name {
+        case "sketch_profile":
+            return sketchProfile(i)
+        case "extrude":
+            return extrude(i)
+        case "fillet_edges":
+            return fillet(i)
+        case "frame":
+            return frame(i)
+        case "list_features":
+            let lines = model.features.enumerated().map { index, feature -> String in
+                let values = feature.parameters.map { "\($0.key) (\($0.title)) = \(fmt($0.value))" }
+                return "feature \(index + 1): \(feature.name)\(feature.isSuppressed ? " [unterdrückt]" : "")"
+                    + (values.isEmpty ? "" : " – " + values.joined(separator: ", "))
+            }
+            log.append("· Verlauf gelesen (\(model.features.count) Features)")
+            return lines.isEmpty ? "Verlauf ist leer." : lines.joined(separator: "\n")
+        case "set_feature_parameter":
+            let index = Int(d(i, "feature", -1)) - 1
+            guard model.features.indices.contains(index), let key = i["key"] as? String else {
+                return fail("Feature bzw. Wert nicht gefunden")
+            }
+            var parameters = model.features[index].parameters
+            guard let p = parameters.firstIndex(where: { $0.key == key }) else {
+                return fail("„\(model.features[index].name)“ hat keinen Wert \(key)")
+            }
+            let old = parameters[p].value
+            let value = d(i, "value", old)
+            parameters[p].value = value
+            parameters[p].formula = nil
+            let previous = model.bodies
+            let name = model.features[index].name
+            model.updateFeature(model.features[index].id, parameters: parameters)
+            changes.append("\(name): \(parameters[p].title) \(fmt(old)) → \(fmt(value))")
+            return ok("\(name): \(parameters[p].title) \(fmt(old)) → \(fmt(value))", newAndChanged(since: previous))
+        case "set_material":
+            guard let index = bodyIndex(i), let id = i["material"] as? String,
+                  let material = BodyMaterial.all.first(where: { $0.id.lowercased() == id.lowercased()
+                      || $0.name.lowercased() == id.lowercased() }) else {
+                return fail("Material bzw. Körper nicht gefunden")
+            }
+            model.setMaterial(material.id, of: [index])
+            return ok("\(model.bodies[index].name): \(material.name)", measurement(index))
         case "add_box":
             let w = d(i, "width"), dp = d(i, "depth"), h = d(i, "height")
             guard w > 0, dp > 0, h > 0 else { return fail("Quader: Maße müssen > 0 sein") }
-            return append(PCKShape.box(width: w, depth: dp, height: h).translated(by: [d(i, "x"), d(i, "y"), d(i, "z")]),
-                          name: i["name"], kind: "Quader \(fmt(w))×\(fmt(dp))×\(fmt(h))")
+            return addBody(PCKShape.box(width: w, depth: dp, height: h).translated(by: [d(i, "x"), d(i, "y"), d(i, "z")]),
+                           name: i["name"], kind: "Quader \(fmt(w))×\(fmt(dp))×\(fmt(h))")
         case "add_cylinder":
             let dia = d(i, "diameter"), h = d(i, "height"), inner = d(i, "inner_diameter")
             guard dia > 0, h > 0 else { return fail("Zylinder: Maße müssen > 0 sein") }
@@ -273,95 +410,78 @@ final class AIBuildSession {
                let core = PCKShape.cylinder(base: base - axis, axis: axis, radius: inner / 2, height: h + 2) {
                 shape = outer.cutting(core)
             }
-            return append(shape, name: i["name"], kind: inner > 0 ? "Rohr Ø\(fmt(dia))/\(fmt(inner))×\(fmt(h))"
+            return addBody(shape, name: i["name"], kind: inner > 0 ? "Rohr Ø\(fmt(dia))/\(fmt(inner))×\(fmt(h))"
                                                                   : "Zylinder Ø\(fmt(dia))×\(fmt(h))")
         case "add_sphere":
             let dia = d(i, "diameter")
             guard dia > 0 else { return fail("Kugel: Durchmesser muss > 0 sein") }
-            return append(PCKShape.sphere(center: [d(i, "x"), d(i, "y"), d(i, "z")], radius: dia / 2),
-                          name: i["name"], kind: "Kugel Ø\(fmt(dia))")
-        case "add_prism":
-            let h = d(i, "height"), z = d(i, "z")
-            let raw = i["points"] as? [Any] ?? []
-            let points: [SIMD2<Double>] = raw.compactMap { entry in
-                guard let pair = entry as? [Any], pair.count >= 2 else { return nil }
-                let x = (pair[0] as? NSNumber)?.doubleValue ?? Double(pair[0] as? String ?? "")
-                let y = (pair[1] as? NSNumber)?.doubleValue ?? Double(pair[1] as? String ?? "")
-                guard let x, let y else { return nil }
-                return SIMD2(x, y)
-            }
-            guard points.count >= 3, h > 0 else { return fail("Umriss: mindestens 3 Punkte und Höhe > 0") }
-            let xyz = points.flatMap { [NSNumber(value: $0.x), NSNumber(value: $0.y), NSNumber(value: z)] }
-            return append(PCKShape.prism(pointsXYZ: xyz, direction: [0, 0, h]), name: i["name"],
-                          kind: "Umriss mit \(points.count) Ecken, Höhe \(fmt(h))")
+            return addBody(PCKShape.sphere(center: [d(i, "x"), d(i, "y"), d(i, "z")], radius: dia / 2),
+                           name: i["name"], kind: "Kugel Ø\(fmt(dia))")
         case "drill_hole":
-            guard let index = bodyIndex(i), let b = list[index].shape.boundingBox?.map(\.doubleValue), b.count == 6 else {
+            guard let index = bodyIndex(i), let b = model.bodies[index].shape.boundingBox?.map(\.doubleValue), b.count == 6 else {
                 return fail("Bohrung: Körper nicht gefunden")
             }
-            let dia = d(i, "diameter")
-            let depth = d(i, "depth", 0)
+            let dia = d(i, "diameter"), depth = d(i, "depth", 0)
             guard dia > 0 else { return fail("Bohrung: Durchmesser muss > 0 sein") }
             let top = b[5] + 1
             let length = depth > 0 ? depth + 1 : (b[5] - b[2]) + 2
-            guard let tool = PCKShape.cylinder(base: [d(i, "x"), d(i, "y"), top], axis: [0, 0, -1],
-                                               radius: dia / 2, height: length),
-                  let cut = list[index].shape.cutting(tool), cut.faceCount > 0,
-                  cut.volume < list[index].shape.volume - 1e-9 else {
-                return fail("Bohrung Ø\(fmt(dia)) bei (\(fmt(d(i, "x"))), \(fmt(d(i, "y")))) trifft \(list[index].name) nicht")
+            let shape = model.bodies[index].shape
+            guard let tool = PCKShape.cylinder(base: [d(i, "x"), d(i, "y"), top], axis: [0, 0, -1], radius: dia / 2, height: length),
+                  let cut = shape.cutting(tool), cut.faceCount > 0, cut.volume < shape.volume - 1e-9 else {
+                return fail("Bohrung Ø\(fmt(dia)) bei (\(fmt(d(i, "x"))), \(fmt(d(i, "y")))) trifft \(model.bodies[index].name) nicht")
             }
-            list[index] = list[index].with(cut)
-            log.append("✓ Bohrung Ø\(fmt(dia))\(depth > 0 ? " × \(fmt(depth))" : " durch") in \(list[index].name)")
-            return "OK: " + measurement(index)
+            replace(index, with: cut, name: "Bohrung Ø\(fmt(dia))")
+            return ok("Bohrung Ø\(fmt(dia))\(depth > 0 ? " × \(fmt(depth))" : " durch") in \(model.bodies[index].name)",
+                      measurement(index))
         case "boolean":
-            guard let target = bodyIndex(i, "target"), let toolIndex = bodyIndex(i, "tool"), target != toolIndex else {
+            guard let target = bodyIndex(i, "target"), let tool = bodyIndex(i, "tool"), target != tool else {
                 return fail("Boolesch: Körper nicht gefunden")
             }
-            let operation = i["operation"] as? String ?? "union"
-            let a = list[target].shape, b = list[toolIndex].shape
-            let result: PCKShape? = switch operation {
-            case "subtract": a.cutting(b)
-            case "intersect": a.intersecting(b)
-            default: a.fusing(b)
+            let kind: BooleanKind = switch i["operation"] as? String ?? "" {
+            case "subtract": .subtract
+            case "intersect": .intersect
+            default: .union
             }
-            guard let result, result.faceCount > 0 else { return fail("Boolesch (\(operation)) fehlgeschlagen") }
-            let changed = abs(result.volume - a.volume) > 1e-6
-            list[target] = list[target].with(result)
-            removed.insert(toolIndex)
-            let word = ["subtract": "abgezogen von", "intersect": "geschnitten mit"][operation] ?? "vereinigt mit"
-            log.append("✓ \(list[toolIndex].name) \(word) \(list[target].name)")
-            return "OK\(changed ? "" : " (Achtung: Volumen unverändert – die Körper berühren sich evtl. nicht)"): "
-                + measurement(target) + "; body \(toolIndex + 1) ist verbraucht"
+            let volume = model.bodies[target].shape.volume
+            let targetName = model.bodies[target].name, toolName = model.bodies[tool].name
+            model.applyBoolean(kind, target: target, tools: [tool])
+            let newTarget = target > tool ? target - 1 : target
+            guard model.bodies.indices.contains(newTarget), model.bodies[newTarget].name == targetName else {
+                return fail("\(kind.rawValue) fehlgeschlagen")
+            }
+            let changed = abs(model.bodies[newTarget].shape.volume - volume) > 1e-6
+            return ok("\(kind.rawValue): \(toolName) → \(targetName)",
+                      (changed ? "" : "Achtung: Volumen unverändert – die Körper berühren sich evtl. nicht. ")
+                      + measurement(newTarget) + " (Nummern danach um 1 verschoben)")
         case "move_body":
-            guard let index = bodyIndex(i), let moved = list[index].shape.translated(by: [d(i, "dx"), d(i, "dy"), d(i, "dz")]) else {
+            guard let index = bodyIndex(i), let moved = model.bodies[index].shape.translated(by: [d(i, "dx"), d(i, "dy"), d(i, "dz")]) else {
                 return fail("Verschieben: Körper nicht gefunden")
             }
-            list[index] = list[index].with(moved)
-            log.append("✓ \(list[index].name) verschoben")
-            return "OK: " + measurement(index)
+            replace(index, with: moved, name: "Verschieben")
+            return ok("\(model.bodies[index].name) verschoben", measurement(index))
         case "rotate_body":
-            guard let index = bodyIndex(i), let b = list[index].shape.boundingBox?.map(\.doubleValue), b.count == 6 else {
+            guard let index = bodyIndex(i), let b = model.bodies[index].shape.boundingBox?.map(\.doubleValue), b.count == 6 else {
                 return fail("Drehen: Körper nicht gefunden")
             }
             let center = SIMD3<Double>((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2)
-            guard let turned = list[index].shape.rotated(origin: center, axis: axisVector(i["axis"] as? String),
-                                                          angle: d(i, "degrees") * .pi / 180) else {
+            guard let turned = model.bodies[index].shape.rotated(origin: center, axis: axisVector(i["axis"] as? String),
+                                                                  angle: d(i, "degrees") * .pi / 180) else {
                 return fail("Drehen fehlgeschlagen")
             }
-            list[index] = list[index].with(turned)
-            log.append("✓ \(list[index].name) um \(fmt(d(i, "degrees")))° gedreht")
-            return "OK: " + measurement(index)
+            replace(index, with: turned, name: "Drehen")
+            return ok("\(model.bodies[index].name) um \(fmt(d(i, "degrees")))° gedreht", measurement(index))
         case "delete_body":
             guard let index = bodyIndex(i) else { return fail("Löschen: Körper nicht gefunden") }
-            removed.insert(index)
-            log.append("✓ \(list[index].name) gelöscht")
-            return "OK, gelöscht"
+            let name = model.bodies[index].name
+            model.deleteBodies([index])
+            return ok("\(name) gelöscht", "gelöscht; Nummern danach um 1 verschoben")
         case "rename_body":
             guard let index = bodyIndex(i), let name = i["name"] as? String, !name.isEmpty else {
                 return fail("Umbenennen: Körper nicht gefunden")
             }
-            log.append("✓ \(list[index].name) → \(name)")
-            list[index].name = name
-            return "OK"
+            let old = model.bodies[index].name
+            model.rename(body: index, to: name)
+            return ok("\(old) → \(name)", measurement(index))
         case "measure_body":
             guard let index = bodyIndex(i) else { return fail("Messen: Körper nicht gefunden") }
             return measurement(index)
@@ -369,25 +489,230 @@ final class AIBuildSession {
             return fail("Unbekanntes Werkzeug \(call.name)")
         }
     }
+
+    // MARK: Skizze, Extrudieren, Abrunden, Rahmen
+
+    private func point(_ value: Any?) -> Point2? {
+        guard let pair = value as? [Any], pair.count >= 2,
+              let x = (pair[0] as? NSNumber)?.doubleValue, let y = (pair[1] as? NSNumber)?.doubleValue else { return nil }
+        return Point2(x, y)
+    }
+
+    private func sketchProfile(_ i: [String: Any]) -> String {
+        let plane: BasePlane = switch (i["plane"] as? String ?? "XY").uppercased() {
+        case "XZ": .front
+        case "YZ": .right
+        default: .top
+        }
+        let offset = d(i, "offset")
+        // Lokale Achsen der Ebene: (x, y) wie beschrieben auf die Ebenen-Achsen abbilden
+        let base = SketchPlane.base(plane, offset: offset)
+        let worldAxes: (SIMD3<Double>, SIMD3<Double>) = switch plane {
+        case .front: ([1, 0, 0], [0, 0, 1])
+        case .right: ([0, 1, 0], [0, 0, 1])
+        default: ([1, 0, 0], [0, 1, 0])
+        }
+        let origin = base.world(Point2(0, 0))
+        let ex = base.world(Point2(1, 0)) - origin, ey = base.world(Point2(0, 1)) - origin
+        // 2D (Nutzer) → lokale Skizzenkoordinaten
+        func local(_ p: Point2) -> Point2 {
+            let w = worldAxes.0 * p.x + worldAxes.1 * p.y + base.normal * offset - origin
+            return Point2(simd_dot(w, ex) / max(simd_length_squared(ex), 1e-12), simd_dot(w, ey) / max(simd_length_squared(ey), 1e-12))
+        }
+        var entities: [SketchEntity] = []
+        for raw in i["shapes"] as? [[String: Any]] ?? [] {
+            switch raw["type"] as? String ?? "" {
+            case "rect":
+                let w = d(raw, "width"), h = d(raw, "height"), x = d(raw, "x"), y = d(raw, "y")
+                guard w > 0, h > 0 else { continue }
+                let corners = [Point2(x - w / 2, y - h / 2), Point2(x + w / 2, y - h / 2),
+                               Point2(x + w / 2, y + h / 2), Point2(x - w / 2, y + h / 2)].map(local)
+                entities.append(.polyline(corners, closed: true))
+            case "circle":
+                let dia = d(raw, "diameter")
+                guard dia > 0 else { continue }
+                entities.append(.circle(center: local(Point2(d(raw, "x"), d(raw, "y"))), radius: dia / 2))
+            case "polygon":
+                let points = (raw["points"] as? [Any] ?? []).compactMap(point).map(local)
+                if points.count >= 3 { entities.append(.polyline(points, closed: true)) }
+            case "line":
+                let a = local(Point2(d(raw, "x1"), d(raw, "y1"))), b = local(Point2(d(raw, "x2"), d(raw, "y2")))
+                if simd_distance(a, b) > 1e-6 { entities.append(.line(a, b)) }
+            case "slot":
+                let a = Point2(d(raw, "x1"), d(raw, "y1")), b = Point2(d(raw, "x2"), d(raw, "y2"))
+                let w = d(raw, "width")
+                guard w > 0, simd_distance(a, b) > 1e-6 else { continue }
+                let dir = simd_normalize(b - a), n = Point2(-dir.y, dir.x) * (w / 2)
+                entities.append(.line(local(a + n), local(b + n)))
+                entities.append(.arc(start: local(b + n), mid: local(b + dir * (w / 2)), end: local(b - n)))
+                entities.append(.line(local(b - n), local(a - n)))
+                entities.append(.arc(start: local(a - n), mid: local(a - dir * (w / 2)), end: local(a + n)))
+            default:
+                continue
+            }
+        }
+        guard !entities.isEmpty else { return fail("Skizze: keine gültigen Elemente") }
+        model.storeSketch(plane: base, entities: entities, replacing: nil)
+        let index = model.sketches.count - 1
+        let sketch = model.sketches[index]
+        let regions = sketch.regions.enumerated().map { k, region -> String in
+            let c = region.polygon.reduce(Point2.zero, +) / Double(max(region.polygon.count, 1))
+            let w = sketch.plane.world(c)
+            return "Bereich \(k + 1): Fläche \(fmt(region.area)) mm², Mitte (\(fmt(w.x)), \(fmt(w.y)), \(fmt(w.z)))"
+                + (region.holes.isEmpty ? "" : ", \(region.holes.count) Löcher")
+        }
+        return ok("\(sketch.name) auf \(i["plane"] as? String ?? "XY") mit \(entities.count) Elementen",
+                  "Skizze \(index + 1), \(regions.count) Bereiche: " + regions.joined(separator: "; "))
+    }
+
+    private func extrude(_ i: [String: Any]) -> String {
+        let index = Int(d(i, "sketch", -1)) - 1
+        guard model.sketches.indices.contains(index) else { return fail("Extrudieren: Skizze nicht gefunden") }
+        let sketch = model.sketches[index]
+        guard !sketch.regions.isEmpty else { return fail("Skizze \(index + 1) hat keinen geschlossenen Bereich") }
+        let wanted = (i["regions"] as? [Any])?.compactMap { ($0 as? NSNumber)?.intValue }.map { $0 - 1 }
+        let chosen = (wanted ?? Array(sketch.regions.indices)).filter { sketch.regions.indices.contains($0) }
+        guard !chosen.isEmpty else { return fail("Extrudieren: Bereiche nicht gefunden") }
+        let distance = d(i, "distance")
+        guard distance != 0 else { return fail("Extrudieren: Abstand 0") }
+        let mode: ExtrudeMode = switch i["mode"] as? String ?? "" {
+        case "join": .union
+        case "cut": .cut
+        default: .newBody
+        }
+        // Einstellungen der Nutzeroberfläche merken und danach zurücksetzen
+        let saved = (model.regionMode, model.regionDirection, model.regionThin, model.regionStartOffset, model.regionExtent)
+        defer {
+            model.regionMode = saved.0
+            model.regionDirection = saved.1
+            model.regionThin = saved.2
+            model.regionStartOffset = saved.3
+            model.regionExtent = saved.4
+        }
+        model.regionExtent = .distance
+        model.regionThin = false
+        model.regionStartOffset = 0
+        model.regionDirection = (i["symmetric"] as? Bool) == true ? .symmetric : .oneSide
+        model.regionMode = mode
+        let previous = model.bodies
+        model.selectRegions(chosen.map { RegionRef(sketch: index, region: $0) })
+        model.setRegionValue(distance)
+        guard model.hasPreview else {
+            let why = model.message ?? "kein Ergebnis"
+            model.resetSelection()
+            return fail("Extrudieren (\(mode.rawValue), \(fmt(distance))): \(why)")
+        }
+        model.commitPreview()
+        model.resetSelection()
+        return ok("Extrudieren \(mode.rawValue) \(fmt(distance)) mm (\(chosen.count) Bereiche aus \(sketch.name))",
+                  newAndChanged(since: previous))
+    }
+
+    private func fillet(_ i: [String: Any]) -> String {
+        guard let index = bodyIndex(i) else { return fail("Abrunden: Körper nicht gefunden") }
+        let radius = d(i, "radius")
+        guard radius > 0 else { return fail("Abrunden: Radius muss > 0 sein") }
+        let shape = model.bodies[index].shape
+        let which = i["which"] as? String ?? "all"
+        let box = shape.boundingBox?.map(\.doubleValue) ?? [0, 0, 0, 0, 0, 0]
+        var edges = Set<Int>()
+        for face in 1...max(shape.faceCount, 1) {
+            for number in shape.edgeNumbers(ofFace: face) { edges.insert(number.intValue) }
+        }
+        let tolerance = 1e-3
+        let chosen = edges.sorted().filter { edge in
+            guard which != "all" else { return true }
+            guard let g = shape.geometry(ofEdge: edge)?.map(\.doubleValue), g.count >= 8 else { return false }
+            let a = SIMD3(g[2], g[3], g[4]), b = SIMD3(g[5], g[6], g[7])
+            switch which {
+            case "vertical":
+                return g[0] == 0 && abs(a.x - b.x) < tolerance && abs(a.y - b.y) < tolerance && abs(a.z - b.z) > tolerance
+            case "top":
+                return abs(a.z - box[5]) < 1e-2 && abs(b.z - box[5]) < 1e-2
+            case "bottom":
+                return abs(a.z - box[2]) < 1e-2 && abs(b.z - box[2]) < 1e-2
+            default:
+                return true
+            }
+        }
+        guard !chosen.isEmpty else { return fail("Abrunden: keine passenden Kanten (\(which))") }
+        let numbers = chosen.map { NSNumber(value: $0) }
+        let chamfer = (i["chamfer"] as? Bool) == true
+        guard let result = chamfer ? shape.chamfering(edges: numbers, distance: radius)
+                                   : shape.filleting(edges: numbers, radius: radius),
+              result.faceCount > 0 else {
+            return fail("\(chamfer ? "Fase" : "Rundung") \(fmt(radius)) mm an \(chosen.count) Kanten nicht möglich (Radius zu groß?)")
+        }
+        let name = "\(chamfer ? "Fase" : "Rundung") \(fmt(radius)) mm, \(chosen.count) Kanten"
+        replace(index, with: result, name: name)
+        return ok("\(name) an \(model.bodies[index].name)", measurement(index))
+    }
+
+    private func frame(_ i: [String: Any]) -> String {
+        let index = Int(d(i, "sketch", -1)) - 1
+        guard model.sketches.indices.contains(index) else { return fail("Rahmen: Skizze nicht gefunden") }
+        let profile: FrameProfile = switch i["profile"] as? String ?? "" {
+        case "round": .round
+        case "angle": .angle
+        case "flat": .flat
+        default: .square
+        }
+        let b = d(i, "b"), t = d(i, "t"), h = d(i, "h", profile == .round ? b : b)
+        let previous = model.bodies
+        let rows = model.previewFrame(sketch: index, profile: profile, b: b, h: h, t: t,
+                                      joint: (i["joint"] as? String) == "butt" ? .butt : .miter,
+                                      align: (i["on_plane"] as? Bool) == true ? .onPlane : .center)
+        guard model.hasPreview, !rows.isEmpty else { return fail("Rahmen: \(model.message ?? "nicht möglich")") }
+        model.commitPreview()
+        let added = Array(previous.count..<model.bodies.count)
+        let list = rows.map { "\($0.count)× \(fmt($0.length)) mm (\($0.angles))" }.joined(separator: ", ")
+        return ok("Profilrahmen \(profile.label(b: b, h: h, t: t)): \(added.count) Stäbe",
+                  "Zuschnitt: \(list); " + newAndChanged(since: previous))
+    }
+
+    // MARK: Bericht
+
+    /// Änderungsbericht: geänderte Werte, neue/geänderte/entfernte Körper mit Volumen und Masse vorher → nachher
+    func report() -> [String] {
+        var lines = changes.map { "Wert: " + $0 }
+        var seen = Set<String>()
+        for index in model.bodies.indices {
+            let body = model.bodies[index]
+            seen.insert(body.name)
+            let mass = Self.mass(model, index)
+            if let old = before[body.name] {
+                if abs(old.volume - body.shape.volume) > 1e-3 || abs(old.mass - mass) > 1e-3 {
+                    lines.append("Geändert: \(body.name) – Masse \(grams(old.mass)) → \(grams(mass))")
+                }
+            } else {
+                lines.append("Neu: \(body.name) – \(grams(mass)) (\(model.weighingMaterial(ofBody: index).name))")
+            }
+        }
+        for name in before.keys.sorted() where !seen.contains(name) { lines.append("Entfernt: \(name)") }
+        let total = model.bodies.indices.reduce(0.0) { $0 + Self.mass(model, $1) }
+        let oldTotal = before.values.reduce(0.0) { $0 + $1.mass }
+        lines.append("Gesamtmasse \(grams(oldTotal)) → \(grams(total)) · Körper \(bodyCountBefore) → \(model.bodies.count)"
+                     + String(format: " · Dauer %.0f s", Date().timeIntervalSince(start)))
+        return lines
+    }
 }
 
 extension ModelStore {
-    /// Kurzbeschreibung für Claude: Nummer, Name, Maße, Lage, gewählt/ausgeblendet
+    /// Kurzbeschreibung für Claude: Körper mit Maßen, Material und Masse; Skizzen; Anzahl Features
     var aiContext: String {
-        if bodies.isEmpty { return "Noch keine Körper." }
-        let session = AIBuildSession(bodies: bodies)
-        return bodies.indices.map { index -> String in
-            var line = session.measurement(index)
+        var lines: [String] = []
+        if bodies.isEmpty { lines.append("Noch keine Körper.") }
+        let agent = AIAgent(model: self)
+        for index in bodies.indices {
+            var line = agent.measurement(index)
             if selectedBodies.contains(index) || selectedBody == index { line += " [GEWÄHLT]" }
             if bodies[index].isHidden { line += " [ausgeblendet]" }
-            return line
-        }.joined(separator: "\n")
-    }
-
-    /// Ergebnis einer Anweisung als ein Verlaufsschritt übernehmen
-    func commitAISession(_ session: AIBuildSession, title: String) {
-        guard session.changedSomething else { return }
-        commitPreview()
-        commit(session.result, name: "KI: \(title.prefix(40))")
+            lines.append(line)
+        }
+        for (index, sketch) in sketches.enumerated() {
+            lines.append("Skizze \(index + 1) „\(sketch.name)“: \(sketch.entities.count) Elemente, \(sketch.regions.count) Bereiche")
+        }
+        lines.append("Verlauf: \(features.count) Features (Details mit list_features)")
+        return lines.joined(separator: "\n")
     }
 }
