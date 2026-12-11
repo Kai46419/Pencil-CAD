@@ -2069,7 +2069,16 @@ final class ModelStore: ObservableObject {
         }
         commitPreview()
         let name = url.deletingPathExtension().lastPathComponent
-        commit(bodies + shapes.map { newBody($0, name: name) }, name: "STEP importieren")
+        // Build 142: jedes Teil ein eigener Körper mit eigener Nummer und Farbe (Explosion, Stückliste)
+        let start = bodies.count
+        let added = shapes.enumerated().map { offset, shape in
+            var body = SceneBody(shape: shape, name: shapes.count == 1 ? name : "\(name) \(start + offset + 1)",
+                                 color: SceneBody.defaultColor)
+            if shapes.count > 1 { body.color = SceneBody.palette[(start + offset) % SceneBody.palette.count] }
+            return body
+        }
+        commit(bodies + added, name: "STEP importieren")
+        if shapes.count > 1 { message = "STEP: \(shapes.count) Teile als eigene Körper importiert." }
     }
 
     // MARK: Intern

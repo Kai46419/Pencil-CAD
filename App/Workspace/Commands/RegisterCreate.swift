@@ -16,5 +16,6 @@ extension ModelCommands {
         register(ConeCommand.self)
         register(HelixCommand.self)
         register(ThinExtrudeCommand.self)
+        register(FrameCommand.self)
     }
 }

@@ -112,6 +112,9 @@ enum ModelRibbon {
                 command(.thinExtrude, "Dünn extrudieren", "Linien als Wand", PartTool.thinLines.systemImage,
                         heading: "PROFIL", ws),
                 command(.helix, "Helix", "Feder, Spirale", PartTool.helix.systemImage, heading: "PROFIL", ws),
+                // Build 142: Stahlprofile entlang Skizzenlinien, mit Zuschnittliste
+                command(.frame, "Profilrahmen", "Rohr, Winkel, Flachstahl mit Zuschnitt", "square.dashed",
+                        heading: "PROFIL", ws),
                 RibbonCommand(id: "hole", title: "Bohrung", subtitle: "Senkung, Senkkopf, Einsätze", icon: "sc.hole",
                               heading: "BOHRUNGEN", featured: true, isActive: drilling && !threaded) {
                     ws.startCommand(.hole)
@@ -141,6 +144,7 @@ enum ModelRibbon {
                 ModelCommandID.sweep.rawValue: (profiles > 0 && hasLines, "Braucht Skizzenbereich und Pfad"),
                 ModelCommandID.loft.rawValue: (profiles > 1, "Braucht zwei Skizzenbereiche"),
                 ModelCommandID.thinExtrude.rawValue: (hasLines, "Braucht eine sichtbare Skizze"),
+                ModelCommandID.frame.rawValue: (hasLines, "Braucht eine Skizze mit Linien"),
             ]
             for index in list.indices {
                 guard let (ok, why) = needs[list[index].id], !ok, !list[index].isActive else { continue }
@@ -285,6 +289,10 @@ enum ModelRibbon {
         })
         list.append(RibbonCommand(id: "visualize.drawing", title: "Zeichnung", subtitle: "PDF, DXF",
                                   icon: "doc.richtext", heading: "AUSGABE") { ws.showsDrawing = true })
+        // Build 142: Baugruppe mit Explosion, Positionsnummern und Stückliste
+        list.append(RibbonCommand(id: "visualize.assembly", title: "Baugruppenzeichnung",
+                                  subtitle: "Explosion, Stückliste, PDF", icon: "list.number",
+                                  heading: "AUSGABE") { ws.showsAssemblyDrawing = true })
         let suggestions = UserDefaults.standard.bool(forKey: contextKey)
         list.append(RibbonCommand(id: "visualize.context", title: "Kontextvorschläge (Shapr3D)",
                                   subtitle: suggestions ? "Ein: Aktionen zur Auswahl links" : "Aus",

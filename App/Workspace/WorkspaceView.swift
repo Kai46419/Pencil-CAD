@@ -29,6 +29,8 @@ private struct WorkspaceContent: View {
     let close: () -> Void
 
     @State private var openGroup: ToolGroup?
+    /// Build 142: KI-Assistent (AIPanel.swift)
+    @State private var showsAI = false
     @State private var panel: SidePanel?
     @State private var isRenaming = false
     @State private var newName = ""
@@ -398,12 +400,8 @@ private struct WorkspaceContent: View {
         }
         .quickLookPreview($arPreview)
         .sheet(isPresented: $workspace.showsCommandSearch) { CommandSearchSheet(workspace: workspace) }
-        .onAppear {
-            // Build 121: KI-Schnittstelle entfernt – einen evtl. gespeicherten Claude-API-Schlüssel löschen
-            SecItemDelete([kSecClass as String: kSecClassGenericPassword,
-                           kSecAttrService as String: "PencilCAD.ClaudeAPI"] as CFDictionary)
-            UserDefaults.standard.removeObject(forKey: "ai.model")
-        }
+        // Build 142: KI-Assistent wieder da (Text, Foto, Nachmessen)
+        .sheet(isPresented: $showsAI) { AIPanel(workspace: workspace, model: model) }
         .sheet(item: $meshImportFile) { file in
             MeshImportSheet(file: file) { options in
                 model.importMesh(file, options: options) { workspace.send(.fitAll) }
@@ -414,6 +412,10 @@ private struct WorkspaceContent: View {
         .sheet(isPresented: $workspace.showsDrawing) {
             // Build 87: Zeichnung im großen Fenster (iPadOS 18: Seitengröße), damit Blatt und Optionen Platz haben
             DrawingSheet(model: model, projectName: projectName)
+                .largeSheetSizing()
+        }
+        .sheet(isPresented: $workspace.showsAssemblyDrawing) {
+            AssemblyDrawingSheet(model: model, projectName: projectName)
                 .largeSheetSizing()
         }
         .sheet(isPresented: $workspace.showsProjectPicker) {
@@ -540,6 +542,22 @@ private struct WorkspaceContent: View {
             .hoverTip("Befehl suchen", "Jedes Werkzeug per Name finden. Mit Tastatur: ⌘K, Eingabe startet den ersten Treffer.")
             Divider()
                 .frame(height: 20)
+            Button {
+                showsAI = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "sparkles")
+                    Text("KI")
+                        .font(.callout.weight(.semibold))
+                }
+                .foregroundStyle(Color.purple)
+                .padding(.horizontal, 8)
+                .frame(height: Theme.barHeight)
+            }
+            .accessibilityLabel("KI-Assistent")
+            .hoverTip("KI-Assistent", "Per Text oder Foto einer Skizze konstruieren; Claude misst nach jedem Schritt nach.")
+            Divider()
+                .frame(height: 20)
             Menu {
                 Button("Importieren (STEP, STL, 3MF, SVG, DXF) …", systemImage: "square.and.arrow.down") {
                     importsImages = false
@@ -634,6 +652,10 @@ private struct WorkspaceContent: View {
                     .floatingSurface(in: Capsule(), elevation: .floating)
                 }
                 .buttonStyle(.plain)
+            }
+            // Build 142 (Kai): Explosion zusätzlich als Regler unten (der Pfeil liegt oft hinter der Leiste)
+            if workspace.explodeActive, !sketch.isActive {
+                ExplodeBar(workspace: workspace, model: model)
             }
             if let message = model.message {
                 Button {

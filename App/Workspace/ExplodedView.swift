@@ -1,3 +1,4 @@
+import SwiftUI
 import simd
 
 // Build 140 (Kai): Explosionsansicht. Rechte Leiste › „Explosion“: ein blauer Pfeil erscheint; Ziehen schiebt alle
@@ -7,10 +8,11 @@ import simd
 
 extension ModelStore {
     /// Verschiebung je Körperindex für die Darstellung (leer, wenn die Explosion aus ist).
-    func explodeOffsets(_ shown: [SceneBody]) -> [Int: SIMD3<Float>] {
+    func explodeOffsets(_ shown: [SceneBody], factor: Double? = nil) -> [Int: SIMD3<Float>] {
+        let explodeFactor = factor ?? self.explodeFactor
         guard explodeFactor > 1e-6 else { return [:] }
         var centers: [Int: SIMD3<Double>] = [:]
-        for (index, body) in shown.enumerated() where !body.isHidden {
+        for (index, body) in shown.enumerated() where !body.isHidden && !body.isNegative {
             if let center = explodeCenter(body.shape) { centers[index] = center }
         }
         guard centers.count > 1 else { return [:] }
@@ -20,7 +22,10 @@ extension ModelStore {
             var away = center - middle
             // Körper genau in der Mitte: nach oben schieben, damit er nicht stehen bleibt
             if simd_length(away) < 1e-6 { away = [0, 0, explodeReferenceLength(shown) * 0.25] }
-            result[index] = SIMD3<Float>(away * explodeFactor)
+            // Kai: in alle Richtungen, auch schräg nach oben – zur Richtung von der Mitte weg kommt ein Anteil nach
+            // oben (je weiter außen, desto mehr); was schon oben liegt, steigt doppelt
+            let lift = simd_length(away) * 0.5 + max(0, away.z)
+            result[index] = SIMD3<Float>((away + SIMD3<Double>(0, 0, lift)) * explodeFactor)
         }
         return result
     }
@@ -77,7 +82,7 @@ extension Workspace {
     func toggleExplode() {
         explodeActive.toggle()
         if !explodeActive { model.explodeFactor = 0 }
-        model.message = explodeActive ? "Explosion: am blauen Pfeil ziehen – die Körper gehen auseinander." : nil
+        model.message = nil
     }
 
     /// Pfeil der Explosionsansicht: Fuß in der Mitte der Baugruppe, Richtung nach oben, Wert = Faktor × Bezugslänge
@@ -93,5 +98,45 @@ extension Workspace {
         let length = model.explodeReferenceLength()
         let factor = min(max(value / length, 0), 4)
         if abs(factor - model.explodeFactor) > 1e-4 { model.explodeFactor = factor }
+    }
+}
+
+/// Regler der Explosionsansicht unten über der Zeitleiste
+struct ExplodeBar: View {
+    @ObservedObject var workspace: Workspace
+    @ObservedObject var model: ModelStore
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right.circle")
+                .foregroundStyle(Color.accentColor)
+            Text("Explosion")
+                .font(.footnote.weight(.semibold))
+            Slider(value: Binding(get: { model.explodeFactor }, set: { model.explodeFactor = $0 }), in: 0...3)
+                .frame(width: 320)
+            Text("\(Int((model.explodeFactor * 100).rounded())) %")
+                .font(.footnote.monospacedDigit())
+                .frame(width: 48, alignment: .trailing)
+            Button {
+                model.explodeFactor = 0
+            } label: {
+                Image(systemName: "arrow.counterclockwise")
+            }
+            .buttonStyle(.borderless)
+            .disabled(model.explodeFactor == 0)
+            .accessibilityLabel("Zusammensetzen")
+            Button {
+                workspace.toggleExplode()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Explosion beenden")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .floatingSurface(in: Capsule(), elevation: .floating)
     }
 }

@@ -450,6 +450,8 @@ final class Workspace: ObservableObject {
     @Published var pendingExport: PendingExport?
     /// „Zeichnung erstellen“ (technische Zeichnung als PDF/DXF)
     @Published var showsDrawing = false
+    /// Build 142: Baugruppenzeichnung (AssemblyDrawingSheet.swift)
+    @Published var showsAssemblyDrawing = false
     /// Hilfe-Menü: gewählte Hilfeseite
     @Published var helpTopic: HelpTopic?
     /// Fotoauswahl für „Bild einfügen“

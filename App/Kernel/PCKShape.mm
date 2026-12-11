@@ -4423,6 +4423,61 @@ static bool isSoftMeshEdge(const TopTools_ListOfShape &faces) {
     }
 }
 
+/// Build 142: Flächen und Schalen, die zu keinem Volumen gehören, vernähen; geschlossene Schalen → Volumen.
+static NSArray<PCKShape *> *pckSewnLooseFaces(const TopoDS_Shape &shape) {
+    NSMutableArray<PCKShape *> *out = [NSMutableArray array];
+    try {
+        TopTools_IndexedMapOfShape inSolids;
+        for (TopExp_Explorer it(shape, TopAbs_SOLID); it.More(); it.Next()) {
+            TopExp::MapShapes(it.Current(), TopAbs_FACE, inSolids);
+        }
+        std::vector<TopoDS_Face> loose;
+        TopTools_IndexedMapOfShape seen;
+        for (TopExp_Explorer it(shape, TopAbs_FACE); it.More(); it.Next()) {
+            if (inSolids.Contains(it.Current()) || seen.Contains(it.Current())) continue;
+            seen.Add(it.Current());
+            loose.push_back(TopoDS::Face(it.Current()));
+        }
+        if (loose.empty() || loose.size() > 60000) return out;
+        Bnd_Box box;
+        for (const TopoDS_Face &face : loose) BRepBndLib::Add(face, box);
+        double tolerance = 1e-3;
+        if (!box.IsVoid()) {
+            double x0, y0, z0, x1, y1, z1;
+            box.Get(x0, y0, z0, x1, y1, z1);
+            const double diagonal = std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0));
+            tolerance = std::min(std::max(diagonal * 1e-5, 1e-3), 0.05);
+        }
+        BRepBuilderAPI_Sewing sewing(tolerance);
+        for (const TopoDS_Face &face : loose) sewing.Add(face);
+        sewing.Perform();
+        const TopoDS_Shape sewed = sewing.SewedShape();
+        if (sewed.IsNull()) return out;
+        int shells = 0;
+        for (TopExp_Explorer it(sewed, TopAbs_SHELL); it.More(); it.Next()) {
+            ++shells;
+            TopoDS_Shell shell = TopoDS::Shell(it.Current());
+            if (BRep_Tool::IsClosed(shell)) {
+                try {
+                    BRepBuilderAPI_MakeSolid makeSolid(shell);
+                    if (makeSolid.IsDone()) {
+                        TopoDS_Solid solid = makeSolid.Solid();
+                        BRepLib::OrientClosedSolid(solid);
+                        [out addObject:[[PCKShape alloc] initWithShape:solid]];
+                        continue;
+                    }
+                } catch (...) {
+                }
+            }
+            [out addObject:[[PCKShape alloc] initWithShape:shell]];
+        }
+        // Einzelne Flächen ohne Schale (Sewing liefert dann Flächen direkt): als ein Flächenkörper
+        if (shells == 0) [out addObject:[[PCKShape alloc] initWithShape:sewed]];
+    } catch (...) {
+    }
+    return out;
+}
+
 + (nullable NSArray<PCKShape *> *)shapesFromSTEPFile:(NSString *)path {
 #if PCK_HAS_STEP
     std::unique_lock<std::recursive_timed_mutex> stepLock(pckSTEPMutex(), std::defer_lock);
@@ -4437,6 +4492,9 @@ static bool isSoftMeshEdge(const TopTools_ListOfShape &faces) {
         for (TopExp_Explorer explorer(shape, TopAbs_SOLID); explorer.More(); explorer.Next()) {
             [result addObject:[[PCKShape alloc] initWithShape:explorer.Current()]];
         }
+        // Build 142 (Kai, nach extrudo): Teile aus losen Flächen (Schalen/Flächen außerhalb von Volumen) vernähen;
+        // jede geschlossene Schale wird ein Volumenkörper, offene bleiben eigene Flächenkörper
+        [result addObjectsFromArray:pckSewnLooseFaces(shape)];
         if (result.count == 0) {
             [result addObject:[[PCKShape alloc] initWithShape:shape]];
         }

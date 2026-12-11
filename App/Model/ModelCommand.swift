@@ -60,6 +60,8 @@ enum ModelCommandID: String, CaseIterable {
     case sheetKanten
     // Kasten aus Maßen: Assistent für ein gekantetes Teil aus Boden und Laschen (Punkt 10)
     case sheetBox
+    // Build 142: Profilrahmen aus Skizzenlinien (FrameCommand.swift)
+    case frame
 }
 
 /// Offener Modellbefehl nach SolidCraft-Vorbild: gehört dem Workspace (`workspace.command`), nil = kein Panel.
