@@ -1050,7 +1050,19 @@ final class ModelStore: ObservableObject {
     /// ebene Fläche; schräge Teilflächen und Spalte dazwischen werden aufgefüllt.
     private func closedTopFaceExtrude(_ faces: [FaceRef], distance: Double) {
         guard let handle = faceHandle else { return dropPreview() }
-        let n = simd_normalize(handle.direction)
+        // Build 134 (Kai): Zugrichtung = Normale der größten ebenen Fläche (nicht der Mittelwert – die schräge Fläche
+        // kippte sonst alles und der Block wurde zu hoch bzw. ließ Teile aus)
+        var n = simd_normalize(handle.direction)
+        var bestArea = 0.0
+        for face in faces {
+            guard let plane = plane(of: face) else { continue }
+            let area = bodies[face.body].shape.area(ofFace: face.face)
+            if area > bestArea {
+                bestArea = area
+                n = simd_normalize(plane.normal)
+            }
+        }
+        if simd_dot(n, handle.direction) < 0 { n = -n }
         // Höhen aller Kantenpunkte in Zugrichtung
         var levels: [Double] = []
         for face in faces {
