@@ -49,6 +49,8 @@ private struct WorkspaceContent: View {
     /// AR Quick Look: USDZ-Datei, die gerade gezeigt wird
     @State private var arPreview: URL?
     /// Zeitleiste des Verlaufs: automatisch, ein- oder ausgeblendet (TimelineBar.swift)
+    /// Build 137: Skizzenfenster rechts eingeklappt
+    @AppStorage("sketch.paletteCollapsed") private var sketchPaletteCollapsed = false
     @AppStorage(TimelineVisibility.storageKey) private var timelineVisibility = TimelineVisibility.automatic.rawValue
     @AppStorage(FilletWindowLayout.storageKey) private var filletFloatingWindow = true
     /// Build 84 (Kai, Variante A): Werkzeuge oben wie Fusion 360; aus = alte linke Leiste
@@ -180,8 +182,41 @@ private struct WorkspaceContent: View {
                         if sketch.isActive {
                             // Build 128 (Kai, nach Shapr3D): Bedingungen als immer sichtbare Spalte rechts daneben
                             HStack(alignment: .top, spacing: 8) {
-                                SketchPalette(workspace: workspace, model: model, sketch: sketch, panel: $panel,
-                                              screenshot: takeScreenshot)
+                                // Build 137 (Kai): Skizzenfenster einklappbar, dann bleibt nur ein runder Knopf
+                                if sketchPaletteCollapsed {
+                                    Button {
+                                        withAnimation(.snappy) { sketchPaletteCollapsed = false }
+                                    } label: {
+                                        Image(systemName: "sidebar.trailing")
+                                            .font(.title3)
+                                            .frame(width: 48, height: 48)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .background(.regularMaterial, in: Circle())
+                                    .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                                    .accessibilityLabel("Skizzenfenster öffnen")
+                                    .hoverTip("Skizzenfenster öffnen", "Werkzeug-Optionen, Fang und Ansicht wieder einblenden")
+                                } else {
+                                    SketchPalette(workspace: workspace, model: model, sketch: sketch, panel: $panel,
+                                                  screenshot: takeScreenshot)
+                                        .overlay(alignment: .topLeading) {
+                                            Button {
+                                                withAnimation(.snappy) { sketchPaletteCollapsed = true }
+                                            } label: {
+                                                Image(systemName: "xmark")
+                                                    .font(.footnote.weight(.semibold))
+                                                    .foregroundStyle(.secondary)
+                                                    .frame(width: 30, height: 30)
+                                                    .background(Color.secondary.opacity(0.12), in: Circle())
+                                                    .frame(width: 44, height: 44)
+                                                    .contentShape(Rectangle())
+                                            }
+                                            .buttonStyle(.plain)
+                                            .padding(4)
+                                            .accessibilityLabel("Skizzenfenster schließen")
+                                            .hoverTip("Fenster schließen", "Mehr Platz zum Zeichnen; oben rechts wieder öffnen")
+                                        }
+                                }
                                 SketchConstraintRail(sketch: sketch, maxHeight: constraintRailHeight)
                             }
                                 .padding(.bottom, 84)
