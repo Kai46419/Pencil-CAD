@@ -29,7 +29,7 @@ enum AssemblyDrawing {
     static let height = 297.0
 
     /// Positionen der Stückliste: gleiche Teile zusammengefasst, nach erstem Auftreten nummeriert
-    static func items(_ model: ModelStore) -> [AssemblyItem] {
+    @MainActor static func items(_ model: ModelStore) -> [AssemblyItem] {
         var result: [AssemblyItem] = []
         var keys: [String] = []
         for index in model.bodies.indices where !model.bodies[index].isHidden && !model.bodies[index].isNegative {
