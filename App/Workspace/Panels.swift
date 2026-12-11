@@ -2544,6 +2544,8 @@ struct LayersPanel: View {
             model.toggleBody(index, exclusive: true)
             workspace.updatePreview()
         default:
+            // Build 139 (Kai): offener Befehl mit Körperfeld (Verschieben …) – Körper dort übernehmen, auch Negativteile
+            if workspace.command != nil, workspace.pickBodyDirectly(index) { return }
             // Wie im Fusion-Browser: weitere Körper antippen nimmt sie zur Auswahl hinzu
             model.toggleBody(index, exclusive: model.selectedBodies.isEmpty && !workspace.selectsBodies)
         }

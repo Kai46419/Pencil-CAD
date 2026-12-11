@@ -125,6 +125,8 @@ struct SceneBody {
     var isNegative = false
     /// Build 111: rote Darstellung des Negativteils ausgeblendet (nur das geschnittene Teil sichtbar)
     var negativeGhostHidden = false
+    /// Build 139: Einstellungen des Negativteils (Spiel, Ziel); nil = Standard (alle berührten, ohne Spiel)
+    var negativeSettings: NegativeSettings? = nil
 
     var effectiveStandardPart: StandardPartSpec? {
         standardPart ?? StandardPartSpec.recognizedLegacyName(name)
@@ -468,6 +470,10 @@ final class ModelStore: ObservableObject {
     @Published private(set) var history: [HistoryEntry] = []
     @Published private(set) var future: [HistoryEntry] = []
     private var previewBodies: [SceneBody]?
+    /// Build 139: ausgeschnittene Form → Form vor dem Abziehen der Negativteile (verschobenes Negativteil schneidet neu)
+    var negativeBases: [ObjectIdentifier: (cut: PCKShape, base: PCKShape)] = [:]
+    /// Build 139: Negativteil mit Spiel (vergrößert) je Form und Spiel
+    var negativeTools: [ObjectIdentifier: (source: PCKShape, clearance: Double, tool: PCKShape)] = [:]
     /// Vorschau ohne flächige Hervorhebung der gewählten Körper (Boolesch: Ergebnis bleibt erkennbar). Eine solche
     /// Vorschau wird nie mit commitPreview übernommen (Werkzeuge nur ausgeblendet, kein Verlaufseintrag), sondern
     /// mit applyBoolean (MoldTools.swift)
@@ -2071,7 +2077,8 @@ final class ModelStore: ObservableObject {
     func showPreview(_ preview: [SceneBody], name: String, plain: Bool = false) {
         featureRecorder.preview = nil
         featureRecorder.orderedPreview = nil
-        previewBodies = preview
+        // Build 139 (Kai): Negativteile auch in der Vorschau abziehen – verschobenes Negativteil schneidet live
+        previewBodies = applyingNegativeParts(preview, previous: bodies)
         previewName = name
         plainPreview = plain
         remesh()
@@ -2722,6 +2729,8 @@ final class ModelStore: ObservableObject {
         /// Negativteil (Build 109); fehlt in älteren Projekten
         var negative: Bool? = nil
         var negativeGhostHidden: Bool? = nil
+        /// Build 139
+        var negativeSettings: NegativeSettings? = nil
     }
 
     private var modelURL: URL? { folder?.appending(path: "model.step") }
@@ -2773,6 +2782,7 @@ final class ModelStore: ObservableObject {
                 body.standardPart = meta.standardPart
                 body.isNegative = meta.negative ?? false
                 body.negativeGhostHidden = meta.negativeGhostHidden ?? false
+                body.negativeSettings = meta.negativeSettings
                 return body
             }
             return SceneBody(shape: shape, name: "Körper \(index + 1)", color: SceneBody.defaultColor)
@@ -2872,7 +2882,8 @@ final class ModelStore: ObservableObject {
                          placement: $0.componentID == nil && $0.effectiveStandardPart == nil ? nil : $0.placementValues,
                          material: $0.material, threads: $0.threads, finish: $0.finish, textLabel: $0.textLabel,
                          sheetMetal: $0.sheetMetal, standardPart: $0.standardPart, negative: $0.isNegative ? true : nil,
-                         negativeGhostHidden: $0.negativeGhostHidden ? true : nil)
+                         negativeGhostHidden: $0.negativeGhostHidden ? true : nil,
+                         negativeSettings: $0.isNegative ? $0.negativeSettings : nil)
             }
             let metaData = try encoder.encode(metas)
             let stepFiles = PCKShape.stepAvailable && modelURL != nil && metaURL != nil

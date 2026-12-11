@@ -156,6 +156,8 @@ struct SnapshotBodyMeta: Codable, Hashable {
     /// Negativteil (Build 109)
     var negative: Bool? = nil
     var negativeGhostHidden: Bool? = nil
+    /// Build 139
+    var negativeSettings: NegativeSettings? = nil
 }
 
 /// Fester Stand: full = alle Körper, sonst nur die geänderten (changed, in dieser Reihenfolge) und die neuen.
@@ -1082,6 +1084,7 @@ extension ModelStore {
                 result[index].standardPart = old.standardPart
                 result[index].isNegative = old.isNegative
                 result[index].negativeGhostHidden = old.negativeGhostHidden
+                result[index].negativeSettings = old.negativeSettings
             }
             // Blechkörper anhand ihres Rezeptes zuordnen (App/Sheet/SheetModelReplay.swift).
             sheetCarryDetails(&result)
@@ -1884,7 +1887,8 @@ extension ModelStore {
                          material: body.material, threads: body.threads, finish: body.finish, textLabel: body.textLabel,
                          sheetMetal: body.sheetMetal, standardPart: body.standardPart,
                          negative: body.isNegative ? true : nil,
-                         negativeGhostHidden: body.negativeGhostHidden ? true : nil)
+                         negativeGhostHidden: body.negativeGhostHidden ? true : nil,
+                         negativeSettings: body.isNegative ? body.negativeSettings : nil)
     }
 
     private static func snapshotBody(_ shape: PCKShape, meta: SnapshotBodyMeta, number: Int) -> SceneBody {
@@ -1903,6 +1907,7 @@ extension ModelStore {
         body.standardPart = meta.standardPart
         body.isNegative = meta.negative ?? false
         body.negativeGhostHidden = meta.negativeGhostHidden ?? false
+        body.negativeSettings = meta.negativeSettings
         return body.restoringComponent(meta.componentID, placement: meta.placement)
     }
 

@@ -62,8 +62,8 @@ struct BodyInfoPanel: View {
                             .font(.callout.weight(.semibold))
                     }
                     Text(body.isNegative
-                         ? "Wird von jedem Körper abgezogen, den es berührt – auch von später gezeichneten. Ausschalten "
-                           + "macht es wieder zu einem normalen Körper (bereits ausgeschnittene Stellen bleiben)."
+                         ? "Wird von jedem Körper abgezogen, den es berührt – auch von später gezeichneten. Verschieben "
+                           + "oder Drehen schneidet live neu; Ausschalten schließt die Aussparungen wieder."
                          : "Einschalten: dieser Körper wird von allen Körpern abgezogen, die ihn berühren – jetzt und bei "
                            + "jedem weiteren Schritt.")
                         .font(.caption)
@@ -75,6 +75,7 @@ struct BodyInfoPanel: View {
                             Label("Negativteil rot anzeigen", systemImage: "eye")
                                 .font(.callout)
                         }
+                        negativeOptions(body)
                     }
                     Divider()
                     HStack(spacing: 6) {
@@ -112,6 +113,72 @@ struct BodyInfoPanel: View {
         .fixedSize(horizontal: false, vertical: true)
         .background(PaletteStyle.background)
         .clipShape(RoundedRectangle(cornerRadius: PaletteStyle.radius, style: .continuous))
+    }
+
+    /// Build 139 (Kai): Einstellungen des Negativteils – Spiel, Wirkt auf, Fest anwenden
+    @ViewBuilder
+    private func negativeOptions(_ body: SceneBody) -> some View {
+        let settings = body.negativeSettings ?? NegativeSettings()
+        HStack {
+            Text("Spiel").font(.callout)
+            Spacer(minLength: 4)
+            NumberField(title: "Spiel", value: settings.effectiveClearance, width: 64) { value in
+                var changed = settings
+                changed.clearance = max(0, value)
+                model.setNegativeSettings(changed, body: index)
+            }
+        }
+        Text("Rundum größer abziehen, z. B. 0,2 mm, damit ein Teil später hineinpasst (3D-Druck).")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        Picker("Wirkt auf", selection: Binding(get: { settings.targets == nil ? 0 : 1 }, set: { choice in
+            var changed = settings
+            changed.targets = choice == 0 ? nil : touchedBodyNames(body)
+            model.setNegativeSettings(changed, body: index)
+        })) {
+            Text("Alle berührten").tag(0)
+            Text("Nur bestimmte").tag(1)
+        }
+        .pickerStyle(.segmented)
+        if let targets = settings.targets {
+            let candidates = model.bodies.filter { !$0.isNegative && $0.effectiveStandardPart == nil }.map(\.name)
+            ForEach(Array(Set(candidates)).sorted(), id: \.self) { name in
+                Button {
+                    var changed = settings
+                    var list = targets
+                    if let found = list.firstIndex(of: name) { list.remove(at: found) } else { list.append(name) }
+                    changed.targets = list
+                    model.setNegativeSettings(changed, body: index)
+                } label: {
+                    HStack {
+                        Image(systemName: targets.contains(name) ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(targets.contains(name) ? Color.red : Color.secondary)
+                        Text(name).font(.callout).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        Button {
+            model.applyNegativePermanently(index)
+        } label: {
+            Label("Fest anwenden", systemImage: "checkmark.seal")
+                .font(.caption.weight(.semibold))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .hoverTip("Fest anwenden", "Aussparungen bleiben dauerhaft, das Negativteil wird entfernt.")
+    }
+
+    /// Körper, die das Negativteil gerade berührt (Vorauswahl für „Nur bestimmte“)
+    private func touchedBodyNames(_ negative: SceneBody) -> [String] {
+        model.bodies.filter { !$0.isNegative && !$0.isHidden && ModelStore.boxesOverlap($0.shape, negative.shape) }
+            .map(\.name)
     }
 
     private func detail(_ label: String, _ value: String) -> some View {

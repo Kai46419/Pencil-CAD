@@ -2910,6 +2910,26 @@ extension Workspace {
         refreshCommandPreview()
     }
 
+    /// Build 139: Körper direkt wählen (rotes Negativteil im Viewport, Zeile im Ebenen-Fenster): bei offenem Befehl
+    /// in dessen Körperfeld, sonst als Auswahl (Infofenster). false = Befehl nimmt keine Körper an.
+    @discardableResult
+    func pickBodyDirectly(_ index: Int) -> Bool {
+        guard model.bodies.indices.contains(index) else { return false }
+        if let cmd = command {
+            let order = [cmd.activeInput] + cmd.inputs.indices.filter { $0 != cmd.activeInput }
+            guard let input = order.first(where: { cmd.inputs.indices.contains($0) && cmd.inputs[$0].accepts.contains(.bodies) })
+            else { return false }
+            cmd.activeInput = input
+            guard cmd.pick(.body(index), kind: .bodies) else { return false }
+            cmd.error = nil
+            refreshCommandPreview()
+            return true
+        }
+        guard tool == .select else { return false }
+        model.toggleBody(index, exclusive: true)
+        return true
+    }
+
     /// Antippen im Viewport bei offenem Befehl.
     fileprivate func commandTapped(face tappedFace: FaceRef?, edge: EdgeRef?, region: RegionRef?, point: SIMD3<Float>?) {
         guard let cmd = command, let driver = commandDriver else { return }

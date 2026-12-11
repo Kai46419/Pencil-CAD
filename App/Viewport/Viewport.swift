@@ -1460,7 +1460,9 @@ final class ViewportView: MTKView {
     private func addToolOverlays(to groups: inout [LineGroup], fills: inout [FillGroup]) {
         guard let workspace, let model else { return }
         // Build 109: Negativteile rot durchscheinend (selbst ausgeblendet)
-        let negatives = model.negativeBodyIndices.filter { !model.bodies[$0].negativeGhostHidden }.map { model.bodies[$0].shape }
+        // Build 139: aus der Vorschau, damit das rote Teil beim Verschieben mitläuft
+        let shown = model.shownBodies
+        let negatives = shown.indices.filter { shown[$0].isNegative && !shown[$0].negativeGhostHidden }.map { shown[$0].shape }
         if !negatives.isEmpty, !workspace.sketch.isActive {
             let overlay = BooleanToolOverlay.shared.tools(negatives)
             if !overlay.triangles.isEmpty {
@@ -3312,6 +3314,15 @@ final class ViewportView: MTKView {
             return
         }
         let hit = model.pick(origin: ray.origin, direction: ray.direction)
+        // Build 139 (Kai): rotes Negativteil antippen (ist selbst ausgeblendet, also nicht im Netz) – wählt es bzw.
+        // nimmt es in einen offenen Befehl (Verschieben, Drehen …), wenn es vor dem getroffenen Körper liegt
+        if !sketch.isActive, workspace.tool == .select || workspace.command != nil,
+           let negative = model.pickNegative(origin: ray.origin, direction: ray.direction),
+           negative.t < hit.map({ simd_dot($0.point - ray.origin, ray.direction) }) ?? .infinity,
+           workspace.pickBodyDirectly(negative.body) {
+            refresh()
+            return
+        }
         let tappedPart = hit.map { found in
             model.bodies.indices.contains(found.face.body) &&
                 model.bodies[found.face.body].effectiveStandardPart != nil
