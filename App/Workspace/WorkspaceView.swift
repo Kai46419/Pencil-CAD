@@ -3,6 +3,7 @@ import PhotosUI
 import QuickLook
 import SwiftUI
 import Security
+import simd
 import UIKit
 import UniformTypeIdentifiers
 
@@ -785,7 +786,23 @@ private struct WorkspaceContent: View {
             image.draw(in: CGRect(origin: .zero, size: size))
         }
         guard let jpeg = normalized.jpegData(compressionQuality: 0.85) else { return }
-        model.addCanvas(jpeg, aspect: Double(size.height / size.width))
+        // Build 136: in der Skizze auf deren Ebene legen (nächste Standardebene, auf Skizzenhöhe verschoben)
+        var plane = BasePlane.top
+        var depth: Double?
+        var tilted = false
+        if sketch.isActive {
+            let sketchPlane = sketch.plane
+            plane = sketchPlane.base ?? BasePlane.allCases.max {
+                simd_dot($0.normal, sketchPlane.normal) < simd_dot($1.normal, sketchPlane.normal)
+            } ?? .top
+            tilted = simd_dot(plane.normal, sketchPlane.normal) < 0.999
+            let d = simd_dot(sketchPlane.origin, plane.normal)
+            depth = abs(d) > 1e-9 ? d : nil
+        }
+        model.addCanvas(jpeg, aspect: Double(size.height / size.width), plane: plane, depth: depth)
+        if tilted {
+            model.message = "Die Skizzenebene ist schräg – das Bild liegt auf der nächsten Standardebene (\(plane.rawValue))."
+        }
         if let canvas = model.canvases.last {
             if !sketch.isActive { workspace.activate(.canvas(canvas.id)) }
             // Gleich kalibrieren (Kai): bekannte Strecke antippen, echtes Maß eingeben

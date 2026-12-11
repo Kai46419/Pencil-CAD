@@ -33,7 +33,7 @@ extension Workspace {
     /// Schnitt des Sehstrahls mit der Bildebene (lokal, mm); nil, wenn die Ebene von der Seite zu sehen ist.
     func calibrationPoint(origin: SIMD3<Double>, direction: SIMD3<Double>) -> Point2? {
         guard let canvas = calibrationCanvas else { return nil }
-        let frame = SketchPlane.base(canvas.plane)
+        let frame = canvas.frame
         let denominator = simd_dot(direction, frame.normal)
         guard abs(denominator) > 1e-9 else { return nil }
         let t = simd_dot(frame.origin - origin, frame.normal) / denominator
@@ -61,7 +61,7 @@ extension Workspace {
     var calibrationWorldPoints: [SIMD3<Double>]? {
         guard let calibration = canvasCalibration, !calibration.points.isEmpty,
               let canvas = model.canvases.first(where: { $0.id == calibration.canvas }) else { return nil }
-        let frame = SketchPlane.base(canvas.plane)
+        let frame = canvas.frame
         return calibration.points.map { frame.world($0) }
     }
 
@@ -114,7 +114,7 @@ extension Workspace {
         }
         guard !entities.isEmpty else { return }
         if sketch.isActive { finishSketch() }
-        model.storeSketch(plane: .base(canvas.plane), entities: entities, replacing: nil)
+        model.storeSketch(plane: canvas.frame, entities: entities, replacing: nil)
         model.message = "Kontur aus „\(canvas.name)“: \(entities.count) Kurve\(entities.count == 1 ? "" : "n") als neue Skizze – zum Nachbessern bearbeiten."
     }
 }

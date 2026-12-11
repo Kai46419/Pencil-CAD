@@ -1809,6 +1809,7 @@ extension ParameterCard {
                     Picker("Ebene", selection: Binding(get: { canvas.plane }, set: { plane in
                         var changed = canvas
                         changed.plane = plane
+                        changed.depth = nil
                         model.updateCanvas(changed)
                     })) {
                         ForEach(BasePlane.allCases) { Text($0.rawValue).tag($0) }

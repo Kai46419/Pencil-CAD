@@ -3094,10 +3094,16 @@ struct CanvasImage: Codable, Identifiable {
     /// Nach dem Kalibrieren gesperrt (Kai): Größe, Lage und Ebene bleiben, bis man es wieder entsperrt.
     /// Optional, damit ältere Projekte ohne dieses Feld lesbar bleiben.
     var isLocked: Bool? = nil
+    /// Build 136: Abstand der Bildebene vom Ursprung entlang der Normale (mm), z. B. beim Einfügen in eine
+    /// Skizze auf einer Körperfläche. Optional, damit ältere Projekte lesbar bleiben.
+    var depth: Double? = nil
+
+    /// Ebene des Bildes (Standardebene, um depth verschoben)
+    var frame: SketchPlane { SketchPlane.base(plane, offset: depth ?? 0) }
 
     /// Ecken (links unten, rechts unten, rechts oben, links oben) in Weltkoordinaten.
     var corners: [SIMD3<Double>] {
-        let frame = SketchPlane.base(plane)
+        let frame = frame
         let w = width / 2, h = width * aspect / 2
         return [Point2(-w, -h), Point2(w, -h), Point2(w, h), Point2(-w, h)].map { frame.world(offset + $0) }
     }
@@ -3220,7 +3226,7 @@ extension ModelStore {
     }
 
     /// Bild (JPEG/PNG-Daten) als Canvas auf der Ebene „Oben“ einfügen.
-    func addCanvas(_ data: Data, aspect: Double, name: String = "Bild") {
+    func addCanvas(_ data: Data, aspect: Double, name: String = "Bild", plane: BasePlane = .top, depth: Double? = nil) {
         guard aspect > 0 else { return }
         commitPreview()
         let fileName = "canvas-\(UUID().uuidString).jpg"
@@ -3228,7 +3234,10 @@ extension ModelStore {
             try? data.write(to: url)
         }
         var result = canvases
-        result.append(CanvasImage(name: "\(name) \(canvases.count + 1)", fileName: fileName, aspect: aspect))
+        var canvas = CanvasImage(name: "\(name) \(canvases.count + 1)", fileName: fileName, aspect: aspect)
+        canvas.plane = plane
+        canvas.depth = depth
+        result.append(canvas)
         commit(bodies, canvases: result, name: "Bild einfügen")
     }
 

@@ -819,6 +819,20 @@ struct ToolRail: View {
                       systemImage: "square.split.diagonal", category: .reference, action: {
                 workspace.addSectionCurve()
             }),
+            // Build 136 (Kai): Foto direkt in der Skizze einfügen, auf die Skizzenebene, zum Nachkonstruieren
+            RailEntry(id: "sketch.image", title: "Bild aus Fotos", subtitle: "Vorlage auf der Skizzenebene",
+                      systemImage: "photo", category: .reference, action: {
+                workspace.isPickingImage = true
+            }, label: "Foto"),
+            RailEntry(id: "sketch.imageFile", title: "Bild aus Dateien", subtitle: "PNG, JPEG, HEIC, PDF",
+                      systemImage: "folder", category: .reference, action: {
+                workspace.isImportingImageFile = true
+            }, label: "Datei"),
+            RailEntry(id: "sketch.camera", title: "Foto aufnehmen",
+                      subtitle: CameraCapture.isAvailable ? "Kamera, als Vorlage" : "Keine Kamera verfügbar",
+                      systemImage: "camera", category: .reference, isEnabled: CameraCapture.isAvailable, action: {
+                workspace.isTakingPhoto = true
+            }, label: "Kamera"),
             // PRÜFEN
             toolEntry(.measure, category: .inspect),
             RailEntry(id: "sketch.section", title: "Schnittansicht", subtitle: workspace.sketchSection ? "Ein" : "Aus",
