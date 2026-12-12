@@ -388,6 +388,10 @@ typedef NS_ENUM(NSInteger, PCKBlendOverflow)   { PCKBlendOverflowAutomatic = 0, 
 /// Trianguliert den Körper. deflection = maximale Sehnenabweichung in mm.
 - (PCKMesh *)triangulateWithDeflection:(double)deflection NS_SWIFT_NAME(triangulate(deflection:));
 
+/// Build 165: Netz dieses Körpers freigeben (gemerktes Netz und die Dreiecke im Geometriekern). Für Körper, die nicht
+/// mehr angezeigt werden, aber im Verlauf bleiben (Rückgängig) – bei Bedarf wird das Netz neu gerechnet.
+- (void)dropMeshCache;
+
 /// Netz (STL/3MF) als Körper: points = Float64 x, y, z je Punkt, triangles = UInt32, drei Punktnummern je Dreieck
 /// (von außen gesehen gegen den Uhrzeigersinn). Jedes Dreieck wird eine ebene Fläche, Nachbarn teilen sich ihre
 /// Kanten; ein geschlossenes Netz wird ein Volumenkörper. Gleich liegende Dreiecke werden zu einer Fläche

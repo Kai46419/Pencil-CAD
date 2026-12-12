@@ -503,10 +503,22 @@ final class Workspace: ObservableObject {
     /// N1 (Build 41): Netz des Ausgangskörpers für Kantentreffer während einer Vorschau (wie ModelStore.originalMesh)
     private var originalEdgeMesh: (shape: PCKShape, body: Int, mesh: Mesh)?
 
+    private var memoryObserver: NSObjectProtocol?
+
+    deinit {
+        if let memoryObserver { NotificationCenter.default.removeObserver(memoryObserver) }
+    }
+
     /// safeOpen: übrig gebliebene Hänger-Marke → sicherer Modus (HangGuard.swift)
     init(project: Project, safeOpen: HangGuard.Marker? = nil) {
         self.project = project
         model = ModelStore(folder: project.folder, safeOpen: safeOpen)
+        // Build 165: Warnt iOS vor knappem Arbeitsspeicher, ältere Rückgängig-Schritte verwerfen
+        let store = model
+        memoryObserver = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification,
+                                                                object: nil, queue: .main) { [weak store] _ in
+            Task { @MainActor in store?.relieveMemory(force: true) }
+        }
         if let data = UserDefaults.standard.data(forKey: savedViewsKey),
            let views = try? JSONDecoder().decode([SavedView].self, from: data) {
             savedViews = views

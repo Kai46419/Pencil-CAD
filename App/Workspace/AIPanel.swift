@@ -528,8 +528,12 @@ struct AIPanel: View {
         content.append(["type": "text", "text": "AKTUELLES MODELL:\n\(model.aiContext)\n\nANWEISUNG:\n\(instruction)"])
         let agent = AIAgent(model: model)
         model.aiBusy = true
+        // Build 165: Speichern einmal je Runde statt nach jedem Einzelschritt
+        model.savesDeferred = true
         session.task = Task { @MainActor in
             defer {
+                model.savesDeferred = false
+                model.flushDeferredSave()
                 model.aiBusy = false
                 session.isSending = false
                 session.entries[index].seconds = Date().timeIntervalSince(started)
@@ -589,7 +593,8 @@ struct AIPanel: View {
                         answer += "(Nach \(ClaudeClient.maxRounds) Runden beendet – mit „mach weiter“ geht es weiter.)"
                     }
                     if let note = agent.renumberingNote() { results.append(["type": "text", "text": note]) }
-                    // Stand sichern: wird die App jetzt beendet, steht das Protokoll bis hierher im Projekt
+                    // Stand sichern: wird die App jetzt beendet, stehen Modell und Protokoll bis hierher im Projekt
+                    model.flushDeferredSave()
                     session.save()
                     messages.append(["role": "user", "content": results])
                 }

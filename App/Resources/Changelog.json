@@ -1,5 +1,15 @@
 [
  {
+  "build": 165,
+  "date": "12.12.2026",
+  "title": "Schlanker bei schweren Modellen",
+  "details": [
+   "Ersetzt ein Schritt einen Körper, gibt die App das Netz des alten Körpers frei. Bisher hielt jeder Schritt im Verlauf ein weiteres volles Netz im Arbeitsspeicher – bei vielen KI-Schritten an einem schweren Modell lief der Speicher voll.",
+   "Speicherwächter: Wird der Arbeitsspeicher knapp, verwirft die App ältere Rückgängig-Schritte und sagt das, statt abzustürzen.",
+   "Während die KI baut, wird das Modell einmal je Runde gespeichert statt nach jedem Einzelschritt."
+  ]
+ },
+ {
   "build": 164,
   "date": "12.12.2026",
   "title": "Projektgröße auf der Startseite",
@@ -196,15 +206,6 @@
   "details": [
    "Jedes Werkzeug in den Menüs hat jetzt eine Animation – auch alle Skizzenwerkzeuge (Linie, Rechteck, Kreis, Bogen, Polygon, Langloch, Spline, Schneiden, Versetzen, Bedingungen, Bemaßen) und Drehen, Sweep, Loft, Schale, Muster, Spiegeln, Messen, Schnitt, Bohrung, Gewinde, Teilen, Kombinieren, Skalieren, Kopieren, Formschräge.",
    "Die Spalte „So geht's“ hat feste Größe: beim Wechsel des Werkzeugs springt das Menü nicht mehr – das Flackern ist weg."
-  ]
- },
- {
-  "build": 145,
-  "date": "12.12.2026",
-  "title": "„Was ist neu“ auf der Startseite",
-  "details": [
-   "Die letzten 20 Änderungen als Einzeiler, neueste oben; Neues seit dem letzten Ansehen ist blau markiert.",
-   "Antippen öffnet rechts die Zeitleiste mit allen Einzelheiten."
   ]
  }
 ]

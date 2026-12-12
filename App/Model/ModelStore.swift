@@ -2217,6 +2217,41 @@ final class ModelStore: ObservableObject {
         recordFeature(name: name, previous: previous)
         afterChange()
         if let note = synced.note { message = note }
+        // Build 165 (Kai: „schlanker gestalten“): Körper, die dieser Schritt ersetzt hat, bleiben für Rückgängig im
+        // Verlauf – ihr Netz aber nicht. Bei schweren Modellen hielt sonst jeder Schritt ein weiteres volles Netz fest.
+        let shownNow = Set(bodies.map { ObjectIdentifier($0.shape) })
+        for body in previous where !shownNow.contains(ObjectIdentifier(body.shape)) {
+            body.shape.dropMeshCache()
+        }
+        relieveMemory()
+    }
+
+    /// Build 165: Speicherwächter. Belegt die App mehr als 45 % des Arbeitsspeichers (oder warnt iOS), werden ältere
+    /// Rückgängig-Schritte und Zwischenstände des Verlaufs verworfen – sonst beendet iOS die App.
+    func relieveMemory(force: Bool = false) {
+        let used = CrashLog.memoryMB
+        let limit = Int(ProcessInfo.processInfo.physicalMemory / 1_048_576) * 45 / 100
+        guard force || (used > 0 && used > limit) else { return }
+        let keep = 5
+        let dropped = max(0, history.count - keep) + future.count
+        if history.count > keep { history.removeFirst(history.count - keep) }
+        future.removeAll()
+        featureRecorder.cache = [:]
+        CrashLog.note("Speicher entlastet\(force ? " (Warnung von iOS)" : ""): \(dropped) Rückgängig-Schritte verworfen, vorher \(used) MB")
+        if dropped > 0 {
+            message = "Wenig Arbeitsspeicher: \(dropped) ältere Rückgängig-Schritte wurden verworfen, damit die App weiterläuft."
+        }
+    }
+
+    /// Build 165: Während die KI baut, wird nicht nach jedem Einzelschritt das ganze Modell auf die Platte geschrieben,
+    /// sondern einmal je Runde (flushDeferredSave) – bei schweren Modellen spart das Zeit und Speicher.
+    var savesDeferred = false
+    private var savePending = false
+
+    func flushDeferredSave() {
+        guard savePending else { return }
+        savePending = false
+        save()
     }
 
     private func currentEntry(name: String) -> HistoryEntry {
@@ -2245,7 +2280,11 @@ final class ModelStore: ObservableObject {
         remesh()
         clearSelectionState()
         refreshHighlight()
-        save()
+        if savesDeferred {
+            savePending = true
+        } else {
+            save()
+        }
         pruneSheetReplaySources()
     }
 

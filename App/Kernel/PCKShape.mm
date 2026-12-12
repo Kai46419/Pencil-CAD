@@ -4086,6 +4086,16 @@ static TopoDS_Shape variableFilletOnce(const TopoDS_Shape &shape, const std::vec
     }
 }
 
+- (void)dropMeshCache {
+    @synchronized (self) {
+        _cachedMesh = nil;
+    }
+    try {
+        BRepTools::Clean(_shape);
+    } catch (...) {
+    }
+}
+
 - (PCKMesh *)triangulateWithDeflection:(double)deflection {
     @synchronized (self) {
         if (_cachedMesh != nil && _cachedDeflection == deflection) return _cachedMesh;
