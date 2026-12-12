@@ -1,5 +1,13 @@
 [
  {
+  "build": 172,
+  "date": "12.12.2026",
+  "title": "KI: Ausgabengrenze verständlich gemeldet",
+  "details": [
+   "Meldet die Claude-API, dass die monatliche Ausgabengrenze erreicht ist, erklärt die App das jetzt auf Deutsch und nennt die Stelle in der Claude Console, an der man die Grenze ändert."
+  ]
+ },
+ {
   "build": 171,
   "date": "12.12.2026",
   "title": "Sehr viele Körper: Budget schon beim Vernetzen, KI fasst Muster zusammen",
@@ -196,19 +204,6 @@
    "Ergebnis farbig auf dem Körper (blau = wenig, rot = am stärksten beansprucht), dazu höchste Spannung, Sicherheit, Durchbiegung und die Kraft, ab der es kritisch wird.",
    "Die KI kann die Belastungsprüfung selbst ausführen und ein Teil danach verstärken.",
    "Es ist eine Abschätzung für Vollmaterial; gedruckte Teile halten quer zu den Schichten weniger."
-  ]
- },
- {
-  "build": 150,
-  "date": "12.12.2026",
-  "title": "KI: viel mehr Werkzeuge, Internet, sieht das Modell",
-  "details": [
-   "Neue KI-Werkzeuge: Drehen, Sweep, Loft, Muster (Reihe, Kreis), Spiegeln, Schale, Skalieren, Kopieren, Teilen, Kegel, Torus, Bohrung in jeder Richtung.",
-   "Blech für die KI: Blechteil aus Skizze mit Dicke, Laschen ankanten, Kasten aus Maßen, Entfalten.",
-   "Die KI kann Kanten und Flächen auflisten und gezielt einzelne runden bzw. öffnen, zwei Körper auf Kollision und Abstand prüfen und einen Schritt zurücknehmen.",
-   "Sie kann sich ein Bild des Modells ansehen und Maße von Kaufteilen im Internet suchen (abschaltbar in den KI-Einstellungen).",
-   "Bis zu 24 Runden statt 6, das Gespräch merkt sich die letzten Anweisungen („mach weiter“, „das Loch größer“).",
-   "Keine Zeitüberschreitung mehr nach 2 Minuten; Fehlermeldungen auf Deutsch."
   ]
  }
 ]

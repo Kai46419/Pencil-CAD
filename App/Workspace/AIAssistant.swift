@@ -200,6 +200,19 @@ enum ClaudeClient {
                 cachingRejected = true
                 return try await send(messages: messages, key: key)
             }
+            // Build 172 (Kais Bildschirmfoto): selbst gesetzte bzw. stufenbedingte Monatsgrenze der Ausgaben –
+            // die englische Meldung erklärt nicht, wo man sie ändert
+            let lowered = detail.lowercased()
+            if lowered.contains("specified api usage limits") || lowered.contains("specified workspace api usage limits") {
+                throw Failure(message: "Monatliche Ausgabengrenze erreicht: In der Claude Console ist für die API eine "
+                    + "Obergrenze pro Monat eingestellt, und die ist aufgebraucht. Guthaben kann trotzdem noch da sein. "
+                    + "Ändern: platform.claude.com › Settings › Spend limits › Monthly spend limit › Adjust limit. "
+                    + "Sonst geht es am Monatsersten wieder (\(detail))")
+            }
+            if lowered.contains("monthly api usage threshold") {
+                throw Failure(message: "Monatliche Obergrenze der API-Stufe erreicht. Höhere Grenze in der Claude "
+                    + "Console anfragen (Settings › Limits), sonst geht es am Monatsersten wieder (\(detail))")
+            }
             switch status {
             case 401: throw Failure(message: "API-Schlüssel ungültig (\(detail)).")
             case 429: throw Failure(message: "Zu viele Anfragen oder Guthaben aufgebraucht (\(detail)).")
