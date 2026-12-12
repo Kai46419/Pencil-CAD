@@ -1,5 +1,14 @@
 [
  {
+  "build": 164,
+  "date": "12.12.2026",
+  "title": "Projektgröße auf der Startseite",
+  "details": [
+   "Unter jedem Projekt steht jetzt seine Größe in MB. Ab 300 MB ist sie orange – solche Projekte öffnen langsam und belasten die App.",
+   "Die KI baut ohne Größenangabe handlich (größtes Maß etwa 100 bis 300 mm) und nennt das Hüllmaß, statt meterlange, schwere Modelle zu erzeugen."
+  ]
+ },
+ {
   "build": 163,
   "date": "12.12.2026",
   "title": "Diagnose für langsames Öffnen",
@@ -196,16 +205,6 @@
   "details": [
    "Die letzten 20 Änderungen als Einzeiler, neueste oben; Neues seit dem letzten Ansehen ist blau markiert.",
    "Antippen öffnet rechts die Zeitleiste mit allen Einzelheiten."
-  ]
- },
- {
-  "build": 144,
-  "date": "12.12.2026",
-  "title": "Anleitung als Animation im Menü",
-  "details": [
-   "Im aufgeklappten Menü steht oben das Werkzeug unter dem Stift – daneben der Knopf „Anleitung“.",
-   "Er öffnet rechts eine Spalte mit einer kurzen Animation in Schleife und den drei Schritten.",
-   "Zuerst für alle KONSTR.-Werkzeuge (Ebenen, Achsen, Punkt) sowie Extrudieren, Abrunden, Fasen, Verschieben."
   ]
  }
 ]

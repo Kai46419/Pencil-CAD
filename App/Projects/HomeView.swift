@@ -334,6 +334,8 @@ private struct ProjectCard: View {
     var isSelected: Bool? = nil
     /// Stift oder Zeiger schwebt über der Kachel
     @State private var isHovered = false
+    /// Build 164 (Kai: „Speicherplatzverwaltung“): Größe des Projektordners in MB, wird im Hintergrund gezählt
+    @State private var megabytes: Int?
 
     /// Grund hinter dem Vorschaubild: hell weiß, dunkel Viewport-Anthrazit #2E3440
     private static let tileBackground = Color(SketchTheme.dynamic(light: .white, dark: SketchTheme.uiRGB(46, 52, 64)))
@@ -378,9 +380,21 @@ private struct ProjectCard: View {
             Text(project.name)
                 .font(.headline)
                 .lineLimit(1)
-            Text(project.modified, format: .relative(presentation: .named))
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+            HStack(spacing: 5) {
+                Text(project.modified, format: .relative(presentation: .named))
+                if let megabytes {
+                    // Große Projekte fallen auf (orange ab 300 MB): sie öffnen langsam und belasten die App
+                    Text(megabytes < 1 ? "· unter 1 MB" : "· \(megabytes) MB")
+                        .foregroundStyle(megabytes >= 300 ? Color.orange : Color.secondary)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        }
+        .task(id: revision) {
+            let folder = project.folder
+            megabytes = await Task.detached { CrashLog.folderSize(folder).megabytes }.value
         }
         .contentShape(Rectangle())
         .onHover { hovering in

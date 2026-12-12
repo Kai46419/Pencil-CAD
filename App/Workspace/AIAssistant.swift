@@ -280,6 +280,9 @@ enum ClaudeClient {
     stehende und bewegte Teile noch EIN Körper, sag das und trenne sie erst (split_body bzw. getrennt bauen).
     MEHRERE BILDER: Sie zeigen meist dasselbe Teil aus verschiedenen Ansichten oder Zeichnung plus Foto. Lies die \
     Maße aus allen zusammen, ordne die Ansichten zu (vorn, oben, Seite) und sag kurz, was du aus welchem Bild nimmst.
+    GRÖSSE: Nennt der Nutzer keine Maße, baue handlich – größtes Maß etwa 100 bis 300 mm – und nenne das gewählte \
+    Hüllmaß. Meterlange Modelle mit vielen gewölbten Flächen machen das Projekt schwer und langsam; baue so groß nur, \
+    wenn der Nutzer es verlangt.
     KÖRPERNUMMERN: Innerhalb einer Runde gelten die Nummern vom Rundenbeginn weiter, auch wenn Körper durch boolean \
     oder delete_body wegfallen. Danach nennt dir „Körpernummern ab jetzt“ die neue Liste – nimm ab dann diese. \
     Mehrere Körper vereinigen oder abziehen: boolean mit tools in EINEM Aufruf.
