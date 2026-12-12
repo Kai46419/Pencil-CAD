@@ -1309,6 +1309,8 @@ struct RailTile: View {
     var labelBelow = false
     /// Breite der Beschriftung unter der Kachel (Leiste oben: breiter als die Kachel)
     var labelWidth: CGFloat?
+    /// Build 147: Zeilen der Beschriftung (aufgeklapptes Menü: 2, damit lange Namen ganz lesbar sind)
+    var labelLines = 1
 
     private var isCustom: Bool { ToolIcon.isCustom(systemImage) }
 
@@ -1322,15 +1324,26 @@ struct RailTile: View {
 
     var body: some View {
         if labelBelow {
-            VStack(spacing: 2) {
+            VStack(spacing: labelLines > 1 ? 5 : 2) {
                 tile
-                Text(title)
-                    .font(.system(size: labelWidth == nil ? 9 : 13, weight: .medium))
-                    .foregroundStyle(isActive ? category.fill : Color.primary.opacity(0.7))
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .minimumScaleFactor(0.8)
-                    .frame(width: labelWidth ?? size + 4)
+                if labelLines > 1 {
+                    Text(title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(isActive ? category.fill : Color.primary.opacity(0.85))
+                        .multilineTextAlignment(.center)
+                        .lineLimit(labelLines)
+                        .minimumScaleFactor(0.85)
+                        .lineSpacing(-1)
+                        .frame(width: labelWidth ?? size + 4, height: CGFloat(labelLines) * 15, alignment: .top)
+                } else {
+                    Text(title)
+                        .font(.system(size: labelWidth == nil ? 9 : 13, weight: .medium))
+                        .foregroundStyle(isActive ? category.fill : Color.primary.opacity(0.7))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .minimumScaleFactor(0.8)
+                        .frame(width: labelWidth ?? size + 4)
+                }
             }
             .contentShape(Rectangle())
             .animation(Theme.snappy, value: isActive)
@@ -1672,7 +1685,10 @@ struct TopMenuPanel: View {
     let sections: [TopMenuSection]
     let close: () -> Void
 
-    private let columns = Array(repeating: GridItem(.fixed(74), spacing: 6), count: 4)
+    // Build 147 (Kai): lockerer – breitere Spalten, mehr Abstand, Namen zweizeilig statt abgeschnitten
+    private static let cell: CGFloat = 100
+    private static let gap: CGFloat = 12
+    private let columns = Array(repeating: GridItem(.fixed(TopMenuPanel.cell), spacing: TopMenuPanel.gap), count: 4)
     /// Build 138 (Kai): Werkzeug unter dem Stift – voller Name groß oben im Feld (Kachelnamen sind oft abgeschnitten;
     /// die normalen Schilder erreichen das Popover nicht)
     @State private var hovered: TopMenuItem?
@@ -1711,7 +1727,7 @@ struct TopMenuPanel: View {
 
     private var toolColumn: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 14) {
                 Text(title)
                     .font(.system(size: 13, weight: .bold))
                     .tracking(0.6)
@@ -1763,14 +1779,15 @@ struct TopMenuPanel: View {
                                 .tracking(0.5)
                                 .foregroundStyle(.secondary)
                         }
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                             ForEach(section.items) { item in
                                 Button {
                                     close()
                                     item.action()
                                 } label: {
                                     RailTile(title: item.title, systemImage: item.icon, category: item.category,
-                                             isActive: item.isActive, size: 42, labelBelow: true, labelWidth: 80)
+                                             isActive: item.isActive, size: 46, labelBelow: true, labelWidth: 96,
+                                             labelLines: 2)
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(!item.isEnabled)
@@ -1791,8 +1808,8 @@ struct TopMenuPanel: View {
             }
             .padding(14)
         }
-        .frame(width: 4 * 74 + 3 * 6 + 28)
-        .frame(maxHeight: 520)
+        .frame(width: 4 * TopMenuPanel.cell + 3 * TopMenuPanel.gap + 28)
+        .frame(maxHeight: 620)
         .fixedSize(horizontal: false, vertical: true)
     }
 }

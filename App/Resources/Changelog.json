@@ -1,5 +1,14 @@
 [
  {
+  "build": 147,
+  "date": "12.12.2026",
+  "title": "Menüs lockerer, Namen gut lesbar",
+  "details": [
+   "Aufgeklappte Menüs: breitere Spalten, mehr Abstand zwischen den Werkzeugen und Abschnitten.",
+   "Werkzeugnamen stehen zweizeilig in 12 pt statt abgeschnitten („Versetzte Eb…“)."
+  ]
+ },
+ {
   "build": 146,
   "date": "12.12.2026",
   "title": "Anleitung für alle Werkzeuge, kein Flackern mehr",
@@ -170,14 +179,6 @@
    "Bedingungen immer sichtbar neben der Skizzenpalette.",
    "Unten Infozeile: Anzahl und Länge gewählter Kanten, Flächen in mm².",
    "Knopf „Normal zu Skizze“ und Verjüngungsring."
-  ]
- },
- {
-  "build": 127,
-  "date": "08.12.2026",
-  "title": "Geschlossene Spline extrudierbar",
-  "details": [
-   "Spline schließt sich bei kleiner Lücke und lässt sich extrudieren."
   ]
  }
 ]
