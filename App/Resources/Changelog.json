@@ -1,5 +1,18 @@
 [
  {
+  "build": 150,
+  "date": "12.12.2026",
+  "title": "KI: viel mehr Werkzeuge, Internet, sieht das Modell",
+  "details": [
+   "Neue KI-Werkzeuge: Drehen, Sweep, Loft, Muster (Reihe, Kreis), Spiegeln, Schale, Skalieren, Kopieren, Teilen, Kegel, Torus, Bohrung in jeder Richtung.",
+   "Blech für die KI: Blechteil aus Skizze mit Dicke, Laschen ankanten, Kasten aus Maßen, Entfalten.",
+   "Die KI kann Kanten und Flächen auflisten und gezielt einzelne runden bzw. öffnen, zwei Körper auf Kollision und Abstand prüfen und einen Schritt zurücknehmen.",
+   "Sie kann sich ein Bild des Modells ansehen und Maße von Kaufteilen im Internet suchen (abschaltbar in den KI-Einstellungen).",
+   "Bis zu 24 Runden statt 6, das Gespräch merkt sich die letzten Anweisungen („mach weiter“, „das Loch größer“).",
+   "Keine Zeitüberschreitung mehr nach 2 Minuten; Fehlermeldungen auf Deutsch."
+  ]
+ },
+ {
   "build": 149,
   "date": "12.12.2026",
   "title": "Maß antippen beim Zeichnen, 3D-Ansicht in der Skizze, Blechdicke",
@@ -172,15 +185,6 @@
   "title": "Verjüngung an Flächen repariert",
   "details": [
    "„Umriss der Fläche nicht lesbar“ behoben – gerade Kanten kommen exakt aus dem Kernel."
-  ]
- },
- {
-  "build": 130,
-  "date": "09.12.2026",
-  "title": "Runder Pfeil für die Verjüngung",
-  "details": [
-   "Verjüngung über einen runden orangen Doppelpfeil am Ring einstellen (±45°).",
-   "Auch beim Extrudieren einzelner Flächen; Kreis an drei Tangenten mit größerem Fangbereich."
   ]
  }
 ]

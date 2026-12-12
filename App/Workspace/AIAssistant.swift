@@ -56,8 +56,24 @@ enum ClaudeClient {
         ("claude-opus-5-5", "Opus 5.5 – gründlicher, teurer (gut für Fotos)"),
         ("claude-haiku-5-5", "Haiku 5.5 – am schnellsten, einfache Befehle")
     ]
-    /// Höchstens so viele Runden (Werkzeuge → Messwerte → Korrektur)
-    static let maxRounds = 6
+    /// Höchstens so viele Runden (Werkzeuge → Messwerte → Korrektur). Build 150: 24 statt 6 – ein Teil mit vielen
+    /// Schritten brach sonst mittendrin ab.
+    static let maxRounds = 24
+    /// Build 150 (Kai: „Such dir die Daten aus dem Internet“): Websuche von Claude (läuft auf Anthropics Seite)
+    static let webSearchKey = "ai.webSearch"
+    static var webSearchEnabled: Bool { UserDefaults.standard.object(forKey: webSearchKey) as? Bool ?? true }
+    /// In dieser Sitzung von der API abgelehnt (z. B. in der Console nicht freigeschaltet): ohne Websuche weiter
+    static var webSearchRejected = false
+
+    /// Eigene Sitzung mit langen Wartezeiten: eine Runde mit Foto, Websuche und vielen Werkzeugen dauert teils
+    /// Minuten, die Antwort kommt erst am Ende (Kai: „The request timed out“ nach 120 s).
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 600
+        configuration.timeoutIntervalForResource = 900
+        configuration.waitsForConnectivity = true
+        return URLSession(configuration: configuration)
+    }()
 
     static var model: String {
         let stored = UserDefaults.standard.string(forKey: modelKey) ?? ""
@@ -69,31 +85,55 @@ enum ClaudeClient {
         var errorDescription: String? { message }
     }
 
-    /// Eine Runde: Antwortblöcke (roh, für den Verlauf), Text, Werkzeugaufrufe
+    /// Eine Runde: Antwortblöcke (roh, für den Verlauf), Text, Werkzeugaufrufe, Abbruchgrund (stop_reason)
     static func send(messages: [[String: Any]], key: String) async throws
-        -> (content: [[String: Any]], text: String, calls: [AIToolCall]) {
+        -> (content: [[String: Any]], text: String, calls: [AIToolCall], stop: String) {
         var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
         request.httpMethod = "POST"
-        request.timeoutInterval = 120
+        request.timeoutInterval = 600
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
+        var tools = AITools.definitions + AITools.extraDefinitions
+        let usesWeb = webSearchEnabled && !webSearchRejected
+        if usesWeb { tools.append(["type": "web_search_20250305", "name": "web_search", "max_uses": 5]) }
         let body: [String: Any] = [
             "model": model,
-            "max_tokens": 4096,
+            "max_tokens": 8000,
             "system": systemPrompt,
-            "tools": AITools.definitions,
+            "tools": tools,
             "messages": messages
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            switch error.code {
+            case .timedOut:
+                throw Failure(message: "Claude hat zu lange gebraucht (Zeitüberschreitung). Was schon gebaut ist, bleibt – "
+                    + "einfach „mach weiter“ schreiben.")
+            case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost:
+                throw Failure(message: "Keine Verbindung zum Internet bzw. zur Claude-API.")
+            default:
+                throw Failure(message: "Netzwerkfehler: \(error.localizedDescription)")
+            }
+        }
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else {
             let detail = (json["error"] as? [String: Any])?["message"] as? String ?? "HTTP \(status)"
+            // Websuche nicht freigeschaltet oder vom Modell nicht unterstützt: einmal ohne sie wiederholen
+            if usesWeb, status == 400 || status == 403, detail.lowercased().contains("web_search")
+                || detail.lowercased().contains("web search") {
+                webSearchRejected = true
+                return try await send(messages: messages, key: key)
+            }
             switch status {
             case 401: throw Failure(message: "API-Schlüssel ungültig (\(detail)).")
             case 429: throw Failure(message: "Zu viele Anfragen oder Guthaben aufgebraucht (\(detail)).")
+            case 529: throw Failure(message: "Die Claude-API ist gerade überlastet – gleich noch einmal versuchen.")
             default: throw Failure(message: "Claude-API: \(detail)")
             }
         }
@@ -112,7 +152,7 @@ enum ClaudeClient {
                 break
             }
         }
-        return (content, text.trimmingCharacters(in: .whitespacesAndNewlines), calls)
+        return (content, text.trimmingCharacters(in: .whitespacesAndNewlines), calls, json["stop_reason"] as? String ?? "")
     }
 
     static let systemPrompt = """
@@ -127,9 +167,24 @@ enum ClaudeClient {
     die Anweisung bzw. die Skizze. Stimmt etwas nicht (falsche Lage, falsches Maß, Bohrung verfehlt), korrigiere es \
     mit weiteren Werkzeugen. Stimmt alles, antworte ohne weitere Werkzeuge mit höchstens zwei kurzen Sätzen auf \
     Deutsch, was entstanden ist.
-    BEVORZUGE ECHTE FEATURES: Zeichne Profile mit sketch_profile und extrudiere sie mit extrude (neuer Körper,     vereinigen oder abziehen) – dann steht alles im Verlauf und bleibt änderbar. Rohrrahmen und Gestelle baust du mit     sketch_profile (Linien/Rechteck) und frame. Kanten rundest bzw. fast du mit fillet_edges.
-    BESTEHENDE MODELLE ÄNDERN: Rufe zuerst list_features auf und ändere den steuernden Wert mit     set_feature_parameter, statt neu zu bauen. Namen von Körpern und Features bleiben.
+    BEVORZUGE ECHTE FEATURES: Zeichne Profile mit sketch_profile und extrudiere sie mit extrude (neuer Körper, vereinigen oder abziehen) – dann steht alles im Verlauf und bleibt änderbar. Rohrrahmen und Gestelle \
+    baust du mit sketch_profile (Linien/Rechteck) und frame. Kanten rundest bzw. fast du mit fillet_edges.
+    BESTEHENDE MODELLE ÄNDERN: Rufe zuerst list_features auf und ändere den steuernden Wert mit \
+    set_feature_parameter, statt neu zu bauen. Namen von Körpern und Features bleiben.
     Material setzt du mit set_material (z. B. Stahl, Aluminium, PLA); measure_body liefert dann auch die Masse.
+    WEITERE FORMEN: Rotationsteile mit sketch_profile (halbes Profil) + revolve; Rohre/Bügel mit sweep (Profilskizze + \
+    Pfadskizze aus Linien/Bögen); Übergänge mit loft (Bereiche mehrerer Skizzen auf versetzten Ebenen). Wiederholungen \
+    mit pattern_linear bzw. pattern_circular, Symmetrie mit mirror_body. Gehäuse: Vollkörper bauen, dann shell. Bohrungen \
+    in beliebiger Richtung mit cut_cylinder. Blech: sheet_from_sketch (flaches Blechteil mit Dicke), dann sheet_flange an \
+    Kanten (Kantennummern aus list_edges); oder sheet_box für einen Kasten.
+    GEZIELT ARBEITEN: list_edges und list_faces nennen Nummern, Lage und Größe – damit rundest du einzelne Kanten \
+    (fillet_edges mit edges) oder öffnest bestimmte Flächen (shell mit faces). check_fit prüft zwei Körper auf \
+    Überschneidung und Abstand (Spiel, Passung). undo_last nimmt den letzten Schritt zurück, wenn er falsch war.
+    ANSEHEN: Mit view_model bekommst du ein Bild des Modells (iso, top, front, right …). Nutze es nach dem Bau \
+    komplizierter Teile einmal zur Kontrolle und wenn Maße allein nicht reichen – nicht nach jedem Schritt.
+    INTERNET: Fehlen dir Maße eines Kaufteils oder Normteils (z. B. Gerät, Stecker, Lager), suche sie mit web_search, \
+    nenne die verwendeten Maße und die Quelle kurz. Findest du nichts Verlässliches, sag das und nimm Annahmen.
+    Arbeite zügig: mehrere unabhängige Werkzeuge in einer Runde aufrufen, keine unnötigen Messungen.
     """
 }
 
@@ -137,22 +192,26 @@ enum ClaudeClient {
 // MARK: Werkzeuge
 
 enum AITools {
-    private static func num(_ description: String) -> [String: Any] { ["type": "number", "description": description] }
-    private static func int(_ description: String) -> [String: Any] { ["type": "integer", "description": description] }
-    private static let text: [String: Any] = ["type": "string"]
+    static func num(_ description: String) -> [String: Any] { ["type": "number", "description": description] }
+    static func int(_ description: String) -> [String: Any] { ["type": "integer", "description": description] }
+    static let text: [String: Any] = ["type": "string"]
 
-    private static func tool(_ name: String, _ description: String, _ properties: [String: [String: Any]],
+    static func tool(_ name: String, _ description: String, _ properties: [String: [String: Any]],
                              required: [String]) -> [String: Any] {
         ["name": name, "description": description,
          "input_schema": ["type": "object", "properties": properties, "required": required]]
     }
 
-    private static let shapeItem: [String: Any] = [
+    static let shapeItem: [String: Any] = [
         "type": "object",
         "description": "Element: rect (x, y = Mitte, width, height), circle (x, y, diameter), "
-            + "polygon (points [[x, y], …], geschlossen), line (x1, y1, x2, y2), slot (x1, y1, x2, y2, width = Langloch)",
+            + "polygon (points [[x, y], …], geschlossen), line (x1, y1, x2, y2), slot (x1, y1, x2, y2, width = Langloch), "
+            + "arc (x1, y1 = Start, xm, ym = Punkt auf dem Bogen, x2, y2 = Ende), ellipse (x, y = Mitte, width, height), "
+            + "spline (points, glatte Kurve durch die Punkte; closed = geschlossen). Linien und Bögen mit gleichen "
+            + "Endpunkten bilden zusammen einen Bereich.",
         "properties": [
-            "type": ["type": "string", "enum": ["rect", "circle", "polygon", "line", "slot"]],
+            "type": ["type": "string", "enum": ["rect", "circle", "polygon", "line", "slot", "arc", "ellipse", "spline"]],
+            "xm": ["type": "number"], "ym": ["type": "number"], "closed": ["type": "boolean"],
             "x": ["type": "number"], "y": ["type": "number"], "width": ["type": "number"],
             "height": ["type": "number"], "diameter": ["type": "number"],
             "x1": ["type": "number"], "y1": ["type": "number"], "x2": ["type": "number"], "y2": ["type": "number"],
@@ -181,6 +240,8 @@ enum AITools {
              + "(Kanten oben), bottom (Kanten unten).",
              ["body": int("Körpernummer"), "radius": num("Radius bzw. Fasenbreite"),
               "which": ["type": "string", "enum": ["all", "vertical", "top", "bottom"]],
+              "edges": ["type": "array", "items": ["type": "integer"],
+                        "description": "Bestimmte Kantennummern aus list_edges (statt which)"],
               "chamfer": ["type": "boolean", "description": "true = Fase statt Rundung"]],
              required: ["body", "radius"]),
         tool("frame", "Profilrahmen aus den geraden Linien einer Skizze (Rohr-/Stahlbau), jeder Stab ein Körper, mit "
@@ -261,15 +322,15 @@ final class AIAgent {
         model.bodies[index].shape.volume / 1000 * model.weighingMaterial(ofBody: index).density
     }
 
-    private func fmt(_ value: Double) -> String {
+    func fmt(_ value: Double) -> String {
         value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)
     }
 
-    private func grams(_ g: Double) -> String {
+    func grams(_ g: Double) -> String {
         g >= 1000 ? String(format: "%.2f kg", g / 1000) : String(format: "%.1f g", g)
     }
 
-    private func d(_ input: [String: Any], _ key: String, _ fallback: Double = 0) -> Double {
+    func d(_ input: [String: Any], _ key: String, _ fallback: Double = 0) -> Double {
         if let v = input[key] as? Double { return v }
         if let v = input[key] as? Int { return Double(v) }
         if let v = input[key] as? NSNumber { return v.doubleValue }
@@ -277,12 +338,12 @@ final class AIAgent {
         return fallback
     }
 
-    private func bodyIndex(_ input: [String: Any], _ key: String = "body") -> Int? {
+    func bodyIndex(_ input: [String: Any], _ key: String = "body") -> Int? {
         let index = Int(d(input, key, -1)) - 1
         return model.bodies.indices.contains(index) ? index : nil
     }
 
-    private func axisVector(_ name: String?) -> SIMD3<Double> {
+    func axisVector(_ name: String?) -> SIMD3<Double> {
         switch name {
         case "x": return [1, 0, 0]
         case "y": return [0, 1, 0]
@@ -303,7 +364,7 @@ final class AIAgent {
         return text
     }
 
-    private func newAndChanged(since previous: [SceneBody]) -> String {
+    func newAndChanged(since previous: [SceneBody]) -> String {
         var parts: [String] = []
         for index in model.bodies.indices {
             if index >= previous.count || previous[index].shape !== model.bodies[index].shape {
@@ -313,17 +374,17 @@ final class AIAgent {
         return parts.isEmpty ? "keine Körper geändert" : parts.joined(separator: "; ")
     }
 
-    private func ok(_ line: String, _ result: String) -> String {
+    func ok(_ line: String, _ result: String) -> String {
         log.append("✓ " + line)
         return "OK: " + result
     }
 
-    private func fail(_ text: String) -> String {
+    func fail(_ text: String) -> String {
         log.append("✗ " + text)
         return "Fehler: " + text
     }
 
-    private func addBody(_ shape: PCKShape?, name: Any?, kind: String) -> String {
+    func addBody(_ shape: PCKShape?, name: Any?, kind: String) -> String {
         guard let shape, shape.volume > 1e-9 else { return fail("\(kind): Maße ungültig") }
         let title = (name as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Körper \(model.bodies.count + 1)"
         model.commit(model.bodies + [SceneBody(shape: shape, name: title, color: SceneBody.defaultColor)],
@@ -331,7 +392,7 @@ final class AIAgent {
         return ok("\(kind) → \(title) (Nr. \(model.bodies.count))", "neu: " + measurement(model.bodies.count - 1))
     }
 
-    private func replace(_ index: Int, with shape: PCKShape, name: String) {
+    func replace(_ index: Int, with shape: PCKShape, name: String) {
         var list = model.bodies
         list[index] = list[index].with(shape)
         model.commit(list, name: "KI: \(name)")
@@ -486,13 +547,14 @@ final class AIAgent {
             guard let index = bodyIndex(i) else { return fail("Messen: Körper nicht gefunden") }
             return measurement(index)
         default:
-            return fail("Unbekanntes Werkzeug \(call.name)")
+            // Build 150: weitere Werkzeuge (AIAssistantTools.swift)
+            return runExtra(call) ?? fail("Unbekanntes Werkzeug \(call.name)")
         }
     }
 
     // MARK: Skizze, Extrudieren, Abrunden, Rahmen
 
-    private func point(_ value: Any?) -> Point2? {
+    func point(_ value: Any?) -> Point2? {
         guard let pair = value as? [Any], pair.count >= 2,
               let x = (pair[0] as? NSNumber)?.doubleValue, let y = (pair[1] as? NSNumber)?.doubleValue else { return nil }
         return Point2(x, y)
@@ -547,6 +609,19 @@ final class AIAgent {
                 entities.append(.arc(start: local(b + n), mid: local(b + dir * (w / 2)), end: local(b - n)))
                 entities.append(.line(local(b - n), local(a - n)))
                 entities.append(.arc(start: local(a - n), mid: local(a - dir * (w / 2)), end: local(a + n)))
+            case "arc":
+                let a = local(Point2(d(raw, "x1"), d(raw, "y1"))), m = local(Point2(d(raw, "xm"), d(raw, "ym")))
+                let b = local(Point2(d(raw, "x2"), d(raw, "y2")))
+                if simd_distance(a, b) > 1e-6, simd_distance(a, m) > 1e-6 { entities.append(.arc(start: a, mid: m, end: b)) }
+            case "ellipse":
+                let w = d(raw, "width"), h = d(raw, "height")
+                guard w > 0, h > 0 else { continue }
+                entities.append(.ellipse(center: local(Point2(d(raw, "x"), d(raw, "y"))), radii: Point2(w / 2, h / 2)))
+            case "spline":
+                let points = (raw["points"] as? [Any] ?? []).compactMap(point).map(local)
+                if points.count >= 3 {
+                    entities.append(.spline(points: points, kind: .fit, closed: (raw["closed"] as? Bool) == true))
+                }
             default:
                 continue
             }
@@ -620,7 +695,9 @@ final class AIAgent {
             for number in shape.edgeNumbers(ofFace: face) { edges.insert(number.intValue) }
         }
         let tolerance = 1e-3
+        let explicit = Set((i["edges"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.intValue })
         let chosen = edges.sorted().filter { edge in
+            guard explicit.isEmpty else { return explicit.contains(edge) }
             guard which != "all" else { return true }
             guard let g = shape.geometry(ofEdge: edge)?.map(\.doubleValue), g.count >= 8 else { return false }
             let a = SIMD3(g[2], g[3], g[4]), b = SIMD3(g[5], g[6], g[7])
@@ -707,6 +784,7 @@ extension ModelStore {
             var line = agent.measurement(index)
             if selectedBodies.contains(index) || selectedBody == index { line += " [GEWÄHLT]" }
             if bodies[index].isHidden { line += " [ausgeblendet]" }
+            if isSheetBody(index) { line += " [BLECHTEIL]" }
             lines.append(line)
         }
         for (index, sketch) in sketches.enumerated() {

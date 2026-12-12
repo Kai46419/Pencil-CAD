@@ -36,6 +36,11 @@ struct AIPanel: View {
     /// Build 143: Zeichnung als PDF bzw. Bild aus Dateien (Zeichnung → Teil)
     @State private var importsFile = false
     @AppStorage(ClaudeClient.modelKey) private var modelName = ""
+    /// Build 150: Websuche (Maße von Kaufteilen aus dem Internet)
+    @AppStorage(ClaudeClient.webSearchKey) private var webSearch = true
+    /// Build 150: frühere Anweisungen dieses Fensters bleiben im Gespräch („mach das Loch größer“ versteht den
+    /// Zusammenhang). Je Anweisung ihre Nachrichten; gesendet werden die letzten drei ohne ihre Bilder.
+    @State private var pastTurns: [[[String: Any]]] = []
 
     var body: some View {
         NavigationStack {
@@ -117,7 +122,7 @@ struct AIPanel: View {
             } header: {
                 Text("Claude-API-Schlüssel")
             } footer: {
-                Text("Den Schlüssel bekommst du in der Anthropic Console (console.anthropic.com → API Keys). Er wird nur "
+                Text("Den Schlüssel bekommst du in der Claude Console (platform.claude.com → Settings → API keys). Er wird nur "
                      + "im Schlüsselbund dieses iPads gespeichert. Jede Anfrage wird über dein Konto abgerechnet; "
                      + "eine Anweisung kann mehrere Runden brauchen (Bauen, Nachmessen, Korrigieren).")
             }
@@ -136,6 +141,13 @@ struct AIPanel: View {
                 .labelsHidden()
             } header: {
                 Text("Modell")
+            }
+            Section {
+                Toggle("Im Internet nachsehen", isOn: $webSearch)
+            } footer: {
+                Text("Claude darf Maße von Kaufteilen und Normteilen im Internet suchen (z. B. „Gehäuse für …“). Die Suche "
+                     + "läuft bei Anthropic und kostet pro Suche extra. Nicht jedes Konto hat sie freigeschaltet – dann "
+                     + "arbeitet Claude ohne.")
             }
         }
     }
@@ -238,10 +250,11 @@ struct AIPanel: View {
             VStack(alignment: .leading, spacing: 12) {
                 if entries.isEmpty {
                     Text("Schreib, was entstehen soll, oder häng ein Foto bzw. eine Handskizze mit Maßen an. Claude kann "
-                         + "Skizzen zeichnen und extrudieren, abrunden und fasen, Profilrahmen, Bohrungen, Boolesch, "
-                         + "Material setzen und vorhandene Werte im Verlauf ändern („mach die Platte 30 mm länger“) – und "
-                         + "misst nach jedem Schritt nach. Jeder Schritt steht als Feature im Verlauf; danach kommt ein "
-                         + "Änderungsbericht mit Masse vorher und nachher.")
+                         + "zeichnen, extrudieren, drehen, Sweep und Loft, Muster, Spiegeln, Schale, runden und fasen, "
+                         + "Bohrungen in jeder Richtung, Boolesch, Profilrahmen, Blechteile mit Laschen, Material setzen "
+                         + "und vorhandene Werte im Verlauf ändern („mach die Platte 30 mm länger“). Claude misst nach "
+                         + "jedem Schritt nach, kann sich das Modell ansehen und Maße von Kaufteilen im Internet suchen. "
+                         + "Jeder Schritt steht im Verlauf; danach kommt ein Änderungsbericht.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
@@ -261,7 +274,7 @@ struct AIPanel: View {
                         if !entry.done && !entry.failed {
                             HStack(spacing: 6) {
                                 ProgressView()
-                                Text(entry.rounds == 0 ? "Claude denkt nach …" : "Runde \(entry.rounds + 1): misst nach und korrigiert …")
+                                Text(entry.rounds == 0 ? "Claude denkt nach …" : "Runde \(entry.rounds + 1): baut, misst nach, korrigiert …")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -331,25 +344,42 @@ struct AIPanel: View {
                 isSending = false
                 entries[index].done = true
             }
-            var messages: [[String: Any]] = [["role": "user", "content": content]]
+            // Gespräch: die letzten drei Anweisungen (ohne ihre Bilder), dann die neue
+            let first: [String: Any] = ["role": "user", "content": content]
+            var messages: [[String: Any]] = pastTurns.suffix(3).flatMap { $0 } + [first]
+            let turnStart = messages.count - 1
             var answer = ""
+            var finished = false
             do {
                 for round in 0..<ClaudeClient.maxRounds {
                     entries[index].rounds = round
                     let reply = try await ClaudeClient.send(messages: messages, key: key)
                     if !reply.text.isEmpty { answer = reply.text }
                     messages.append(["role": "assistant", "content": reply.content])
-                    guard !reply.calls.isEmpty else { break }
+                    // Websuche läuft bei Anthropic weiter: dieselbe Unterhaltung ohne neue Nachricht erneut senden
+                    if reply.stop == "pause_turn" { continue }
+                    guard !reply.calls.isEmpty else {
+                        finished = true
+                        break
+                    }
                     var results: [[String: Any]] = []
                     for call in reply.calls {
-                        let result = agent.execute(call)
-                        results.append(["type": "tool_result", "tool_use_id": call.id, "content": result,
-                                        "is_error": result.hasPrefix("Fehler")])
+                        if call.name == "view_model" {
+                            let blocks = await viewModel(call.input)
+                            agent.log.append(blocks.count > 1 ? "· Modell angesehen (\(call.input["view"] as? String ?? "iso"))"
+                                                              : "✗ Bild des Modells nicht verfügbar")
+                            results.append(["type": "tool_result", "tool_use_id": call.id, "content": blocks,
+                                            "is_error": blocks.count < 2])
+                        } else {
+                            let result = agent.execute(call)
+                            results.append(["type": "tool_result", "tool_use_id": call.id, "content": result,
+                                            "is_error": result.hasPrefix("Fehler")])
+                        }
                         entries[index].log = agent.log
                     }
                     if round == ClaudeClient.maxRounds - 1 {
                         answer += answer.isEmpty ? "" : " "
-                        answer += "(Nach \(ClaudeClient.maxRounds) Runden beendet – bitte prüfen.)"
+                        answer += "(Nach \(ClaudeClient.maxRounds) Runden beendet – mit „mach weiter“ geht es weiter.)"
                     }
                     messages.append(["role": "user", "content": results])
                 }
@@ -363,6 +393,55 @@ struct AIPanel: View {
                 entries[index].report = agent.report()
                 workspace.send(.fitAll)
             }
+            // Für die nächste Anweisung merken – nur vollständig beendete Runden (sonst fehlten Werkzeug-Ergebnisse
+            // und die API lehnte das Gespräch ab); nach Abbruch oder Fehler steht stattdessen eine kurze Notiz
+            if finished {
+                pastTurns.append(Self.withoutImages(Array(messages[turnStart...])))
+            } else {
+                let done = agent.log.filter { $0.hasPrefix("✓") }.joined(separator: "\n")
+                let note = "Vorige Anweisung: \(instruction)\nSie wurde nicht fertig. Erledigt:\n\(done.isEmpty ? "nichts" : done)"
+                pastTurns.append([["role": "user", "content": note],
+                                  ["role": "assistant", "content": "Verstanden – ich mache dort weiter."]])
+            }
+            if pastTurns.count > 6 { pastTurns.removeFirst(pastTurns.count - 6) }
+        }
+    }
+
+    /// Bild des Modells für Claude: Ansicht einschwenken, einpassen, aufnehmen (Werkzeug „view_model“).
+    private func viewModel(_ input: [String: Any]) async -> [[String: Any]] {
+        let name = input["view"] as? String ?? "iso"
+        let normals: [String: SIMD3<Float>] = ["iso": [1, -1, 0.85], "top": [0, 0, 1], "bottom": [0, 0, -1],
+                                               "front": [0, -1, 0], "back": [0, 1, 0], "left": [-1, 0, 0],
+                                               "right": [1, 0, 0]]
+        workspace.send(.look(normals[name] ?? SIMD3<Float>(1, -1, 0.85)))
+        try? await Task.sleep(for: .milliseconds(600))
+        workspace.send(.fitAll)
+        try? await Task.sleep(for: .milliseconds(300))
+        guard let image = workspace.snapshot?(CGSize(width: 1000, height: 750)), let encoded = Self.encode(image) else {
+            return [["type": "text", "text": "Fehler: Bild des Modells nicht verfügbar."]]
+        }
+        return [["type": "text", "text": "Ansicht „\(name)“ (Kamera auf der Seite \(name), Modell eingepasst). Z zeigt nach oben."],
+                ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": encoded]]]
+    }
+
+    /// Nachrichten ohne Bilder (Fotos, Modellbilder) – für das Gedächtnis des Gesprächs, damit es klein bleibt.
+    private static func withoutImages(_ messages: [[String: Any]]) -> [[String: Any]] {
+        func strip(_ blocks: [[String: Any]]) -> [[String: Any]] {
+            blocks.map { block -> [String: Any] in
+                if block["type"] as? String == "image" { return ["type": "text", "text": "[Bild, nicht mehr angehängt]"] }
+                if block["type"] as? String == "tool_result", let inner = block["content"] as? [[String: Any]] {
+                    var copy = block
+                    copy["content"] = strip(inner)
+                    return copy
+                }
+                return block
+            }
+        }
+        return messages.map { message -> [String: Any] in
+            guard let blocks = message["content"] as? [[String: Any]] else { return message }
+            var copy = message
+            copy["content"] = strip(blocks)
+            return copy
         }
     }
 
