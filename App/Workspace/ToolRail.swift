@@ -1679,17 +1679,31 @@ struct TopMenuPanel: View {
     /// Build 144 (Kai): Spalte „So geht's“ mit Animation rechts offen (bleibt beim nächsten Öffnen offen)
     @AppStorage("toolGuide.open") private var showsGuide = false
 
-    private var guide: ToolGuide? { hovered.flatMap(ToolGuides.guide(for:)) }
+    private var guide: ToolGuide? { hovered.map(ToolGuides.guide(for:)) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             toolColumn
-            if showsGuide, let hovered, let guide {
-                ToolGuidePanel(title: hovered.title, guide: guide) {
-                    withAnimation(.snappy) { showsGuide = false }
+            // Build 146: Spalte bleibt stehen (feste Breite und Höhe), solange sie offen ist – sonst ändert sich die
+            // Größe des Menüs beim Wechsel des Werkzeugs, die Kacheln rutschen unter dem Stift weg und alles flackert
+            if showsGuide {
+                Group {
+                    if let hovered, let guide {
+                        ToolGuidePanel(title: hovered.title, guide: guide) {
+                            withAnimation(.snappy) { showsGuide = false }
+                        }
+                    } else {
+                        Text("Stift über ein Werkzeug halten – hier läuft dann die Anleitung.")
+                            .font(.callout)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(20)
+                            .frame(width: 290, height: ToolGuidePanel.height)
+                            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 14))
+                    }
                 }
                 .padding([.top, .trailing, .bottom], 14)
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .transition(.opacity)
             }
         }
         .animation(.snappy, value: showsGuide)
@@ -1713,8 +1727,7 @@ struct TopMenuPanel: View {
                         Text(detail)
                             .font(.system(size: 13))
                             .foregroundStyle(.secondary)
-                            .lineLimit(3)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -1738,10 +1751,10 @@ struct TopMenuPanel: View {
                         .accessibilityLabel(showsGuide ? "Anleitung ausblenden" : "Anleitung als Animation zeigen")
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+                // Feste Höhe: wechselnde Texte dürfen die Kacheln darunter nicht verschieben (Flackern)
+                .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .topLeading)
                 .padding(8)
                 .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-                .animation(.easeOut(duration: 0.12), value: hovered?.id)
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: 6) {
                         if !section.title.isEmpty {

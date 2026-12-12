@@ -1,5 +1,14 @@
 [
  {
+  "build": 146,
+  "date": "12.12.2026",
+  "title": "Anleitung für alle Werkzeuge, kein Flackern mehr",
+  "details": [
+   "Jedes Werkzeug in den Menüs hat jetzt eine Animation – auch alle Skizzenwerkzeuge (Linie, Rechteck, Kreis, Bogen, Polygon, Langloch, Spline, Schneiden, Versetzen, Bedingungen, Bemaßen) und Drehen, Sweep, Loft, Schale, Muster, Spiegeln, Messen, Schnitt, Bohrung, Gewinde, Teilen, Kombinieren, Skalieren, Kopieren, Formschräge.",
+   "Die Spalte „So geht's“ hat feste Größe: beim Wechsel des Werkzeugs springt das Menü nicht mehr – das Flackern ist weg."
+  ]
+ },
+ {
   "build": 145,
   "date": "12.12.2026",
   "title": "„Was ist neu“ auf der Startseite",
@@ -169,14 +178,6 @@
   "title": "Geschlossene Spline extrudierbar",
   "details": [
    "Spline schließt sich bei kleiner Lücke und lässt sich extrudieren."
-  ]
- },
- {
-  "build": 126,
-  "date": "08.12.2026",
-  "title": "Bogenwerkzeug verbessert",
-  "details": [
-   "Ohne vorherige Linie wird es ein 3-Punkt-Bogen; kein Mini-Tangentenbogen mehr durch Zittern."
   ]
  }
 ]
