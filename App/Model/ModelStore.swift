@@ -1771,7 +1771,7 @@ final class ModelStore: ObservableObject {
             var sum = 0.0
             for part in shapes { sum += part.volume }
             let own = shape.volume
-            if let group = PCKShape.compound(shapes), let fused = shape.fusing(group), fused.isValid,
+            if let group = PCKShape.compound(shapes), let fused = shape.fusing(group), fused.isBRepValid,
                fused.volume >= own + sum * 0.5, fused.volume <= own + sum * 1.001 {
                 shape = fused
                 remaining = []
