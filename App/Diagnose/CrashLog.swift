@@ -68,7 +68,7 @@ enum CrashLog {
         setState("start")
         let device = UIDevice.current
         note("Start Build \(build), \(device.systemName) \(device.systemVersion), \(modelIdentifier), "
-            + "Arbeitsspeicher \(ProcessInfo.processInfo.physicalMemory / 1_048_576) MB")
+            + "Arbeitsspeicher \(ProcessInfo.processInfo.physicalMemory / 1_048_576) MB, freier Speicherplatz \(freeDiskGB) GB")
         NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil,
                                                queue: .main) { _ in note("SPEICHERWARNUNG von iOS") }
     }
@@ -85,6 +85,44 @@ enum CrashLog {
     /// „aktiv“ = im Vordergrund; „hintergrund“ = verlassen (ein Ende danach ist kein Absturz)
     static func setState(_ state: String) {
         try? Data(state.utf8).write(to: stateURL, options: .atomic)
+    }
+
+    /// Freier Speicherplatz des iPads in GB (eine Stelle), „?“ wenn unbekannt
+    static var freeDiskGB: String {
+        let values = try? URL.documentsDirectory.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        guard let bytes = values?.volumeAvailableCapacityForImportantUsage else { return "?" }
+        return String(format: "%.1f", Double(bytes) / 1_073_741_824)
+    }
+
+    /// Größe eines Ordners in MB und Zahl seiner Dateien (Projektordner: zeigt, ob gespeicherte Stände ausufern)
+    static func folderSize(_ folder: URL) -> (megabytes: Int, files: Int) {
+        var total = 0
+        var count = 0
+        if let walker = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: [.fileSizeKey]) {
+            for case let file as URL in walker {
+                guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize else { continue }
+                total += size
+                count += 1
+            }
+        }
+        return (total / 1_048_576, count)
+    }
+
+    /// Bericht aus dem laufenden Verlauf – ohne Absturz (langsames Öffnen, „jetzt festhalten“ in der Diagnose)
+    static func snapshot(_ title: String) {
+        lock.lock()
+        try? handle?.synchronize()
+        lock.unlock()
+        let crumbs = (try? String(contentsOf: crumbsURL, encoding: .utf8)) ?? ""
+        let lines = crumbs.split(separator: "\n", omittingEmptySubsequences: true)
+        var report = "PencilCAD – Diagnose: \(title)\n"
+        report += "Erstellt: \(Date().formatted(date: .numeric, time: .standard))\n"
+        report += "Erste Zeile des Laufs: \(lines.first ?? "–")\n\n"
+        report += "LETZTE SCHRITTE (Zeit, belegter Speicher, Ereignis):\n"
+        report += lines.suffix(200).joined(separator: "\n") + "\n"
+        let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
+            .replacingOccurrences(of: ":", with: "-")
+        try? Data(report.utf8).write(to: reportsFolder.appending(path: "Diagnose-\(stamp).txt"), options: .atomic)
     }
 
     private static var modelIdentifier: String {
@@ -177,7 +215,7 @@ enum CrashLog {
             request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
             request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            let title = "Absturz Build \(build) – \(file.deletingPathExtension().lastPathComponent)"
+            let title = "Build \(build) – \(file.deletingPathExtension().lastPathComponent)"
             let body: [String: Any] = ["title": title, "body": "```\n" + String(text.prefix(60000)) + "\n```"]
             guard let payload = try? JSONSerialization.data(withJSONObject: body) else { continue }
             request.httpBody = payload
@@ -212,7 +250,7 @@ struct CrashReportsButton: View {
         Button {
             showsSheet = true
         } label: {
-            Label(count > 0 ? "\(count) Absturzbericht\(count == 1 ? "" : "e")" : "Diagnose",
+            Label(count > 0 ? "\(count) Bericht\(count == 1 ? "" : "e") zur Diagnose" : "Diagnose",
                   systemImage: count > 0 ? "exclamationmark.triangle.fill" : "stethoscope")
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(count > 0 ? Color.orange : Color.secondary)
@@ -257,6 +295,10 @@ struct CrashReportsSheet: View {
                                 Label("Teilen (z. B. in den Chat mit Claude)", systemImage: "square.and.arrow.up")
                             }
                         }
+                    }
+                    Button("Jetzigen Verlauf als Bericht festhalten") {
+                        CrashLog.snapshot("von Hand festgehalten")
+                        files = CrashLog.reports
                     }
                     if !files.isEmpty {
                         Button("Alle Berichte löschen", role: .destructive) {

@@ -78,7 +78,10 @@ struct RootView: View {
         let folder = project.folder
         let leftover = HangGuard.marker(in: folder)
         HangGuard.beginOpen(in: folder)
-        CrashLog.note("Projekt wird geöffnet\(leftover == nil ? "" : " (sicherer Modus)")")
+        let size = CrashLog.folderSize(folder)
+        CrashLog.note("Projekt wird geöffnet\(leftover == nil ? "" : " (sicherer Modus)"): Ordner \(size.megabytes) MB in "
+            + "\(size.files) Dateien, frei \(CrashLog.freeDiskGB) GB")
+        let openStart = Date()
         let opened = Workspace(project: project, safeOpen: leftover)
         CrashLog.note("Projekt offen: \(opened.model.bodies.count) Körper, \(opened.model.features.count) Features, "
             + "\(opened.model.joints.count) Gelenke, \(opened.model.mesh.indices.count / 3) Dreiecke")
@@ -92,6 +95,10 @@ struct RootView: View {
         // Läuft erst, wenn der Hauptthread nach der ersten Darstellung wieder frei ist
         let store = projects
         Task { @MainActor in
+            // Build 163: Zeit bis zum ersten freien Moment nach der Darstellung; dauert es lange, entsteht ein Bericht
+            let seconds = Date().timeIntervalSince(openStart)
+            CrashLog.note(String(format: "Projekt dargestellt nach %.1f s", seconds))
+            if seconds > 6 { CrashLog.snapshot(String(format: "Langsames Öffnen (%.0f s)", seconds)) }
             try? await Task.sleep(nanoseconds: 1_500_000_000)
             HangGuard.endOpen(in: folder)
             store.markerRevision += 1

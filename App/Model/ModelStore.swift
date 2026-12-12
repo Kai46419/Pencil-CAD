@@ -603,10 +603,14 @@ final class ModelStore: ObservableObject {
             }
         }
         let plan = safeOpen.flatMap { self.safeOpenPlan(for: $0) }
+        CrashLog.note("Laden: Dateien geprüft\(plan == nil ? "" : ", Nachbau im sicheren Modus geplant")")
         load(skipModel: plan != nil)
+        CrashLog.note("Laden: Modell gelesen, \(bodies.count) Körper, \(sketches.count) Skizzen, \(features.count) Features")
         remesh()
+        CrashLog.note("Laden: Netz gerechnet, \(mesh.indices.count / 3) Dreiecke")
         if let plan {
             openSafely(plan)
+            CrashLog.note("Laden: Nachbau im sicheren Modus fertig")
             // Rückgängig darf nicht zum leeren Stand vor dem Nachbau zurück (würde model.step leeren)
             history.removeAll()
         }

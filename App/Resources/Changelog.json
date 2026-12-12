@@ -1,5 +1,14 @@
 [
  {
+  "build": 163,
+  "date": "12.12.2026",
+  "title": "Diagnose für langsames Öffnen",
+  "details": [
+   "Die Diagnose misst jetzt die Schritte beim Öffnen eines Projekts (Dateien prüfen, Modell lesen, Netz rechnen, Darstellung) sowie Ordnergröße und freien Speicherplatz.",
+   "Dauert das Öffnen länger als 6 Sekunden, entsteht von selbst ein Bericht. In der Diagnose gibt es außerdem „Jetzigen Verlauf als Bericht festhalten“."
+  ]
+ },
+ {
   "build": 162,
   "date": "12.12.2026",
   "title": "Absturz-Diagnose, die Claude selbst lesen kann",
@@ -197,19 +206,6 @@
    "Im aufgeklappten Menü steht oben das Werkzeug unter dem Stift – daneben der Knopf „Anleitung“.",
    "Er öffnet rechts eine Spalte mit einer kurzen Animation in Schleife und den drei Schritten.",
    "Zuerst für alle KONSTR.-Werkzeuge (Ebenen, Achsen, Punkt) sowie Extrudieren, Abrunden, Fasen, Verschieben."
-  ]
- },
- {
-  "build": 143,
-  "date": "12.12.2026",
-  "title": "KI baut echte Features, Bewegung prüfen",
-  "details": [
-   "KI zeichnet Skizzen, extrudiert, rundet/fast Kanten, baut Profilrahmen – alles im Verlauf.",
-   "KI ändert vorhandene Werte im Verlauf („mach die Platte 30 mm länger“).",
-   "Material per KI, Änderungsbericht mit Masse vorher/nachher, aufklappbares Protokoll.",
-   "Zeichnung als PDF an die KI (Zeichnung → Teil).",
-   "PRÜFEN › Bewegung prüfen: Tür/Schublade durchfahren, Kollisionen finden.",
-   "Masse in Zuschnittliste und Stückliste (Werkstoff, Gewicht)."
   ]
  }
 ]
