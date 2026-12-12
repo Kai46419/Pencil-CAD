@@ -2060,7 +2060,9 @@ extension ToolRail {
     // MARK: 3D
 
     private static let topModelGroups: [(ToolGroup?, String, Int)] = [
-        (.sketch, "START", 3), (.create, "ERSTELLEN", 2), (.modify, "ÄNDERN", 2), (.arrange, "ANORDNEN", 1),
+        // Build 155 (Kai): ÄNDERN zeigt nur noch Abrunden als Kachel (Fase im Menü) – mit den drei START-Kacheln
+        // passte die letzte Rubrik sonst nicht mehr in die Zeile (13-Zoll-iPad quer)
+        (.sketch, "START", 3), (.create, "ERSTELLEN", 2), (.modify, "ÄNDERN", 1), (.arrange, "ANORDNEN", 1),
         (.construct, "KONSTR.", 1), (.inspect, "PRÜFEN", 1), (nil, "NETZ", 1),
         (.sheetMetal, "BLECH", 1), (.insert, "EINFÜGEN", 1), (.visualize, "ANSICHT", 1),
     ]

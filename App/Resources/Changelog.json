@@ -1,5 +1,13 @@
 [
  {
+  "build": 155,
+  "date": "12.12.2026",
+  "title": "Obere Leiste passt wieder in eine Zeile",
+  "details": [
+   "ÄNDERN zeigt in der Leiste nur noch Abrunden; Fase steht im Menü ÄNDERN. Dadurch ist die letzte Rubrik ANSICHT wieder ganz sichtbar."
+  ]
+ },
+ {
   "build": 154,
   "date": "12.12.2026",
   "title": "KI-Fenster unten angedockt, Vereinigen in einem Schritt",
@@ -192,14 +200,6 @@
   "details": [
    "REFERENZ › Bild aus Fotos/Dateien/Kamera direkt in der Skizze, liegt auf der Skizzenebene.",
    "Danach kalibrieren: zwei Punkte, echtes Maß – maßstabsgetreu nachzeichnen."
-  ]
- },
- {
-  "build": 135,
-  "date": "11.12.2026",
-  "title": "Mehrere Flächen als eine hochziehen",
-  "details": [
-   "Extrudieren „Als ganze Fläche (oben geschlossen)“ mit mehreren Flächen, auch Schrägen."
   ]
  }
 ]
