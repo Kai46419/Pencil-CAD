@@ -228,6 +228,8 @@ enum ClaudeClient {
     hängt am Oberarm). Zahnräder, Kurbeln und Gestänge mit couple_joints an EIN angetriebenes Gelenk hängen. Danach \
     mit sweep_joint den ganzen Weg auf Kollisionen prüfen und das Ergebnis nennen; set_joints stellt eine Lage ein. \
     Lass zwischen bewegten Teilen Spiel (Druck: 0,2–0,3 mm), sonst meldet die Prüfung Kollisionen.
+    MEHRERE BILDER: Sie zeigen meist dasselbe Teil aus verschiedenen Ansichten oder Zeichnung plus Foto. Lies die \
+    Maße aus allen zusammen, ordne die Ansichten zu (vorn, oben, Seite) und sag kurz, was du aus welchem Bild nimmst.
     KÖRPERNUMMERN: Innerhalb einer Runde gelten die Nummern vom Rundenbeginn weiter, auch wenn Körper durch boolean \
     oder delete_body wegfallen. Danach nennt dir „Körpernummern ab jetzt“ die neue Liste – nimm ab dann diese. \
     Mehrere Körper vereinigen oder abziehen: boolean mit tools in EINEM Aufruf.

@@ -20,6 +20,8 @@ struct AIPanel: View {
         let id = UUID()
         let prompt: String
         var thumbnail: UIImage?
+        /// Build 156: Zahl der angehängten Bilder (thumbnail zeigt das erste)
+        var imageCount = 0
         var answer: String = ""
         var log: [String] = []
         var rounds = 0
@@ -35,8 +37,10 @@ struct AIPanel: View {
     @State private var hasKey = AIKeychain.apiKey != nil
     @State private var showsSettings = false
     @State private var keyInput = ""
-    @State private var photoItem: PhotosPickerItem?
-    @State private var attachment: UIImage?
+    /// Build 156 (Kai: „mehrere Bilder auswählen“): bis zu sechs Bilder je Anweisung (Ansichten, Zeichnung + Foto)
+    static let maxImages = 6
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var attachments: [UIImage] = []
     @State private var takesPhoto = false
     /// Build 143: Zeichnung als PDF bzw. Bild aus Dateien (Zeichnung → Teil)
     @State private var importsFile = false
@@ -67,31 +71,41 @@ struct AIPanel: View {
         .padding(12)
         .frame(maxWidth: 860)
         .floatingSurface(in: RoundedRectangle(cornerRadius: 18, style: .continuous), elevation: .floating)
-        .onChange(of: photoItem) { _, item in
-            guard let item else { return }
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
             Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    attachment = image
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        attach(image)
+                    }
                 }
-                photoItem = nil
+                photoItems = []
             }
         }
-        .fileImporter(isPresented: $importsFile, allowedContentTypes: [.pdf, .image]) { result in
-            guard case .success(let url) = result else { return }
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-            if let image = Self.firstPageImage(url) ?? (try? Data(contentsOf: url)).flatMap(UIImage.init(data:)) {
-                attachment = image
-                if prompt.isEmpty { prompt = "Bau das Teil aus dieser Zeichnung nach." }
+        .fileImporter(isPresented: $importsFile, allowedContentTypes: [.pdf, .image], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            for url in urls {
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                if let image = Self.firstPageImage(url) ?? (try? Data(contentsOf: url)).flatMap(UIImage.init(data:)) {
+                    attach(image)
+                    if prompt.isEmpty { prompt = "Bau das Teil aus dieser Zeichnung nach." }
+                }
             }
         }
         .fullScreenCover(isPresented: $takesPhoto) {
             CameraCapture { image in
-                attachment = image
+                attach(image)
                 takesPhoto = false
             }
             .ignoresSafeArea()
         }
+    }
+
+    /// Bild anhängen (höchstens maxImages)
+    private func attach(_ image: UIImage) {
+        guard attachments.count < Self.maxImages else { return }
+        attachments.append(image)
     }
 
     // MARK: Kopfzeile
@@ -229,7 +243,7 @@ struct AIPanel: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 HStack(spacing: 6) {
-                    PhotosPicker(selection: $photoItem, matching: .images) {
+                    PhotosPicker(selection: $photoItems, maxSelectionCount: Self.maxImages, matching: .images) {
                         Image(systemName: "photo")
                             .font(.system(size: 20, weight: .semibold))
                             .frame(width: 44, height: 44)
@@ -260,23 +274,35 @@ struct AIPanel: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    if let attachment {
-                        HStack(spacing: 8) {
-                            Image(uiImage: attachment)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 64, height: 64)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                            Text("Foto angehängt – Claude liest Form und Maße daraus.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Spacer(minLength: 0)
-                            Button {
-                                self.attachment = nil
-                            } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    if !attachments.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(attachments.indices, id: \.self) { k in
+                                    Image(uiImage: attachments[k])
+                                        .resizable()
+                                        .scaledToFill()
+                                        .frame(width: 56, height: 56)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                                        .overlay(alignment: .topTrailing) {
+                                            Button {
+                                                if attachments.indices.contains(k) { attachments.remove(at: k) }
+                                            } label: {
+                                                Image(systemName: "xmark.circle.fill")
+                                                    .font(.system(size: 18))
+                                                    .foregroundStyle(Color.white, Color.black.opacity(0.6))
+                                            }
+                                            .buttonStyle(.plain)
+                                            .offset(x: 5, y: -5)
+                                            .accessibilityLabel("Bild \(k + 1) entfernen")
+                                        }
+                                }
+                                Text(attachments.count == 1 ? "1 Bild – weitere möglich (bis \(Self.maxImages))"
+                                                            : "\(attachments.count) Bilder")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
+                            .padding(.top, 5)
+                            .padding(.trailing, 5)
                         }
                     }
                     TextField("z. B. „Quader 40 mal 20 mal 10, in die Mitte eine 6er Bohrung durch“ – oder Skizze anhängen "
@@ -308,7 +334,7 @@ struct AIPanel: View {
     }
 
     private var canSend: Bool {
-        !isSending && (!prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attachment != nil)
+        !isSending && (!prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
     }
 
     // MARK: Verlauf
@@ -336,7 +362,8 @@ struct AIPanel: View {
                                     .frame(width: 44, height: 44)
                                     .clipShape(RoundedRectangle(cornerRadius: 6))
                             }
-                            Text(entry.prompt.isEmpty ? "Foto nachbauen" : entry.prompt)
+                            Text((entry.prompt.isEmpty ? "Foto nachbauen" : entry.prompt)
+                                 + (entry.imageCount > 1 ? "  · \(entry.imageCount) Bilder" : ""))
                                 .font(.callout.weight(.semibold))
                         }
                         if !entry.done && !entry.failed {
@@ -393,18 +420,23 @@ struct AIPanel: View {
     private func send() {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend, let key = AIKeychain.apiKey else { return }
-        let image = attachment
+        let images = attachments
         prompt = ""
-        attachment = nil
+        attachments = []
         isSending = true
-        entries.append(Entry(prompt: text, thumbnail: image))
+        entries.append(Entry(prompt: text, thumbnail: images.first, imageCount: images.count))
         let index = entries.count - 1
         var content: [[String: Any]] = []
-        if let image, let encoded = Self.encode(image) {
+        for (k, image) in images.enumerated() {
+            guard let encoded = Self.encode(image) else { continue }
+            // Mehrere Bilder nummerieren, damit Claude und der Nutzer sich auf „Bild 2“ beziehen können
+            if images.count > 1 { content.append(["type": "text", "text": "Bild \(k + 1):"]) }
             content.append(["type": "image",
                             "source": ["type": "base64", "media_type": "image/jpeg", "data": encoded]])
         }
-        let instruction = text.isEmpty ? "Bau das Teil auf dem Foto nach." : text
+        let fallback = images.count > 1 ? "Bau das Teil nach – die Bilder zeigen es aus mehreren Ansichten."
+                                        : "Bau das Teil auf dem Foto nach."
+        let instruction = text.isEmpty ? fallback : text
         content.append(["type": "text", "text": "AKTUELLES MODELL:\n\(model.aiContext)\n\nANWEISUNG:\n\(instruction)"])
         let agent = AIAgent(model: model)
         Task { @MainActor in

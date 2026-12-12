@@ -1,5 +1,14 @@
 [
  {
+  "build": 156,
+  "date": "12.12.2026",
+  "title": "Mehrere Bilder für die KI, neues App-Icon",
+  "details": [
+   "KI: bis zu sechs Bilder je Anweisung – mehrere Fotos aus der Mediathek auf einmal wählen, mehrere Dateien oder nacheinander fotografieren. Jedes Bild lässt sich einzeln wieder entfernen.",
+   "Neues App-Icon: Stift mit unrundem Kreis, passend zum Symbol auf der Startseite."
+  ]
+ },
+ {
   "build": 155,
   "date": "12.12.2026",
   "title": "Obere Leiste passt wieder in eine Zeile",
@@ -191,15 +200,6 @@
   "title": "Skizzenfenster schließen",
   "details": [
    "Das Fenster mit dem blauen U lässt sich mit ✕ schließen und oben rechts wieder öffnen."
-  ]
- },
- {
-  "build": 136,
-  "date": "11.12.2026",
-  "title": "Foto in der Skizze",
-  "details": [
-   "REFERENZ › Bild aus Fotos/Dateien/Kamera direkt in der Skizze, liegt auf der Skizzenebene.",
-   "Danach kalibrieren: zwei Punkte, echtes Maß – maßstabsgetreu nachzeichnen."
   ]
  }
 ]
