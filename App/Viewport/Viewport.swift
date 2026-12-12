@@ -609,7 +609,9 @@ final class ViewportView: MTKView {
             }
         }
         renderer.gridAuto = sketching && sketch.options.gridAuto
-        renderer.gridTransform = sketching && !sketch.showsGrid ? nil : sketching
+        // Build 159 (Kai): beim Bauen mit der KI ist das Raster aus (Knopf im KI-Fenster blendet es wieder ein)
+        let gridHidden = sketching ? !sketch.showsGrid : (workspace.showsAI && workspace.aiHidesGrid)
+        renderer.gridTransform = gridHidden ? nil : sketching
             ? float4x4(origin: SIMD3<Float>(plane.origin), u: SIMD3<Float>(plane.u),
                        v: SIMD3<Float>(plane.v), n: SIMD3<Float>(plane.normal))
             : matrix_identity_float4x4

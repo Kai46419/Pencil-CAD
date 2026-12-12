@@ -75,6 +75,24 @@ extension Mesh {
     }
 }
 
+extension Mesh {
+    /// Ganzes Netz starr bewegt (Animation der Baugruppe, Build 159)
+    func transformed(by motion: simd_float4x4) -> Mesh {
+        var moved = self
+        for i in moved.vertices.indices {
+            let p = motion * SIMD4<Float>(moved.vertices[i].position, 1)
+            let n = motion * SIMD4<Float>(moved.vertices[i].normal, 0)
+            moved.vertices[i].position = SIMD3<Float>(p.x, p.y, p.z)
+            moved.vertices[i].normal = SIMD3<Float>(n.x, n.y, n.z)
+        }
+        for i in moved.edges.indices {
+            let p = motion * SIMD4<Float>(moved.edges[i], 1)
+            moved.edges[i] = SIMD3<Float>(p.x, p.y, p.z)
+        }
+        return moved
+    }
+}
+
 extension Workspace {
     /// Explosionsansicht ein/aus
     var isExploding: Bool { explodeActive }

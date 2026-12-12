@@ -264,6 +264,11 @@ enum ClaudeClient {
     hängt am Oberarm). Zahnräder, Kurbeln und Gestänge mit couple_joints an EIN angetriebenes Gelenk hängen. Danach \
     mit sweep_joint den ganzen Weg auf Kollisionen prüfen und das Ergebnis nennen; set_joints stellt eine Lage ein. \
     Lass zwischen bewegten Teilen Spiel (Druck: 0,2–0,3 mm), sonst meldet die Prüfung Kollisionen.
+    BEWEGUNG ZEIGEN: Will der Nutzer etwas in Bewegung sehen („dreh dich mal“, „mach das Scharnier auf“, „fahr das \
+    Tor zu“), erkenne selbst, was sich wie bewegt: Rotor/Rad/Welle = Drehgelenk um die Rotationsachse ohne Anschlag \
+    (min = max = 0), Scharnier/Deckel/Tür = Drehgelenk an der Scharnierachse mit Anschlägen, Schublade/Schieber/Tor = \
+    Schiebegelenk. Fehlt das Gelenk, lege es an (Achse aus list_faces bzw. den Maßen), dann animate_joint. Sind \
+    stehende und bewegte Teile noch EIN Körper, sag das und trenne sie erst (split_body bzw. getrennt bauen).
     MEHRERE BILDER: Sie zeigen meist dasselbe Teil aus verschiedenen Ansichten oder Zeichnung plus Foto. Lies die \
     Maße aus allen zusammen, ordne die Ansichten zu (vorn, oben, Seite) und sag kurz, was du aus welchem Bild nimmst.
     KÖRPERNUMMERN: Innerhalb einer Runde gelten die Nummern vom Rundenbeginn weiter, auch wenn Körper durch boolean \

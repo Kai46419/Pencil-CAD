@@ -212,6 +212,11 @@ private struct JointRows: View {
                                               ws.refreshCommandPreview()
                                           }), in: min(low, high)...max(low, high))
                 }
+            } else if JointCommand.parts(cmd, model) != nil {
+                Text("Von = Bis: ohne Anschlag, frei beweglich – richtig für Rotor, Rad oder Welle.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("Erst das Teil, dann die Achse antippen. Sitzt das Gelenk an einem anderen Teil, wird es bei „Sitzt an“ "
                     + "eingetragen, sobald die Achse an diesem Teil angetippt wird.")
@@ -346,6 +351,25 @@ enum AssemblyCommand: ModelCommandDriver {
                                                       : MotionCommand.summary(results, rotate: joint.kind == .rotate)
                 }
             }
+            state.playing = false
+            state.task = nil
+        }
+    }
+
+    /// Gelenk ohne Anschlag flüssig laufen lassen (drei Umdrehungen bzw. 100 mm hin und zurück), nur Darstellung
+    static func spin(_ joint: AssemblyJoint, _ ws: Workspace) {
+        let state = AssemblyState.shared
+        if state.playing {
+            state.stop()
+            ws.model.setDisplayMotions([:])
+            return
+        }
+        state.playing = true
+        let rotate = joint.kind == .rotate
+        state.task = Task { @MainActor in
+            await ws.model.playJoint(joint.id, from: joint.value, to: joint.value + (rotate ? 360 : 100),
+                                     cycles: rotate ? 3 : 2, seconds: 3, pingPong: !rotate)
+            ws.model.setDisplayMotions([:])
             state.playing = false
             state.task = nil
         }
@@ -544,6 +568,12 @@ private struct AssemblyRows: View {
             PrimaryWideButton(title: state.playing ? "Anhalten" : "Bereich abfahren",
                               systemImage: state.playing ? "stop.fill" : "play.fill", isPrimary: false) {
                 AssemblyCommand.sweep(joint, cmd, ws)
+            }
+        } else {
+            // Build 159: Gelenk ohne Anschlag – flüssig laufen lassen (nur Darstellung)
+            PrimaryWideButton(title: state.playing ? "Anhalten" : (joint.kind == .rotate ? "Drehen lassen" : "Fahren lassen"),
+                              systemImage: state.playing ? "stop.fill" : "play.fill", isPrimary: false) {
+                AssemblyCommand.spin(joint, ws)
             }
         }
         Button(role: .destructive) {

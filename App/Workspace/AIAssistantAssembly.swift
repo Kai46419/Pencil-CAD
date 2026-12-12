@@ -10,7 +10,8 @@ extension AITools {
              + "(Scharnier, Welle), slide = Schiebegelenk entlang der Achse (Schublade, Führung). Die Achse geht durch "
              + "(x, y, z) in Richtung axis (Weltachse) oder (dx, dy, dz). base_body = Körper, an dem das Gelenk sitzt; "
              + "weglassen = fest im Raum. Hängt base_body selbst an einem Gelenk, wandert dieses Gelenk mit (Kette). "
-             + "min/max = Anschläge in Grad bzw. mm, 0 = jetzige Lage.",
+             + "min/max = Anschläge in Grad bzw. mm, 0 = jetzige Lage. min = max = 0: ohne Anschlag, frei drehend "
+             + "(Rotor, Rad, Welle).",
              ["moving_body": int("Körper, der sich bewegt"), "base_body": int("Körper, an dem das Gelenk sitzt (optional)"),
               "kind": ["type": "string", "enum": ["rotate", "slide"]],
               "x": num("Achspunkt X"), "y": num("Achspunkt Y"), "z": num("Achspunkt Z"),
@@ -39,6 +40,15 @@ extension AITools {
              ["joint": int("Gelenk, das folgt"), "driver": int("Gelenk, das antreibt (0 = lösen)"),
               "ratio": num("Übersetzung, Standard 1")],
              required: ["joint", "driver"]),
+        tool("animate_joint", "Bewegung ZEIGEN: das Gelenk läuft sichtbar im Modell (nur Darstellung, das Modell bleibt, wie "
+             + "es ist). Für „dreh dich mal“, „zeig, wie es aufgeht“, „fahr das Tor zu“. Gelenk mit Anschlägen: fährt "
+             + "zwischen ihnen hin und zurück. Gelenk ohne Anschlag (min = max): läuft durch, z. B. 360° je Durchgang. "
+             + "Gekoppelte Gelenke und alles, was daran hängt, laufen mit.",
+             ["joint": int("Gelenknummer"), "from": num("Start (Standard: unterer Anschlag bzw. jetzige Lage)"),
+              "to": num("Ende (Standard: oberer Anschlag bzw. +360°/+100 mm)"),
+              "cycles": int("Durchgänge, Standard 2 bzw. 3"), "seconds": num("Dauer eines Durchgangs, Standard 3"),
+              "back_and_forth": ["type": "boolean", "description": "hin und zurück statt durchlaufend"]],
+             required: ["joint"]),
         tool("remove_joint", "Gelenk löschen (die Körper bleiben, wo sie sind).", ["joint": int("Gelenknummer")],
              required: ["joint"])
     ]
@@ -51,6 +61,24 @@ extension AIAgent {
     }
 
     private func point(_ p: SIMD3<Double>) -> String { "(\(fmt(p.x)), \(fmt(p.y)), \(fmt(p.z)))" }
+
+    /// Gelenk bewegt zeigen (wartet, bis die Animation fertig ist)
+    func animateJoint(_ i: [String: Any]) async -> String {
+        guard let index = jointIndex(i) else { return fail("Animation: Gelenk nicht gefunden – erst add_joint") }
+        var shown = model.joints[index]
+        // Gekoppeltes Gelenk: der Antrieb läuft, es folgt von selbst
+        if let driver = model.joint(shown.driver) { shown = driver }
+        let free = shown.minimum >= shown.maximum
+        let from = d(i, "from", free ? shown.value : shown.minimum)
+        let to = d(i, "to", free ? shown.value + (shown.kind == .rotate ? 360 : 100) : shown.maximum)
+        let seconds = max(0.5, min(10, d(i, "seconds", 3)))
+        let cycles = max(1, min(Int(30 / seconds), Int(d(i, "cycles", free ? 3 : 2))))
+        let pingPong = (i["back_and_forth"] as? Bool) ?? !free
+        await model.playJoint(shown.id, from: from, to: to, cycles: cycles, seconds: seconds, pingPong: pingPong)
+        log.append("✓ „\(shown.name)“ bewegt gezeigt: \(fmt(from)) → \(fmt(to)) \(shown.kind.unit), \(cycles)×")
+        return "Animation gezeigt (\(fmt(from)) → \(fmt(to)) \(shown.kind.unit), \(cycles) Durchgänge). Das Modell steht "
+            + "unverändert in der Ausgangslage."
+    }
 
     /// Werkzeuge der Baugruppe; nil = unbekannt
     func runAssembly(_ call: AIToolCall) -> String? {

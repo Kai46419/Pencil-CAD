@@ -22,12 +22,17 @@ final class AISession: ObservableObject {
         var report: [String] = []
         /// Die App wurde mitten in dieser Anweisung beendet
         var interrupted: Bool?
+        /// Build 159: Dauer und geschätzte Kosten der Anweisung
+        var seconds: Double?
+        var cost: Double?
     }
 
     @Published var entries: [Entry] = []
     @Published var isSending = false
     /// Vorschaubild je Anweisung (nur solange die App läuft)
     var thumbnails: [UUID: UIImage] = [:]
+    /// Bilder der letzten Anweisung, damit „Erneut senden“ sie wieder mitschickt (nur solange die App läuft)
+    var retryImages: (id: UUID, images: [UIImage])?
     /// Je Anweisung ihre Nachrichten; gesendet werden die letzten drei ohne ihre Bilder
     var pastTurns: [[[String: Any]]] = []
 

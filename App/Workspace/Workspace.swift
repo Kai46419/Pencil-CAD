@@ -452,6 +452,10 @@ final class Workspace: ObservableObject {
     @Published var showsAI = false
     /// Build 154: Zeitleiste trotz offenem KI-Fenster zeigen (sonst weicht sie dem Fenster)
     @Published var aiShowsTimeline = false
+    /// Build 159: Raster im 3D-Bild ausblenden, solange das KI-Fenster offen ist (bleibt gespeichert)
+    @Published var aiHidesGrid: Bool = UserDefaults.standard.object(forKey: "ai.hidesGrid") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(aiHidesGrid, forKey: "ai.hidesGrid") }
+    }
     /// Build 158: Gespräch mit der KI – lebt mit dem Projekt, nicht mit dem Fenster (AISession.swift)
     private(set) lazy var ai = AISession(folder: model.folder)
     /// Wird von der Oberfläche als Datei gesichert und dann geleert

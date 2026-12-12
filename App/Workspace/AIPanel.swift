@@ -151,8 +151,14 @@ struct AIPanel: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            headerButton("timeline.selection", "Zeitleiste ein- oder ausblenden", isOn: workspace.aiShowsTimeline) {
-                workspace.aiShowsTimeline.toggle()
+            Group {
+                // Build 159: Raster ist beim Bauen mit der KI aus – hier wieder einblenden
+                headerButton("grid", "Raster ein- oder ausblenden", isOn: !workspace.aiHidesGrid) {
+                    workspace.aiHidesGrid.toggle()
+                }
+                headerButton("timeline.selection", "Zeitleiste ein- oder ausblenden", isOn: workspace.aiShowsTimeline) {
+                    workspace.aiShowsTimeline.toggle()
+                }
             }
             if hasKey {
                 headerButton(expanded ? "chevron.down" : "chevron.up", expanded ? "Verlauf einklappen" : "Verlauf aufklappen") {
@@ -189,13 +195,19 @@ struct AIPanel: View {
                         .lineLimit(4)
                         .foregroundStyle(entry.failed ? Color.red : Color.primary)
                 }
-                if entry.interrupted == true, !session.isSending {
-                    // Build 158: nach einem Neustart dort weitermachen, wo die App beendet wurde
+                if let stats = Self.stats(entry) {
+                    Text(stats)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                if entry.interrupted == true || entry.failed, !session.isSending {
+                    // Build 158: nach einem Neustart weitermachen. Build 159 (Kai: „kein Internet – Prompt
+                    // wiederholen“): nach einem Fehler erneut senden bzw. weitermachen, wenn schon etwas gebaut ist
+                    let partly = entry.interrupted == true || entry.log.contains { $0.hasPrefix("✓") }
                     Button {
-                        prompt = "Mach weiter."
-                        send()
+                        resume(entry, partly: partly)
                     } label: {
-                        Label("Weitermachen", systemImage: "play.fill")
+                        Label(partly ? "Weitermachen" : "Erneut senden", systemImage: partly ? "play.fill" : "arrow.clockwise")
                             .font(.callout.weight(.semibold))
                     }
                     .buttonStyle(.borderedProminent)
@@ -211,6 +223,30 @@ struct AIPanel: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// Kennzahlen einer fertigen Anweisung: Schritte, Fehlversuche, Dauer, Kosten
+    private static func stats(_ entry: AISession.Entry) -> String? {
+        guard entry.done, let seconds = entry.seconds else { return nil }
+        let good = entry.log.filter { $0.hasPrefix("✓") }.count
+        let bad = entry.log.filter { $0.hasPrefix("✗") }.count
+        var parts = ["\(good) Schritt\(good == 1 ? "" : "e")"]
+        if bad > 0 { parts.append("\(bad) fehlgeschlagen") }
+        let total = Int(seconds.rounded())
+        parts.append(total >= 60 ? "\(total / 60):" + String(format: "%02d", total % 60) + " min" : "\(total) s")
+        if let cost = entry.cost { parts.append("≈ " + ClaudeClient.dollars(cost)) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Fehlgeschlagene bzw. unterbrochene Anweisung noch einmal: ganz neu senden oder dort weitermachen
+    private func resume(_ entry: AISession.Entry, partly: Bool) {
+        if partly || entry.prompt.isEmpty && session.retryImages?.id != entry.id {
+            prompt = "Mach weiter."
+        } else {
+            prompt = entry.prompt
+            if let kept = session.retryImages, kept.id == entry.id { attachments = kept.images }
+        }
+        send()
     }
 
     // MARK: Einstellungen
@@ -472,6 +508,12 @@ struct AIPanel: View {
         attachments = []
         session.isSending = true
         let index = session.begin(prompt: text, thumbnail: images.first, imageCount: images.count)
+        if images.isEmpty {
+            session.retryImages = nil
+        } else {
+            session.retryImages = (id: session.entries[index].id, images: images)
+        }
+        let started = Date()
         var content: [[String: Any]] = []
         for (k, image) in images.enumerated() {
             guard let encoded = Self.encode(image) else { continue }
@@ -488,6 +530,7 @@ struct AIPanel: View {
         Task { @MainActor in
             defer {
                 session.isSending = false
+                session.entries[index].seconds = Date().timeIntervalSince(started)
                 session.entries[index].done = true
                 session.save()
             }
@@ -520,6 +563,11 @@ struct AIPanel: View {
                                                               : "✗ Bild des Modells nicht verfügbar")
                             results.append(["type": "tool_result", "tool_use_id": call.id, "content": blocks,
                                             "is_error": blocks.count < 2])
+                        } else if call.name == "animate_joint" {
+                            // Build 159: Bewegung zeigen – wartet, bis die Animation durch ist
+                            let result = await agent.animateJoint(call.input)
+                            results.append(["type": "tool_result", "tool_use_id": call.id, "content": result,
+                                            "is_error": result.hasPrefix("Fehler")])
                         } else if call.name == "stress_test" {
                             // Belastungsprüfung rechnet im Hintergrund
                             let result = await agent.stressTest(call.input)
@@ -557,6 +605,7 @@ struct AIPanel: View {
                 if let cost = ClaudeClient.cost(used) {
                     line += " (≈ \(ClaudeClient.dollars(cost)))"
                     costTotal += cost
+                    session.entries[index].cost = cost
                 }
                 session.entries[index].log.append(line)
             }

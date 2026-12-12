@@ -189,6 +189,58 @@ extension ModelStore {
         return pose
     }
 
+    /// Wie assemblyPose, aber nur die Bewegung je Körper als Matrix (für die Animation: ohne Geometriekern)
+    func assemblyMotions(_ targets: [UUID: Double]) -> [Int: simd_double4x4] {
+        var list = ModelStore.syncedJoints(joints, bodies: bodies)
+        let owners = ModelStore.partOwners(bodies)
+        var motions: [Int: simd_double4x4] = [:]
+        for index in list.indices {
+            let joint = list[index]
+            let value = resolvedValue(joint, targets: targets, list: list)
+            let delta = value - joint.value
+            guard abs(delta) > 1e-9, owners[joint.moving] != nil else { continue }
+            let parts = attachedParts(to: joint.moving, in: list)
+            if let base = joint.base, parts.contains(base) { continue }
+            let axis = joint.axisVector
+            let motion: simd_double4x4 = joint.kind == .rotate
+                ? .rotation(origin: joint.originVector, axis: axis, angle: delta * .pi / 180)
+                : .translation(axis * delta)
+            for part in parts {
+                guard let body = owners[part] else { continue }
+                motions[body] = motion * (motions[body] ?? matrix_identity_double4x4)
+            }
+            for other in list.indices {
+                guard let base = list[other].base, parts.contains(base) else { continue }
+                let p = motion * SIMD4<Double>(list[other].originVector, 1)
+                let d = motion * SIMD4<Double>(list[other].axisVector, 0)
+                list[other].origin = [p.x, p.y, p.z]
+                list[other].axis = [d.x, d.y, d.z]
+            }
+            list[index].value = value
+        }
+        return motions
+    }
+
+    /// Gelenk bewegt zeigen (nur Darstellung, das Modell bleibt): von from nach to, cycles-mal; pingPong = hin und
+    /// zurück mit weichem Anlauf, sonst gleichmäßig durchlaufend (Rotor, Rad). Gekoppelte Gelenke laufen mit.
+    func playJoint(_ id: UUID, from: Double, to: Double, cycles: Int, seconds: Double, pingPong: Bool) async {
+        dropPreview()
+        let frames = max(Int(seconds * 30), 2)
+        outer: for _ in 0..<max(cycles, 1) {
+            for k in 0...frames {
+                if Task.isCancelled { break outer }
+                var t = Double(k) / Double(frames)
+                if pingPong {
+                    t = t <= 0.5 ? t * 2 : 2 - t * 2
+                    t = 0.5 - 0.5 * cos(t * .pi)
+                }
+                setDisplayMotions(assemblyMotions([id: from + (to - from) * t]))
+                try? await Task.sleep(nanoseconds: 33_000_000)
+            }
+        }
+        setDisplayMotions([:])
+    }
+
     /// Überschneidungen der bewegten Körper mit allen anderen sichtbaren Körpern: Paar → Volumen in mm³
     func assemblyOverlaps(_ list: [SceneBody], moved: Set<Int>) -> [String: Double] {
         var result: [String: Double] = [:]

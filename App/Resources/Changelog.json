@@ -1,5 +1,17 @@
 [
  {
+  "build": 159,
+  "date": "12.12.2026",
+  "title": "KI zeigt Bewegung, Raster aus, Erneut senden",
+  "details": [
+   "„Turbine, dreh dich mal“: Die KI erkennt, was sich bewegen soll, legt das Gelenk an und lässt es flüssig laufen – Rotor drehen, Scharnier öffnen, Tor zufahren. Es ist nur eine Darstellung, das Modell bleibt, wie es ist.",
+   "Baugruppe bewegen: Gelenke ohne Anschlag (Von = Bis) haben den Knopf „Drehen lassen“.",
+   "Solange das KI-Fenster offen ist, ist das Raster ausgeblendet. Der Raster-Knopf im Fenster blendet es wieder ein; die Wahl bleibt gespeichert.",
+   "Schlägt eine Anweisung fehl (z. B. kein Internet), gibt es „Erneut senden“ – mit denselben Bildern. Ist schon etwas gebaut, heißt der Knopf „Weitermachen“.",
+   "Unter jeder fertigen Anweisung stehen die Kennzahlen: Schritte, Fehlversuche, Dauer und geschätzte Kosten."
+  ]
+ },
+ {
   "build": 158,
   "date": "12.12.2026",
   "title": "KI: Modell wählen mit Kostenvergleich, Gespräch bleibt erhalten",
@@ -197,15 +209,6 @@
   "title": "Explosionsansicht",
   "details": [
    "Rechte Leiste › Explosion: Pfeil ziehen zieht die Körper auseinander (nur Ansicht)."
-  ]
- },
- {
-  "build": 139,
-  "date": "11.12.2026",
-  "title": "Negativteil lebendig",
-  "details": [
-   "Rotes Negativteil antippen und verschieben – die Aussparung wandert live mit.",
-   "Einstellungen: Spiel (z. B. 0,2 mm), „Wirkt auf“ alle oder bestimmte Körper, „Fest anwenden“."
   ]
  }
 ]

@@ -485,6 +485,19 @@ final class ModelStore: ObservableObject {
         didSet { if oldValue != explodeFactor { remesh(); refreshHighlight() } }
     }
     var explodeCenters: [ObjectIdentifier: (shape: PCKShape, center: SIMD3<Double>)] = [:]
+    /// Build 159 (Kai: „Turbine, dreh dich mal“): Bewegung je Körper nur in der Darstellung (Animation der Baugruppe).
+    /// Das fertige Netz wird gedreht bzw. verschoben – kein Geometriekern, daher flüssig; die Körper selbst bleiben.
+    private(set) var displayMotions: [Int: simd_float4x4] = [:]
+
+    func setDisplayMotions(_ motions: [Int: simd_double4x4]) {
+        guard !(motions.isEmpty && displayMotions.isEmpty) else { return }
+        displayMotions = motions.mapValues { m in
+            simd_float4x4(columns: (SIMD4<Float>(m.columns.0), SIMD4<Float>(m.columns.1), SIMD4<Float>(m.columns.2),
+                                    SIMD4<Float>(m.columns.3)))
+        }
+        remesh()
+        refreshHighlight()
+    }
     /// Build 139: ausgeschnittene Form → Form vor dem Abziehen der Negativteile (verschobenes Negativteil schneidet neu)
     var negativeBases: [ObjectIdentifier: (cut: PCKShape, base: PCKShape)] = [:]
     /// Build 139: Negativteil mit Spiel (vergrößert) je Form und Spiel
@@ -2318,7 +2331,9 @@ final class ModelStore: ObservableObject {
                                                color: color, placement: placement, mesh: bodyMesh)
                 cacheBytes += bytes
             }
-            if let offset = exploded[index] {
+            if let motion = displayMotions[index] {
+                combined.append(bodyMesh.transformed(by: motion))
+            } else if let offset = exploded[index] {
                 combined.append(bodyMesh.translated(by: offset))
             } else {
                 combined.append(bodyMesh)
