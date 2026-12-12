@@ -7,7 +7,7 @@ import simd
 // kostet keinen Speicher. Zuerst für KONSTR. (alle Ebenen, Achsen, Punkt) und die meistgenutzten Werkzeuge
 // Extrudieren, Abrunden, Fasen, Verschieben.
 
-enum GuideScene {
+enum GuideScene: Equatable {
     case offsetPlane, midPlane, threePoints, normalToEdge, edgeAngle, parallelThroughPoint, onCurve
     case axisPick, axisTwoPoints, axisTwoPlanes, axisCylinder, axisNormalAtPoint, axisNormalToFace, point
     case extrude, fillet, chamfer, move
@@ -17,6 +17,8 @@ enum GuideScene {
     // Skizze (2D, von oben)
     case sketchLine, sketchRect, sketchCircle, sketchArc, sketchPolygon, sketchSlot, sketchSpline, sketchTrim
     case sketchOffset, sketchConstraint, sketchDimension, sketchImage
+    /// Build 148: eigene Szene je Werkzeug (ToolGuideNamed.swift, ToolGuideSketch.swift); „s.…“ = Skizze von oben
+    case named(String)
 }
 
 struct ToolGuide {
@@ -28,6 +30,8 @@ enum ToolGuides {
     /// Jedes Werkzeug bekommt eine Anleitung: eigene Szene, sonst nach Stichwort, sonst eine allgemeine.
     static func guide(for item: TopMenuItem) -> ToolGuide {
         if let exact = exactGuide(item) { return exact }
+        // Build 148 (Kai): jedes Werkzeug mit eigener Animation – erst danach die Stichwort-Regeln
+        if let named = namedGuide(item) { return named }
         let key = (item.id + " " + item.title).lowercased()
         func has(_ words: String...) -> Bool { words.contains { key.contains($0) } }
         let sketch = item.id.hasPrefix("sketch.") || item.id.hasPrefix("item.") || item.id.hasPrefix("arc.")
@@ -222,7 +226,7 @@ struct ToolGuidePanel: View {
 // MARK: Zeichnen
 
 /// Kleine Isometrie: X nach rechts unten, Y nach links unten, Z nach oben. t = Phase 0…1 der Schleife.
-fileprivate struct GuideDrawing {
+struct GuideDrawing {
     let context: GraphicsContext
     let size: CGSize
     let t: Double
@@ -695,6 +699,12 @@ fileprivate struct GuideDrawing {
         case .sketchLine, .sketchRect, .sketchCircle, .sketchArc, .sketchPolygon, .sketchSlot, .sketchSpline,
              .sketchTrim, .sketchOffset, .sketchConstraint, .sketchDimension, .sketchImage:
             Sketch2D(drawing: self).draw(scene)
+        case .named(let key):
+            if key.hasPrefix("s.") {
+                Sketch2D(drawing: self).drawNamed(key)
+            } else {
+                drawNamed(key)
+            }
         case .move:
             let dx = 40 * e(0.42, 0.74)
             box([0, 0, 0], [40, 40, 30], opacity: 0.25 * e(0.42, 0.5))
@@ -708,7 +718,7 @@ fileprivate struct GuideDrawing {
 
 // MARK: Skizzen-Szenen (Draufsicht)
 
-private struct Sketch2D {
+struct Sketch2D {
     let drawing: GuideDrawing
     var t: Double { drawing.t }
     var context: GraphicsContext { drawing.context }

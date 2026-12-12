@@ -1,5 +1,16 @@
 [
  {
+  "build": 148,
+  "date": "12.12.2026",
+  "title": "Jedes Werkzeug mit eigener Erklär-Animation",
+  "details": [
+   "Alle rund 170 Werkzeuge der Menüs durchgesehen: keine Animation kommt mehr doppelt vor.",
+   "126 neue Animationen: jede Variante von Rechteck, Kreis, Bogen, Polygon, Langloch und Spline, alle Bedingungen, Schneiden/Teilen/Verlängern, Muster, Referenz.",
+   "Modell: Grundkörper, Blech (15 Werkzeuge + Exporte), Einfügen, alle Ansichtsarten, Netz, Profilrahmen, Helix, Negativform, Bewegung prüfen u. a.",
+   "Die drei Schritte daneben passen jetzt genau zum jeweiligen Werkzeug."
+  ]
+ },
+ {
   "build": 147,
   "date": "12.12.2026",
   "title": "Menüs lockerer, Namen gut lesbar",
@@ -169,16 +180,6 @@
    "Röntgen-Deckkraft einstellbar.",
    "Ebene parallel durch Punkt, Ebene auf Kurve, Achse senkrecht zur Fläche am Punkt.",
    "Skizze: Schnittkurve, Kurvenbrücke; Schütteln beim Linienzug macht einen Tangentenbogen."
-  ]
- },
- {
-  "build": 128,
-  "date": "08.12.2026",
-  "title": "Bedingungsleiste und Infozeile",
-  "details": [
-   "Bedingungen immer sichtbar neben der Skizzenpalette.",
-   "Unten Infozeile: Anzahl und Länge gewählter Kanten, Flächen in mm².",
-   "Knopf „Normal zu Skizze“ und Verjüngungsring."
   ]
  }
 ]
