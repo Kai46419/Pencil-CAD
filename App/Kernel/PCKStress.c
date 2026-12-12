@@ -6,6 +6,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __APPLE__
+#include <dispatch/dispatch.h>
+#endif
+
 // MARK: Voxel
 
 static int pck_compare_float(const void *a, const void *b) {
@@ -293,8 +297,10 @@ static int pck_element(double hx, double hy, double hz, double E, double nu, PCK
 typedef struct {
     int nx, ny, nz;
     long nodes;
-    /// Aktive Zellen: Nummer der Zelle, ihre acht Knoten, Füllgrad
+    /// Aktive Zellen: ihre acht Knoten und der Füllgrad. Nach Farbe sortiert (Parität von i, j, k): Zellen einer
+    /// Farbe teilen sich keinen Knoten und dürfen gleichzeitig gerechnet werden.
     long cellCount;
+    long colorStart[9];
     int *cellNodes;      // 8 je Zelle
     double *cellScale;
     const PCKElement *element;
@@ -302,10 +308,24 @@ typedef struct {
     unsigned char *freeDof;
 } PCKSystem;
 
-/// y = K·x (nur freie Freiheitsgrade; festgehaltene liefern 0)
-static void pck_apply(const PCKSystem *system, const double *x, double *y) {
-    memset(y, 0, sizeof(double) * (size_t)system->nodes * 3);
-    for (long e = 0; e < system->cellCount; e++) {
+typedef struct {
+    const PCKSystem *system;
+    const double *x;
+    double *y;
+    long begin, end;
+    long chunks;
+} PCKApplyJob;
+
+/// Ein Abschnitt der Zellen einer Farbe: y += K_e·x_e
+static void pck_apply_chunk(void *context, size_t chunk) {
+    const PCKApplyJob *job = (const PCKApplyJob *)context;
+    const PCKSystem *system = job->system;
+    const long span = job->end - job->begin;
+    const long from = job->begin + span * (long)chunk / job->chunks;
+    const long to = job->begin + span * ((long)chunk + 1) / job->chunks;
+    const double *x = job->x;
+    double *y = job->y;
+    for (long e = from; e < to; e++) {
         const int *nodes = system->cellNodes + e * 8;
         double local[24], out[24];
         for (int n = 0; n < 8; n++) {
@@ -314,11 +334,12 @@ static void pck_apply(const PCKSystem *system, const double *x, double *y) {
             local[3 * n + 1] = x[base + 1];
             local[3 * n + 2] = x[base + 2];
         }
+        const double scale = system->cellScale[e];
         for (int r = 0; r < 24; r++) {
             const double *row = system->element->K[r];
             double s = 0;
             for (int c = 0; c < 24; c++) s += row[c] * local[c];
-            out[r] = s * system->cellScale[e];
+            out[r] = s * scale;
         }
         for (int n = 0; n < 8; n++) {
             const long base = (long)nodes[n] * 3;
@@ -326,6 +347,35 @@ static void pck_apply(const PCKSystem *system, const double *x, double *y) {
             y[base + 1] += out[3 * n + 1];
             y[base + 2] += out[3 * n + 2];
         }
+    }
+}
+
+/// y = K·x (nur freie Freiheitsgrade; festgehaltene liefern 0). Je Farbe auf mehreren Kernen.
+static void pck_apply(const PCKSystem *system, const double *x, double *y) {
+    memset(y, 0, sizeof(double) * (size_t)system->nodes * 3);
+    for (int color = 0; color < 8; color++) {
+        PCKApplyJob job;
+        job.system = system;
+        job.x = x;
+        job.y = y;
+        job.begin = system->colorStart[color];
+        job.end = system->colorStart[color + 1];
+        const long count = job.end - job.begin;
+        if (count <= 0) continue;
+        job.chunks = count / 200;
+        if (job.chunks > 8) job.chunks = 8;
+        if (job.chunks < 1) job.chunks = 1;
+#ifdef __APPLE__
+        if (job.chunks > 1) {
+            dispatch_apply_f((size_t)job.chunks, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), &job,
+                             pck_apply_chunk);
+            continue;
+        }
+#endif
+#ifdef _OPENMP
+#pragma omp parallel for
+#endif
+        for (long chunk = 0; chunk < job.chunks; chunk++) pck_apply_chunk(&job, (size_t)chunk);
     }
     const long dofs = system->nodes * 3;
     for (long d = 0; d < dofs; d++) {
@@ -372,19 +422,33 @@ int pck_stress_solve(const PCKStressGrid *grid, const float *alpha, float minAlp
         goto done;
     }
     {
-        long index = 0;
+        // Zellen nach Farbe einsortieren: erst zählen, dann füllen
         const long rowNodes = nx + 1, layerNodes = (long)(nx + 1) * (ny + 1);
+        long fill[8];
+        for (int c = 0; c <= 8; c++) system.colorStart[c] = 0;
+        for (int k = 0; k < nz; k++) {
+            for (int j = 0; j < ny; j++) {
+                for (int i = 0; i < nx; i++) {
+                    if (alpha[i + (long)nx * (j + (long)ny * k)] < minAlpha) continue;
+                    system.colorStart[((i & 1) | ((j & 1) << 1) | ((k & 1) << 2)) + 1]++;
+                }
+            }
+        }
+        for (int c = 0; c < 8; c++) {
+            system.colorStart[c + 1] += system.colorStart[c];
+            fill[c] = system.colorStart[c];
+        }
         for (int k = 0; k < nz; k++) {
             for (int j = 0; j < ny; j++) {
                 for (int i = 0; i < nx; i++) {
                     const long cell = i + (long)nx * (j + (long)ny * k);
                     if (alpha[cell] < minAlpha) continue;
+                    const long index = fill[(i & 1) | ((j & 1) << 1) | ((k & 1) << 2)]++;
                     int *nodesOut = system.cellNodes + index * 8;
                     for (int n = 0; n < 8; n++) {
                         nodesOut[n] = (int)((i + (n & 1)) + rowNodes * (j + ((n >> 1) & 1)) + layerNodes * (k + ((n >> 2) & 1)));
                     }
                     system.cellScale[index] = alpha[cell] > 1 ? 1 : alpha[cell];
-                    index++;
                 }
             }
         }

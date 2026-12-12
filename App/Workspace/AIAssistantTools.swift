@@ -444,7 +444,8 @@ extension AIAgent {
         let setup = StressSetup(triangles: model.stressTriangles(body: index),
                                 fixedTriangles: model.stressTriangles(body: index, faces: faces),
                                 loadPoint: [d(i, "x"), d(i, "y"), d(i, "z")], force: force,
-                                patchRadius: max(d(i, "patch", 10), 0.1) / 2, material: material, targetCells: 4000)
+                                patchRadius: max(d(i, "patch", 10), 0.1) / 2, material: material, targetCells: 4000,
+                                thinLayers: 1)
         let outcome = await Task.detached(priority: .userInitiated) { StressCheck.run(setup, cancel: nil) }.value
         switch outcome {
         case .failure(let failure):

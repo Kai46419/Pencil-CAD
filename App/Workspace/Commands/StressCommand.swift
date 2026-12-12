@@ -243,15 +243,19 @@ enum StressCommand: ModelCommandDriver {
         let held = model.stressTriangles(body: body, faces: Set(fixed.map(\.face)))
         guard !triangles.isEmpty, !held.isEmpty else { return (nil, "Der Körper hat kein Netz.") }
         let target: Int
+        var layers = 2
         switch cmd.choice("detail", default: "normal") {
-        case "fast": target = 3000
+        case "fast":
+            target = 3000
+            layers = 1
         case "fine": target = 25000
         default: target = 8000
         }
         return (StressSetup(triangles: triangles, fixedTriangles: held, loadPoint: spot.point,
                             force: direction(cmd, normal: spot.normal) * force,
                             patchRadius: max(cmd.number("patch", default: 10), 0.1) / 2,
-                            material: StressMaterial.named(cmd.choices["material"]), targetCells: target), nil)
+                            material: StressMaterial.named(cmd.choices["material"]), targetCells: target, thinLayers: layers),
+                nil)
     }
 
     static func rows(_ cmd: ModelCommand, _ ws: Workspace) -> AnyView {
@@ -370,7 +374,7 @@ private struct StressRows: View {
             if state.isRunning {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("Rechnet … (Fein kann eine Minute dauern)")
+                    Text("Rechnet … dünne große Teile brauchen am längsten")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)

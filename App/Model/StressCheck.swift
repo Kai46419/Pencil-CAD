@@ -66,6 +66,8 @@ struct StressSetup {
     var material: StressMaterial
     /// Gewünschte Zellenzahl (Genauigkeit)
     var targetCells: Int
+    /// Lagen über die dünnste Richtung mindestens (1 genügt den Elementen für Biegung, 2 ist genauer an Löchern/Stufen)
+    var thinLayers = 2
 }
 
 struct StressResult {
@@ -102,7 +104,8 @@ enum StressCheck {
 
     /// Gitter am Hüllquader: Zellen je Achse so, dass etwa target Zellen entstehen, dünne Achsen mindestens 2 Lagen,
     /// Seitenverhältnis einer Zelle höchstens 5.
-    static func makeGrid(min lo: SIMD3<Double>, max hi: SIMD3<Double>, target: Int) -> PCKStressGrid? {
+    static func makeGrid(min lo: SIMD3<Double>, max hi: SIMD3<Double>, target: Int, thinLayers: Int = 2) -> PCKStressGrid? {
+        let layers = max(1, thinLayers)
         let extent = hi - lo
         guard extent.x > 1e-6, extent.y > 1e-6, extent.z > 1e-6, target >= 8 else { return nil }
         var counts = [0, 0, 0]
@@ -113,13 +116,13 @@ enum StressCheck {
                 if free.contains(a) { volume *= extent[a] } else { taken *= Double(counts[a]) }
             }
             let h = pow(volume / max(Double(target) / taken, 1), 1 / Double(max(free.count, 1)))
-            if let thin = free.first(where: { extent[$0] / h < 2 }) {
-                counts[thin] = 2
+            if let thin = free.first(where: { extent[$0] / h < Double(layers) }) {
+                counts[thin] = layers
                 free.removeAll { $0 == thin }
                 if free.isEmpty { break }
                 continue
             }
-            for a in free { counts[a] = max(2, Int((extent[a] / h).rounded())) }
+            for a in free { counts[a] = max(layers, Int((extent[a] / h).rounded())) }
             break
         }
         let smallest = (0..<3).map { extent[$0] / Double(counts[$0]) }.min() ?? 1
@@ -178,7 +181,7 @@ enum StressCheck {
             lo = simd_min(lo, SIMD3<Double>(p))
             hi = simd_max(hi, SIMD3<Double>(p))
         }
-        guard var grid = makeGrid(min: lo, max: hi, target: setup.targetCells) else {
+        guard var grid = makeGrid(min: lo, max: hi, target: setup.targetCells, thinLayers: setup.thinLayers) else {
             return .failure(StressFailure(message: "Der Körper ist flach oder leer – keine Rechnung möglich."))
         }
         let nx = Int(grid.nx), ny = Int(grid.ny), nz = Int(grid.nz)
@@ -280,7 +283,7 @@ enum StressCheck {
                     u.withUnsafeMutableBufferPointer { out in
                         stress.withUnsafeMutableBufferPointer { s in
                             pck_stress_solve(&grid, a.baseAddress, minimumFill, f.baseAddress, load.baseAddress,
-                                             setup.material.modulus, setup.material.poisson, 15000, 1e-5,
+                                             setup.material.modulus, setup.material.poisson, 40000, 1e-5,
                                              out.baseAddress, s.baseAddress, cancel, &residual)
                         }
                     }
@@ -293,7 +296,7 @@ enum StressCheck {
         case -3: return .failure(StressFailure(message: "Zu wenig Speicher für diese Genauigkeit."))
         default: break
         }
-        guard residual.isFinite, residual < 0.05 else {
+        guard residual.isFinite, residual < 0.02 else {
             return .failure(StressFailure(message: "Die Rechnung ist nicht zur Ruhe gekommen – ist der Körper an einer "
                 + "Stelle nur über eine Kante verbunden oder zu wenig festgehalten?"))
         }
