@@ -3011,6 +3011,16 @@ final class SketchController: ObservableObject {
         }
     }
 
+    /// Build 149 (Kai): Gehört das Maß zum zuletzt gezeichneten Element? Nur diese Maße lassen sich bei aktivem
+    /// Zeichenwerkzeug antippen (Viewport) – alle anderen bleiben beim Zeichnen durchlässig (Build 100).
+    func isRecentDimension(id: String) -> Bool {
+        guard !isInProgress, let index = editableIndex, entities.indices.contains(index) else { return false }
+        if id.hasPrefix("e\(index)-") { return true }
+        guard id.hasPrefix("c"), let number = Int(id.dropFirst()), constraints.indices.contains(number),
+              let owner = fixedEntityKind(of: constraints[number]) else { return false }
+        return owner.entity == index
+    }
+
     /// Maßarten des Elements, die schon als festes (treibendes) Maß vorliegen.
     private func fixedKinds(of index: Int) -> Set<SketchDimension.Kind> {
         Set(constraints.compactMap { fixedEntityKind(of: $0) }.filter { $0.entity == index }.map(\.kind))

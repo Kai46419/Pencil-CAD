@@ -387,8 +387,8 @@ struct PaletteViewControls: View {
 
     private static var gridSteps: [Double] { LengthUnit.current.gridSteps }
 
-    /// Nach der Ebenenwahl bleibt die Ansicht senkrecht auf der Skizzenebene (wie bisher)
-    private var cubeLocked: Bool { sketch.isActive && !sketch.isChoosingPlane }
+    /// Nach der Ebenenwahl bleibt die Ansicht senkrecht auf der Skizzenebene – außer mit „3D-Ansicht“ (Build 149)
+    private var cubeLocked: Bool { sketch.isActive && !sketch.isChoosingPlane && !workspace.sketch3D }
 
     var body: some View {
         VStack(spacing: 6) {

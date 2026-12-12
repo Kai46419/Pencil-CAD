@@ -123,7 +123,8 @@ extension ModelStore {
     // MARK: Pläne
 
     /// Grundflansch: neue Blechkörper-Rezept aus Skizzenbereichen.
-    func sheetBaseFlangePlan(sketch index: Int, regions: [Int], rule ruleName: String?, flip: Bool) throws -> SheetPlan {
+    func sheetBaseFlangePlan(sketch index: Int, regions: [Int], rule ruleName: String?, thickness: Double? = nil,
+                             flip: Bool) throws -> SheetPlan {
         guard sketches.indices.contains(index) else { throw SheetKernelError("Skizze nicht gefunden.") }
         let sketch = sketches[index]
         let chosen = regions.filter { sketch.regions.indices.contains($0) }
@@ -132,7 +133,7 @@ extension ModelStore {
         guard chosen.count == 1 else {
             throw SheetKernelError("Für einen Grundflansch genau einen Bereich wählen (je Bereich ein Blechkörper).")
         }
-        let rule = try sheetRule(ruleName)
+        let rule = try sheetRule(ruleName, thickness: thickness)
         let name = Self.sheetSketchName()
         var steps = [SheetStep(rule.command(active: true).title, rule.command(active: true))]
         steps.append(Self.sheetSketchCreate(sketch.plane, name: name))
@@ -158,11 +159,11 @@ extension ModelStore {
 
     /// Konturflansch aus einer offenen Linienkette (Elemente der Skizze).
     func sheetContourFlangePlan(sketch index: Int, entities: [Int], distance: Double, rule ruleName: String?,
-                                flip: Bool, reverse: Bool) throws -> SheetPlan {
+                                thickness: Double? = nil, flip: Bool, reverse: Bool) throws -> SheetPlan {
         guard sketches.indices.contains(index) else { throw SheetKernelError("Skizze nicht gefunden.") }
         let sketch = sketches[index]
         let chain = try Self.sheetLineChain(sketch, entities: entities, startNear: nil)
-        let rule = try sheetRule(ruleName)
+        let rule = try sheetRule(ruleName, thickness: thickness)
         let name = Self.sheetSketchName()
         let ids = (1..<chain.count).map { "c\($0)" }
         var steps = [SheetStep(rule.command(active: true).title, rule.command(active: true))]
@@ -218,6 +219,18 @@ extension ModelStore {
     func sheetRule(_ name: String?) throws -> SheetRule {
         guard let name else { return sheetDocument.activeRule }
         guard let rule = sheetDocument.rule(named: name) else { throw SheetKernelError("Blechregel „\(name)“ fehlt.") }
+        return rule
+    }
+
+    /// Build 149 (Kai: „ich kann die Stärke nicht eingeben“): Regel mit eigener Blechdicke. Weicht die Dicke ab,
+    /// entsteht eine abgeleitete Regel nur im Rezept des Körpers (wie beim Kasten aus Maßen) – K-Faktor und
+    /// Freischnitte bleiben, ein Biegeradius „wie Dicke“ folgt der neuen Dicke.
+    func sheetRule(_ name: String?, thickness: Double?) throws -> SheetRule {
+        var rule = try sheetRule(name)
+        guard let thickness, abs(thickness - rule.thickness) > 1e-9 else { return rule }
+        guard thickness > 0 else { throw SheetKernelError("Die Blechdicke muss größer als 0 sein.") }
+        rule.name = "\(rule.name) · \(Self.sheetNumberText(thickness)) mm"
+        rule.thickness = thickness
         return rule
     }
 

@@ -425,7 +425,8 @@ private struct PaletteFooter: View {
         VStack(spacing: PaletteStyle.spacing) {
             HStack(spacing: PaletteStyle.spacing) {
                 PrimaryWideButton(title: "Ausrichten", systemImage: "cube.transparent", isPrimary: false, showsTitle: false) {
-                    workspace.send(.alignToSketchPlane)
+                    // Build 149: animiert zurück; beendet auch die 3D-Ansicht
+                    workspace.setSketch3D(false)
                 }
                 .disabled(sketch.isChoosingPlane)
                 .opacity(sketch.isChoosingPlane ? 0.45 : 1)
@@ -435,6 +436,14 @@ private struct PaletteFooter: View {
                     workspace.sketchSection.toggle()
                 }
                 .hoverTip("Schnitt", "Körper vor der Skizzenebene ausblenden.")
+                // Build 149 (Kai): 3D-Ansicht im Skizzenmodus
+                PrimaryWideButton(title: "3D-Ansicht", systemImage: "rotate.3d", isPrimary: false,
+                                  isActive: workspace.sketch3D, showsTitle: false) {
+                    workspace.setSketch3D(!workspace.sketch3D)
+                }
+                .disabled(sketch.isChoosingPlane)
+                .opacity(sketch.isChoosingPlane ? 0.45 : 1)
+                .hoverTip("3D-Ansicht", "Skizze schräg ansehen: ein Finger dreht, der Stift zeichnet weiter auf der Ebene.")
             }
         }
     }

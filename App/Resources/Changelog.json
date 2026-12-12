@@ -1,5 +1,16 @@
 [
  {
+  "build": 149,
+  "date": "12.12.2026",
+  "title": "Maß antippen beim Zeichnen, 3D-Ansicht in der Skizze, Blechdicke",
+  "details": [
+   "Skizze: Das Maß der gerade gezeichneten Form (z. B. Ø am Kreis) lässt sich mit dem Stift antippen und ändern, auch wenn das Zeichenwerkzeug noch aktiv ist. Bisher begann dort eine neue Form.",
+   "Skizze: neue „3D-Ansicht“ (PRÜFEN und unten im Skizzenfenster). Die Skizze kippt schräg, ein Finger dreht, der Stift zeichnet weiter auf der Ebene. „Normal zu Skizze“ stellt wieder gerade.",
+   "Blech: „Blechteil aus Skizze“ und „Profil biegen“ haben ein Feld „Blechdicke“. Vorgabe ist die Dicke der Regel.",
+   "Blech: „In Blech umwandeln“ sagt jetzt klar, dass danach gekantet wird, und hat den Knopf „OK, weiter mit Kanten“."
+  ]
+ },
+ {
   "build": 148,
   "date": "12.12.2026",
   "title": "Jedes Werkzeug mit eigener Erklär-Animation",
@@ -170,16 +181,6 @@
   "details": [
    "Verjüngung über einen runden orangen Doppelpfeil am Ring einstellen (±45°).",
    "Auch beim Extrudieren einzelner Flächen; Kreis an drei Tangenten mit größerem Fangbereich."
-  ]
- },
- {
-  "build": 129,
-  "date": "08.12.2026",
-  "title": "Röntgen, neue Ebenen, Schnittkurve, Kurvenbrücke",
-  "details": [
-   "Röntgen-Deckkraft einstellbar.",
-   "Ebene parallel durch Punkt, Ebene auf Kurve, Achse senkrecht zur Fläche am Punkt.",
-   "Skizze: Schnittkurve, Kurvenbrücke; Schütteln beim Linienzug macht einen Tangentenbogen."
   ]
  }
 ]

@@ -320,6 +320,16 @@ final class ViewportView: MTKView {
             refresh()
         }
     }
+    /// Build 149 (Kai): Stift setzt bei aktivem Zeichenwerkzeug auf dem Maß des zuletzt gezeichneten Elements auf.
+    /// Abheben ohne Bewegung öffnet die Eingabe, Wegziehen beginnt den Strich wie bisher am Aufsetzpunkt.
+    private struct DimensionTap {
+        let touch: UITouch
+        let field: DimensionField
+        let start: CGPoint
+    }
+    private var dimensionTap: DimensionTap?
+    /// Maß, dessen Eingabe gerade per Stift geöffnet wird: bleibt dabei berührbar, sonst nähme das Feld den Fokus nicht an
+    private var openingDimensionID: String?
     /// Rahmenauswahl: Berührung, Startpunkt und gezeichneter Rahmen
     private var boxTouch: UITouch?
     private var boxStart: CGPoint = .zero
@@ -480,6 +490,32 @@ final class ViewportView: MTKView {
             let target = renderer.camera.target - simd_dot(renderer.camera.target - origin, normal) * normal
             // Skizzenebene gerade: u waagerecht nach rechts, keine schräge Draufsicht
             renderer.camera.look(along: normal, at: target, right: SIMD3<Float>(plane.u))
+        case .sketchView(let tilted):
+            // Build 149: 3D-Ansicht der Skizze – von der Draufsicht aus schräg stellen bzw. zurück
+            guard let plane = sketch?.plane else { return }
+            let normal = SIMD3<Float>(plane.normal)
+            let origin = SIMD3<Float>(plane.origin)
+            let target = renderer.camera.target - simd_dot(renderer.camera.target - origin, normal) * normal
+            var goal = renderer.camera
+            goal.look(along: normal, at: target, right: SIMD3<Float>(plane.u))
+            if tilted {
+                // Etwa 55° zur Ebene, leicht seitlich: liegende Ebenen kippen nach vorn, stehende von oben gesehen
+                goal.yaw -= 0.6
+                if goal.pitch > 1 {
+                    goal.pitch -= 0.95
+                } else if goal.pitch < -1 {
+                    goal.pitch += 0.95
+                } else {
+                    goal.pitch += 0.5
+                }
+            }
+            renderer.camera.target = target
+            if let motion = workspace?.cameraMotion {
+                motion.fly(toYaw: goal.yaw, pitch: goal.pitch)
+                return
+            }
+            renderer.camera.yaw = goal.yaw
+            renderer.camera.pitch = goal.pitch
         case .fitAll:
             if let bounds = model?.mesh.bounds {
                 renderer.camera.frame(min: bounds.min, max: bounds.max)
@@ -2293,7 +2329,7 @@ final class ViewportView: MTKView {
             // Strich ab statt Linie/Punkt. Mit „Auswählen“ lassen sie sich weiter antippen und ändern.
             let drawing = sketch.tool != .select
             field.isUserInteractionEnabled = !drawing || field.isLive || field.isFirstResponder
-                || dimension.id.hasPrefix("live-")
+                || dimension.id.hasPrefix("live-") || dimension.id == openingDimensionID
             let id = dimension.id
             // Kai: feste Maße schlank als kleines Schloss; antippen klappt das Maß auf und öffnet die Eingabe
             let collapses = sketch.collapsesLockedDimensions && dimension.lockState == true
@@ -2933,6 +2969,32 @@ final class ViewportView: MTKView {
         sketchPoint(at: touch.location(in: self))
     }
 
+    /// Build 149: Maßfeld des zuletzt gezeichneten Elements an dieser Stelle – nur bei aktivem Zeichenwerkzeug
+    /// (mit „Auswählen“ sind die Felder ohnehin antippbar) und solange keine Form läuft.
+    private func recentDimensionField(at location: CGPoint) -> DimensionField? {
+        guard let sketch, sketch.isActive, !sketch.isChoosingPlane, sketch.tool != .select else { return nil }
+        return dimensionFields.values.first { field in
+            !field.isHidden && !field.isLive && !field.isFirstResponder
+                && (field.allowsEditing || field.lockState != nil)
+                && field.frame.insetBy(dx: -8, dy: -8).contains(location)
+                && sketch.isRecentDimension(id: field.dimensionID)
+        }
+    }
+
+    /// Angetipptes Maß öffnen: eingeklapptes Schloss klappt auf, sonst beginnt die Eingabe.
+    private func openDimensionField(_ field: DimensionField) {
+        openingDimensionID = field.dimensionID
+        defer { openingDimensionID = nil }
+        field.isUserInteractionEnabled = true
+        if field.isCollapsed {
+            field.onLockTap?()
+            return
+        }
+        guard field.allowsEditing else { return }
+        field.becomeFirstResponder()
+        refresh()
+    }
+
     /// Finger auf dem Radiusgriff eines gewählten Bogens bzw. Kreises (Werkzeug „Auswählen“): zieht wie der Stift.
     private func acceptsForRadiusHandle(_ touch: UITouch) -> Bool {
         guard touch.type == .direct, let sketch, sketch.isActive, !sketch.isChoosingPlane, sketch.tool == .select,
@@ -3046,11 +3108,22 @@ final class ViewportView: MTKView {
         let handleTouch: UITouch? = alone ? touches.first(where: acceptsForRadiusHandle) : nil
         // Beschneiden: ein einzelner Finger wischt über Kurven bzw. tippt ein Stück an (SketchCut.swift)
         let cutTouch: UITouch? = alone ? touches.first(where: acceptsForCutSwipe) : nil
+        // Build 149: Maß des zuletzt gezeichneten Elements unter dem Stift – erst beim Abheben bzw. Wegziehen entscheiden
+        if dimensionTap == nil, sketchTouch == nil, alone, let touch = touches.first(where: acceptsForSketch),
+           let field = recentDimensionField(at: touch.location(in: self)) {
+            dimensionTap = DimensionTap(touch: touch, field: field, start: touch.location(in: self))
+            return
+        }
         guard sketchTouch == nil, let touch = touches.first(where: acceptsForSketch) ?? handleTouch ?? cutTouch,
               let point = sketchPoint(for: touch) else {
             super.touchesBegan(touches, with: event)
             return
         }
+        beginSketchStroke(touch, at: point, event: event)
+    }
+
+    /// Strich bzw. Klick des Stifts in der Skizze beginnen.
+    private func beginSketchStroke(_ touch: UITouch, at point: SIMD2<Double>, event: UIEvent?) {
         sketchTouch = touch
         strokeBeganAt = CACurrentMediaTime()
         // Ein schon laufendes Verschieben/Zoomen durch den aufgelegten Finger abbrechen: der Finger ist
@@ -3062,8 +3135,12 @@ final class ViewportView: MTKView {
         }
         // Ein offenes Maßfeld gehört zum vorigen Element: verwerfen statt auf das neue anwenden
         // SolidCraft-Wertfeld: der getippte Wert gilt für den Punkt, der jetzt gesetzt wird
+        // Build 149: am zuletzt gezeichneten Element getippter (geänderter) Wert wird übernommen, bevor der neue
+        // Strich beginnt – sonst ginge die Eingabe ohne ✓ still verloren
         for field in dimensionFields.values where field.isFirstResponder {
-            field.appliesOnEnd = field.dimensionID.hasPrefix("box-")
+            let typed = field.text != field.textAtBegin && sketch?.tool != .select
+                && sketch?.isRecentDimension(id: field.dimensionID) == true
+            field.appliesOnEnd = field.dimensionID.hasPrefix("box-") || typed
             field.resignFirstResponder()
         }
         sketch?.snapInput = touch.type == .direct ? .finger : .pencil
@@ -3167,6 +3244,14 @@ final class ViewportView: MTKView {
             }
             return
         }
+        // Build 149: vom Maßfeld weggezogen – es ist ein Strich, der am Aufsetzpunkt beginnt
+        if let tap = dimensionTap, touches.contains(tap.touch) {
+            let now = tap.touch.location(in: self)
+            guard hypot(now.x - tap.start.x, now.y - tap.start.y) > 10 else { return }
+            dimensionTap = nil
+            guard sketchTouch == nil, let point = sketchPoint(at: tap.start) else { return }
+            beginSketchStroke(tap.touch, at: point, event: event)
+        }
         guard let touch = sketchTouch, touches.contains(touch) else {
             super.touchesMoved(touches, with: event)
             return
@@ -3218,6 +3303,11 @@ final class ViewportView: MTKView {
             refresh()
             return
         }
+        if let tap = dimensionTap, touches.contains(tap.touch) {
+            dimensionTap = nil
+            openDimensionField(tap.field)
+            return
+        }
         guard let touch = sketchTouch, touches.contains(touch) else {
             super.touchesEnded(touches, with: event)
             return
@@ -3244,6 +3334,10 @@ final class ViewportView: MTKView {
         if let touch = calibrationTouch, touches.contains(touch) {
             calibrationTouch = nil
             calibrationLoupe.isHidden = true
+            return
+        }
+        if let tap = dimensionTap, touches.contains(tap.touch) {
+            dimensionTap = nil
             return
         }
         if let drag = planeDrag, touches.contains(drag.touch) {
@@ -3660,7 +3754,7 @@ final class ViewportView: MTKView {
         if handleDrag != nil || ringDrag != nil, gestureRecognizer === orbitGesture || gestureRecognizer === tapGesture {
             return false
         }
-        if sketchTouch != nil,
+        if sketchTouch != nil || dimensionTap != nil,
            gestureRecognizer === orbitGesture || gestureRecognizer === panGesture
             || gestureRecognizer === pinchGesture || gestureRecognizer === tapGesture
             || gestureRecognizer === undoGesture || gestureRecognizer === redoGesture {
@@ -3721,8 +3815,8 @@ final class ViewportView: MTKView {
         // Greifen hält das Nachlaufen vom Ansichtswürfel an
         if gesture.state == .began { workspace?.cameraMotion.stop() }
         let t = gesture.translation(in: self)
-        // Im Skizzenmodus keine 3D-Ansicht: ein Finger verschiebt nur
-        if let sketch, sketch.isActive, !sketch.isChoosingPlane {
+        // Im Skizzenmodus verschiebt ein Finger nur – außer die 3D-Ansicht der Skizze ist an (Build 149), dann dreht er
+        if let sketch, sketch.isActive, !sketch.isChoosingPlane, workspace?.sketch3D != true {
             renderer?.camera.pan(dx: Float(t.x), dy: Float(t.y), viewHeight: Float(bounds.height))
             gesture.setTranslation(.zero, in: self)
             refresh()
@@ -3812,6 +3906,7 @@ extension ViewportView: UITextFieldDelegate {
             if liveConflicts.removeValue(forKey: field.dimensionID) != nil { field.hasConflict = false }
             // Verknüpftes Maß: Formel zum Bearbeiten zeigen
             if let expression = field.expression { field.text = expression }
+            field.textAtBegin = field.text
             field.inputView = UIView(frame: .zero)
             field.keyboardType = .decimalPad
             keypad.lockState = field.lockState
@@ -4000,6 +4095,8 @@ final class DimensionField: UITextField {
     var expression: String?
     /// false, wenn das Feld geschlossen wird, weil sein Element nicht mehr das aktuelle ist.
     var appliesOnEnd = true
+    /// Text beim Öffnen der Eingabe (Build 149: nur ein geänderter Wert wird beim nächsten Strich übernommen)
+    var textAtBegin: String?
     var allowsEditing = false {
         didSet { updateStyle() }
     }

@@ -148,7 +148,8 @@ private struct WorkspaceContent: View {
                     // Build 128 (nach Shapr3D): schräg auf die Skizze geschaut – großer Knopf zum Geradestellen
                     if sketch.isActive, !sketch.isChoosingPlane, workspace.sketchViewTilted {
                         Button {
-                            workspace.send(.alignToSketchPlane)
+                            // Build 149: schwenkt animiert zurück und beendet die 3D-Ansicht der Skizze
+                            workspace.setSketch3D(false)
                         } label: {
                             Label("Normal zu Skizze", systemImage: "arrow.down.to.line")
                                 .font(.headline)

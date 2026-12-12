@@ -839,6 +839,11 @@ struct ToolRail: View {
                       systemImage: "sc.section", category: .inspect, isActive: workspace.sketchSection, action: {
                 workspace.sketchSection.toggle()
             }, label: "Schnitt"),
+            // Build 149 (Kai): Skizze in 3D ansehen wie in Fusion/Shapr3D
+            RailEntry(id: "sketch.view3D", title: "3D-Ansicht", subtitle: workspace.sketch3D ? "Ein" : "Aus",
+                      systemImage: "rotate.3d", category: .inspect, isActive: workspace.sketch3D, action: {
+                workspace.setSketch3D(!workspace.sketch3D)
+            }, label: "3D"),
         ]
     }
 

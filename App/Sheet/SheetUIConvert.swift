@@ -229,6 +229,18 @@ enum SheetConvertDriver: MainCommandDriver {
         state.warning = plan?.problem ?? (plan == nil ? "Diese Grundfläche ist keine ebene Fläche des Körpers." : nil)
     }
 
+    /// Build 149 (Kai tippte hier eine Kante an, um sie zu kanten): „In Blech umwandeln“ wandelt nur um. Die alte
+    /// Meldung („Ebene Platte ausschalten“) führte in die falsche Richtung – gekantet wird danach mit „Kanten“/„Lasche“.
+    static let plateTapMessage = "Hier wird nur umgewandelt. Erst OK – dann BLECH › „Kanten“ oder „Lasche“ und die "
+        + "Kante antippen (oder unten „OK, weiter mit Kanten“)."
+
+    /// Build 149: flache Platte umwandeln und gleich das Werkzeug „Kanten“ öffnen.
+    @MainActor static func convertThenBend(_ ws: Workspace) {
+        ws.confirmCommand()
+        guard ws.command == nil, let entry = SheetTools.catalog.first(where: { $0.id == .sheetKanten }) else { return }
+        SheetTools.start(entry, ws)
+    }
+
     /// Ebene Platte (plateOnly, keine Biegungen): Schalter „Ebene Platte“ bzw. erkannt (detectsPlate)
     @MainActor static func isPlate(_ cmd: ModelCommand, _ model: ModelStore) -> Bool {
         guard let face = baseFace(cmd) else { return false }
@@ -254,7 +266,7 @@ enum SheetConvertDriver: MainCommandDriver {
             if model.plane(of: face) == nil, baseFace(cmd)?.body == face.body,
                let bend = skinCandidates(cmd, model).first(where: { $0.bendFace == face.face }) {
                 if isPlate(cmd, model) {
-                    model.message = "Ebene Platte: keine Biegekanten. Zum Wählen „Ebene Platte“ ausschalten."
+                    model.message = SheetConvertDriver.plateTapMessage
                 } else {
                     flip(bend.edge, cmd, model)
                 }
@@ -307,7 +319,7 @@ enum SheetConvertDriver: MainCommandDriver {
         }
         guard let face = baseFace(cmd) else { return }
         guard !isPlate(cmd, model) else {
-            model.message = "Ebene Platte: keine Biegekanten. Zum Wählen „Ebene Platte“ ausschalten."
+            model.message = SheetConvertDriver.plateTapMessage
             return
         }
         let topology = SheetConvertTopology.topology(of: face.body, cmd, model)
@@ -439,6 +451,18 @@ private struct SheetConvertRows: View {
                 }))
                 if SheetConvertDriver.isPlate(cmd, model) {
                     CommandStatusRow(title: "Kanten", text: "Ebene Platte – keine Biegungen", isDone: true)
+                    if cmd.editing == nil {
+                        // Build 149: der nächste Schritt direkt hier – umwandeln und mit „Kanten“ weitermachen
+                        PrimaryWideButton(title: "OK, weiter mit Kanten", systemImage: "arrow.turn.right.up",
+                                          isPrimary: false) {
+                            SheetConvertDriver.convertThenBend(workspace)
+                        }
+                        Text("Gekantet wird nach dem Umwandeln: „Kanten“ stellt das Blech an einer Kante hoch, "
+                            + "„Lasche“ setzt außen eine an.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 } else {
                     edgeRows
                 }

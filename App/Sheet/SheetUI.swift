@@ -812,6 +812,10 @@ struct SheetRuleMenuRow: View {
     var body: some View {
         SheetMenuRow(title: "Regel", options: options, selected: cmd.option("rule", default: "")) { id in
             cmd.choices["rule"] = id
+            // Build 149: andere Regel gewählt – ihre Dicke gilt, eine getippte Blechdicke (Flansch) verfällt
+            if SheetFlangeDriver.fixedKind(cmd.id) != nil || cmd.id == .sheetFlange {
+                cmd.values[SheetFlangeDriver.thicknessKey] = nil
+            }
             CommandCache.refreshNow(cmd, workspace)
             workspace.objectWillChange.send()
         }

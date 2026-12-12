@@ -609,18 +609,21 @@ extension ModelStore {
     /// Grundflansch aus Skizzenbereichen (eine Skizze): neuer Blechkörper mit der aktiven bzw. genannten Regel.
     /// flip = Material auf die andere Seite der Skizzenebene. preview = nur Vorschau (OK übernimmt mit commitPreview).
     @discardableResult
-    func createSheetBaseFlange(sketch: Int, regions: [Int], rule: String? = nil, flip: Bool = false,
-                               preview: Bool = false) -> Bool {
-        sheetRun(preview: preview) { try self.sheetBaseFlangePlan(sketch: sketch, regions: regions, rule: rule, flip: flip) }
+    func createSheetBaseFlange(sketch: Int, regions: [Int], rule: String? = nil, thickness: Double? = nil,
+                               flip: Bool = false, preview: Bool = false) -> Bool {
+        sheetRun(preview: preview) {
+            try self.sheetBaseFlangePlan(sketch: sketch, regions: regions, rule: rule, thickness: thickness, flip: flip)
+        }
     }
 
     /// Konturflansch aus einer offenen Linienkette einer Skizze (Elementnummern der Skizze), Breite distance.
     @discardableResult
     func createSheetContourFlange(sketch: Int, entities: [Int], distance: Double, rule: String? = nil,
-                                  flip: Bool = false, reverse: Bool = false, preview: Bool = false) -> Bool {
+                                  thickness: Double? = nil, flip: Bool = false, reverse: Bool = false,
+                                  preview: Bool = false) -> Bool {
         sheetRun(preview: preview) {
             try self.sheetContourFlangePlan(sketch: sketch, entities: entities, distance: distance, rule: rule,
-                                            flip: flip, reverse: reverse)
+                                            thickness: thickness, flip: flip, reverse: reverse)
         }
     }
 

@@ -80,6 +80,8 @@ enum SheetFlangeDriver: SheetEditableDriver {
     static let inputID = "profile"
     static let edgesKey = "edges"
     static let thenKey = "then"
+    /// Build 149: eigene Blechdicke für „Blechteil aus Skizze“ und „Profil biegen“ (leer = Dicke der Regel)
+    static let thicknessKey = "thickness"
 
     static let positions = [SheetOption("inside", "Innen"), SheetOption("outside", "Außen"), SheetOption("middle", "Mitte"),
                             SheetOption("material_outside", "Material außen"), SheetOption("tangent", "Tangential an Kante")]
@@ -130,8 +132,8 @@ enum SheetFlangeDriver: SheetEditableDriver {
         switch fixed {
         case .base:
             input = PickInput(id: inputID, title: "Skizzenbereich", accepts: [.regions], multiple: true, items: [],
-                              hint: "Geschlossenen Bereich einer Skizze antippen – er wird ein flaches Blechteil mit "
-                                  + "der Dicke der Regel.")
+                              hint: "Geschlossenen Bereich einer Skizze antippen – er wird ein flaches Blechteil. Die "
+                                  + "Blechdicke steht im Panel.")
         case .edge:
             input = PickInput(id: inputID, title: "Kante", accepts: [.edges], multiple: true, items: [],
                               hint: "Kante eines Blechteils antippen – dort wird die Lasche angekantet.")
@@ -324,8 +326,13 @@ enum SheetFlangeDriver: SheetEditableDriver {
                 model.dropPreview()
                 return nil
             }
+            if let thickness = cmd.optionalNumber(thicknessKey), thickness <= 0 {
+                model.dropPreview()
+                return "Die Blechdicke muss größer als 0 sein."
+            }
             if model.createSheetContourFlange(sketch: sketch, entities: ordered, distance: distance,
-                                              rule: cmd.sheetRuleName, flip: flip,
+                                              rule: cmd.sheetRuleName, thickness: cmd.optionalNumber(thicknessKey),
+                                              flip: flip,
                                               reverse: cmd.isOn("reverse", default: false), preview: true) {
                 return nil
             }
@@ -346,10 +353,14 @@ enum SheetFlangeDriver: SheetEditableDriver {
                 model.dropPreview()
                 return nil
             }
+            if let thickness = cmd.optionalNumber(thicknessKey), thickness <= 0 {
+                model.dropPreview()
+                return "Die Blechdicke muss größer als 0 sein."
+            }
             let sketch = region.sketch
             let indices = [region.region]
-            if model.createSheetBaseFlange(sketch: sketch, regions: indices, rule: cmd.sheetRuleName, flip: flip,
-                                           preview: true) {
+            if model.createSheetBaseFlange(sketch: sketch, regions: indices, rule: cmd.sheetRuleName,
+                                           thickness: cmd.optionalNumber(thicknessKey), flip: flip, preview: true) {
                 return nil
             }
             return SheetPick.failure(model, "Grundflansch aus diesem Bereich nicht möglich.")
@@ -510,8 +521,10 @@ private struct SheetFlangeRows: View {
                     cmd.putNumber("distance", max(0.01, $0))
                     CommandCache.refreshNow(cmd, workspace)
                 }
+                thicknessRow
                 SheetRuleMenuRow(cmd: cmd, document: document, workspace: workspace)
             case .base:
+                thicknessRow
                 SheetRuleMenuRow(cmd: cmd, document: document, workspace: workspace)
             }
             if fixed == nil {
@@ -532,6 +545,20 @@ private struct SheetFlangeRows: View {
                                    workspace: workspace)
                 }
                 CommandPreviewRow(cmd: cmd, workspace: workspace)
+            }
+        }
+    }
+
+    /// Build 149 (Kai): Blechdicke direkt eingeben. Vorgabe ist die Dicke der gewählten Regel; ein anderer Wert gilt
+    /// nur für dieses Blechteil (abgeleitete Regel im Rezept), die Regel selbst bleibt unverändert.
+    @ViewBuilder private var thicknessRow: some View {
+        if cmd.editing == nil {
+            let rule = cmd.sheetRuleName.flatMap { document.rule(named: $0) } ?? document.activeRule
+            CommandValueRow(title: "Blechdicke", key: SheetFlangeDriver.thicknessKey, command: cmd,
+                            value: cmd.optionalNumber(SheetFlangeDriver.thicknessKey) ?? rule.thickness) {
+                cmd.putNumber(SheetFlangeDriver.thicknessKey, max(0.01, $0))
+                CommandCache.refreshNow(cmd, workspace)
+                workspace.objectWillChange.send()
             }
         }
     }

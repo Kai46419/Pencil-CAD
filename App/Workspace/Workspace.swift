@@ -246,6 +246,8 @@ struct SavedView: Codable, Equatable, Identifiable {
 struct ViewCommand: Equatable {
     enum Kind: Equatable {
         case alignToSketchPlane
+        /// Build 149: Skizzenansicht animiert schräg stellen (3D-Ansicht) bzw. wieder senkrecht auf die Ebene
+        case sketchView(tilted: Bool)
         case fitAll
         /// Blick entgegen der Normale (Kamera auf der Seite von normal)
         case look(SIMD3<Float>)
@@ -465,6 +467,9 @@ final class Workspace: ObservableObject {
     @Published var showsPartCatalog = false
     /// Build 128: Kamera schaut schräg auf die offene Skizze (zeigt „Normal zu Skizze“)
     @Published var sketchViewTilted = false
+    /// Build 149 (Kai): 3D-Ansicht im Skizzenmodus wie in Fusion/Shapr3D – ein Finger dreht die Ansicht, der
+    /// Ansichtswürfel ist frei; gezeichnet wird weiter auf der Skizzenebene. Aus = Blick senkrecht, Finger verschiebt.
+    @Published var sketch3D = false
     /// Kontextleiste: alle Werkzeuggruppen zeigen („Mehr“)
     @Published var showsAllTools = false
     /// Ursprung (Achsen) zeigen – im Browser „Ebenen“ ein- und ausblendbar
@@ -576,7 +581,16 @@ final class Workspace: ObservableObject {
     // MARK: Kamera
 
     func send(_ kind: ViewCommand.Kind) {
+        // Jedes Geradestellen (neue Skizze, andere Ebene, „Ausrichten“) beendet die 3D-Ansicht der Skizze
+        if kind == .alignToSketchPlane, sketch3D { sketch3D = false }
         viewCommand = ViewCommand(id: viewCommand.id + 1, kind: kind)
+    }
+
+    /// Build 149: 3D-Ansicht der Skizze ein (Ansicht schwenkt schräg) bzw. aus (schwenkt zurück auf die Ebene).
+    func setSketch3D(_ on: Bool) {
+        guard sketch.isActive, !sketch.isChoosingPlane else { return }
+        sketch3D = on
+        send(.sketchView(tilted: on))
     }
 
     func cameraChanged(yaw: Float, pitch: Float) {
@@ -760,6 +774,7 @@ final class Workspace: ObservableObject {
     /// Skizze verlassen, ohne zu speichern; danach wieder 3D-Ansicht.
     func endSketch() {
         discardSketchDraft()
+        sketch3D = false
         sketch.isActive = false
         sketch.modelGuides = SketchGuides()
         editingSketchIndex = nil

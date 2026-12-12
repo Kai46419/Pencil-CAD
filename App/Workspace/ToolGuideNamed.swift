@@ -173,6 +173,9 @@ extension ToolGuides {
             return n("s.measure", "Erstes Element antippen", "Zweites antippen", "Abstand ablesen – es ändert nichts")
         case "sketch.section":
             return n("sketchSection", "Schnittansicht einschalten", "Alles vor der Skizzenebene wird ausgeblendet", "Die Skizze im Inneren liegt frei – nochmal antippen: aus")
+        case "sketch.view3D":
+            return n("sketchView3D", "3D-Ansicht antippen – die Skizze kippt schräg", "Ein Finger dreht, der Stift zeichnet weiter auf der Ebene",
+                     "„Normal zu Skizze“ stellt wieder gerade")
         default:
             break
         }
@@ -1402,6 +1405,26 @@ extension GuideDrawing {
             pill("Schnittansicht", at: sp(0.5, 0.1), opacity: f)
             penScreen(sp(0.5, 0.1), tapAt: 0.26)
             label("Skizze liegt frei", at: V(35, 25, 34), opacity: e(0.58, 0.64) * f)
+        case "sketchView3D":
+            // Körper mit Skizze dreht sich um die Hochachse; der Stift zeichnet dabei weiter auf der Deckfläche
+            let turn = 0.9 * e(0.3, 0.72)
+            func spin(_ x: Double, _ y: Double, _ z: Double) -> V {
+                let dx = x - 35, dy = y - 25
+                return V(35 + dx * cos(turn) - dy * sin(turn), 25 + dx * sin(turn) + dy * cos(turn), z)
+            }
+            let low: [V] = [spin(0, 0, 0), spin(70, 0, 0), spin(70, 50, 0), spin(0, 50, 0)]
+            let high: [V] = [spin(0, 0, 18), spin(70, 0, 18), spin(70, 50, 18), spin(0, 50, 18)]
+            for j in 0..<4 {
+                let m = (j + 1) % 4
+                poly([low[j], low[m], high[m], high[j]], fill: fill, stroke: line)
+            }
+            poly(high, fill: soft.opacity(0.2), stroke: blue)
+            let drawn: [V] = [spin(14, 12, 18), spin(56, 12, 18), spin(56, 38, 18), spin(14, 38, 18)]
+            path3(drawn, closed: true, color: blue, width: 2.2, opacity: f)
+            path3(ring(V(35, 25, 18), 9, n: 20), progress: e(0.74, 0.88), closed: true, color: blue, width: 2.2, opacity: f)
+            pill("3D-Ansicht", at: sp(0.5, 0.1), opacity: f)
+            penScreen(sp(0.5, 0.1), tapAt: 0.2)
+            penHold(at: V(44, 25, 18), from: 0.74, to: 0.88)
         case "sheetBendTable":
             let rows = ["Nr.   Winkel   Radius", "1      90°       R 2", "2      90°       R 2", "3      45°       R 2"]
             for (k, row) in rows.enumerated() {
