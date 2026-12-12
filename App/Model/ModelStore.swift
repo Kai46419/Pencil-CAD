@@ -318,6 +318,15 @@ final class ModelStore: ObservableObject {
         return base * diagonal / 300
     }
 
+    /// Build 167: Darstellung „Drahtmodell leicht“ – nur Kanten, die Flächen werden nicht vernetzt
+    var edgesOnlyDisplay = false {
+        didSet {
+            guard oldValue != edgesOnlyDisplay else { return }
+            remesh()
+            refreshHighlight()
+        }
+    }
+
     /// Build 166 (Kais Bericht: 7,4 Mio. Dreiecke für zwei Körper, 2 GB Speicher, 9 s zum Öffnen): Dreiecks-Budget
     /// je Körper. Stufe 0 = fein wie bisher; passt ein Körper nicht ins Budget, wird er in Stufe 1 bzw. 2 gröber
     /// vernetzt (größere Sehnen- und Winkelabweichung). Normale Teile bleiben in Stufe 0 und sehen aus wie immer.
@@ -2467,13 +2476,17 @@ final class ModelStore: ObservableObject {
             let placement = body.placementValues
             // Große bzw. schwere Körper gröber vernetzen (displayDeflection, displayMesh). Der Schlüssel des
             // Zwischenspeichers ist die Grundfeinheit; die Stufe hängt nur an der Form.
-            let deflection = baseDeflection
+            // „Drahtmodell leicht“ hat einen eigenen Schlüssel (negativ), damit sich die Netze nicht vermischen
+            let deflection = edgesOnlyDisplay ? -baseDeflection : baseDeflection
             let bodyMesh: Mesh
             if index < remeshCache.count, let cached = remeshCache[index],
                cached.shape === body.shape, cached.deflection == deflection,
                cached.color == color, cached.placement == placement {
                 bodyMesh = cached.mesh
                 reused += 1
+            } else if edgesOnlyDisplay {
+                let fine = displayDeflection(body.shape, base: baseDeflection)
+                bodyMesh = Mesh(body.shape.edgeMesh(deflection: fine), body: index, color: color)
             } else {
                 bodyMesh = displayMesh(body.shape, index: index, color: color, base: baseDeflection).mesh
             }

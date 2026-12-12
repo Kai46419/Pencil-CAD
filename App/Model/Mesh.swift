@@ -93,6 +93,16 @@ struct Mesh {
                 result = (min: p, max: p)
             }
         }
+        // Build 167: Netz nur aus Kanten („Drahtmodell leicht“) – dann zählen die Kantenpunkte
+        if result == nil {
+            for p in edges where p.x.isFinite && p.y.isFinite && p.z.isFinite {
+                if let current = result {
+                    result = (min: simd_min(current.min, p), max: simd_max(current.max, p))
+                } else {
+                    result = (min: p, max: p)
+                }
+            }
+        }
         return result
     }
 

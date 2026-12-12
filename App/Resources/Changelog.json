@@ -1,5 +1,15 @@
 [
  {
+  "build": 167,
+  "date": "12.12.2026",
+  "title": "Drahtmodell leicht – Anzeige ganz ohne Dreiecke",
+  "details": [
+   "Neue Darstellung unter ANSICHT bzw. im Anzeigemodus rechts: „Drahtmodell leicht“. Sie zeichnet nur die Kanten und vernetzt die Flächen gar nicht erst – sehr schnell und sparsam, auch bei schweren Modellen wie der Turbine.",
+   "In dieser Darstellung lassen sich Flächen nicht antippen. Zum Bearbeiten wieder „Schattiert“ wählen.",
+   "Die Konstruktion selbst war und bleibt exakt (STEP-Geometrie ohne Dreiecke) – Dreiecke gibt es nur für das schattierte Bild."
+  ]
+ },
+ {
   "build": 166,
   "date": "12.12.2026",
   "title": "Anzeige mit Dreiecks-Budget",
@@ -197,15 +207,6 @@
    "126 neue Animationen: jede Variante von Rechteck, Kreis, Bogen, Polygon, Langloch und Spline, alle Bedingungen, Schneiden/Teilen/Verlängern, Muster, Referenz.",
    "Modell: Grundkörper, Blech (15 Werkzeuge + Exporte), Einfügen, alle Ansichtsarten, Netz, Profilrahmen, Helix, Negativform, Bewegung prüfen u. a.",
    "Die drei Schritte daneben passen jetzt genau zum jeweiligen Werkzeug."
-  ]
- },
- {
-  "build": 147,
-  "date": "12.12.2026",
-  "title": "Menüs lockerer, Namen gut lesbar",
-  "details": [
-   "Aufgeklappte Menüs: breitere Spalten, mehr Abstand zwischen den Werkzeugen und Abschnitten.",
-   "Werkzeugnamen stehen zweizeilig in 12 pt statt abgeschnitten („Versetzte Eb…“)."
   ]
  }
 ]

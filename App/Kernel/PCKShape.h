@@ -392,6 +392,10 @@ typedef NS_ENUM(NSInteger, PCKBlendOverflow)   { PCKBlendOverflowAutomatic = 0, 
 /// an gewölbten Flächen – für die Anzeige sehr schwerer Körper.
 - (PCKMesh *)triangulateWithDeflection:(double)deflection angle:(double)angle NS_SWIFT_NAME(triangulate(deflection:angle:));
 
+/// Build 167: nur die Kanten als Linienzüge, ohne die Flächen zu vernetzen (Darstellung „Drahtmodell leicht“) –
+/// keine Dreiecke, sehr schnell und sparsam auch bei schweren Körpern.
+- (PCKMesh *)edgeMeshWithDeflection:(double)deflection NS_SWIFT_NAME(edgeMesh(deflection:));
+
 /// Build 165: Netz dieses Körpers freigeben (gemerktes Netz und die Dreiecke im Geometriekern). Für Körper, die nicht
 /// mehr angezeigt werden, aber im Verlauf bleiben (Rückgängig) – bei Bedarf wird das Netz neu gerechnet.
 - (void)dropMeshCache;

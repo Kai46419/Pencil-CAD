@@ -302,7 +302,17 @@ final class Workspace: ObservableObject {
     @Published var screwFaceOffset = 0.0
     /// Offener Modellbefehl nach SolidCraft (Eigenschaften-Panel rechts, FeaturePanel.swift); nil = kein Panel
     @Published private(set) var command: ModelCommand?
-    @Published var displayMode: DisplayMode = .shaded
+    @Published var displayMode: DisplayMode = .shaded {
+        didSet {
+            guard oldValue != displayMode else { return }
+            // Build 167: „Drahtmodell leicht“ vernetzt keine Flächen
+            model.edgesOnlyDisplay = displayMode == .lightWire
+            if displayMode == .lightWire {
+                model.message = "Drahtmodell leicht: nur Kanten, ohne Dreiecke – schnell auch bei schweren Modellen. "
+                    + "Flächen lassen sich so nicht antippen; zum Bearbeiten wieder „Schattiert“ wählen."
+            }
+        }
+    }
     @Published var isOrthographic = false
     @Published private(set) var viewCommand = ViewCommand()
     @Published private(set) var sketchNumber = 0

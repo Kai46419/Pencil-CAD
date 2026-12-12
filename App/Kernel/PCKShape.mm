@@ -383,6 +383,8 @@ static bool validDir(simd_double3 d) {
     PCKMesh *_cachedMesh;
     double _cachedDeflection;
     double _cachedAngle;
+    PCKMesh *_cachedEdgeMesh;
+    double _cachedEdgeDeflection;
 #else
     FallbackBody _fallback;
 #endif
@@ -4136,17 +4138,33 @@ static bool isSoftMeshEdge(const TopTools_ListOfShape &faces) {
     return triangles > 0 && normals[0].Angle(normals[1]) < 25.0 * M_PI / 180.0;
 }
 
+- (PCKMesh *)edgeMeshWithDeflection:(double)deflection {
+    @synchronized (self) {
+        if (_cachedEdgeMesh != nil && _cachedEdgeDeflection == deflection) return _cachedEdgeMesh;
+    }
+    PCKMesh *mesh = [self computeMeshWithDeflection:deflection angle:0.10 edgesOnly:YES];
+    @synchronized (self) {
+        _cachedEdgeMesh = mesh;
+        _cachedEdgeDeflection = deflection;
+    }
+    return mesh;
+}
+
 - (PCKMesh *)computeMeshWithDeflection:(double)deflection angle:(double)angle {
+    return [self computeMeshWithDeflection:deflection angle:angle edgesOnly:NO];
+}
+
+- (PCKMesh *)computeMeshWithDeflection:(double)deflection angle:(double)angle edgesOnly:(BOOL)edgesOnly {
     MeshBuffers buffers;
     // Fehler im Vernetzer dürfen die App nicht beenden: dann eben ohne bzw. mit weniger Dreiecken
-    try {
+    if (!edgesOnly) try {
         // Engere Winkelabweichung: runde Flächen in der Vorschau sichtbar glatter.
         BRepTools::Clean(_shape);
         BRepMesh_IncrementalMesh mesher(_shape, deflection, Standard_False, angle, Standard_True);
     } catch (...) {
     }
 
-    for (int f = 1; f <= _faces.Extent(); ++f) {
+    for (int f = 1; !edgesOnly && f <= _faces.Extent(); ++f) {
       // Stand vor der Fläche: schlägt sie mittendrin fehl, wird sie ganz zurückgenommen, damit Dreiecke,
       // Flächennummern und Punkte zusammenpassen (sonst greift die App über das Punktfeld hinaus)
       const size_t vertexMark = buffers.vertices.size(), indexMark = buffers.indices.size();

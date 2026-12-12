@@ -18,6 +18,9 @@ enum DisplayMode: String, CaseIterable, Identifiable {
     case shaded = "Schattiert"
     case shadedPlain = "Schattiert ohne Kanten"
     case wireframe = "Drahtgitter"
+    /// Build 167 (Kai: „wieso brauche ich Dreiecke?“): nur Kanten, die Flächen werden gar nicht erst vernetzt –
+    /// für sehr schwere Modelle. Flächen lassen sich in dieser Darstellung nicht antippen.
+    case lightWire = "Drahtmodell leicht"
     case xray = "Röntgen"
     /// Schattiert, Kanten hinter Flächen blass gestrichelt (wie in technischen Zeichnungen)
     case hiddenEdges = "Verdeckte Kanten"
@@ -34,6 +37,7 @@ enum DisplayMode: String, CaseIterable, Identifiable {
         case .shaded: "cube.fill"
         case .shadedPlain: "cube"
         case .wireframe: "cube.transparent"
+        case .lightWire: "square.on.square.dashed"
         case .xray: "eye"
         case .hiddenEdges: "square.dashed"
         case .zebra: "line.3.horizontal"
@@ -696,7 +700,7 @@ final class Renderer: NSObject, MTKViewDelegate {
                 if displayMode == .shaded {
                     drawEdges(depth: depthState)
                 }
-            case .wireframe:
+            case .wireframe, .lightWire:
                 drawEdges(depth: alwaysDepthState, onBackground: true)
             case .xray:
                 drawEdges(depth: alwaysDepthState, onBackground: true)
