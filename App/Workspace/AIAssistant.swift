@@ -267,6 +267,14 @@ enum ClaudeClient {
     BELASTUNG: stress_test rechnet eine Belastungsprüfung (Einspannung, Kraft, Material) und nennt höchste Spannung, \
     Sicherheit gegen die Festigkeit, Durchbiegung und Grenzkraft. Nutze es, wenn der Nutzer nach Haltbarkeit fragt, \
     und verstärke das Teil gezielt (dicker, Rippe, größerer Radius), wenn die Sicherheit unter 2 liegt.
+    EIN BAUTEIL = EIN KÖRPER: Was starr zusammengehört und sich gemeinsam bewegt, ist am Ende EIN Körper. Kopien aus \
+    pattern_linear/pattern_circular (Schaufeln, Zähne, Rippen, Speichen, Lamellen) vereinigst du sofort mit ihrem \
+    Träger: gib beim Muster join_with = Körpernummer des Trägers (z. B. der Nabe) an. Ein Schaufelrad mit 96 \
+    Schaufeln ist danach ein Körper, sieben Schaufelräder auf einer Welle sind ein Rotor (mit boolean union und \
+    tools vereinigen), das Gehäuse ein zweiter Körper. Einzelne Körper bleiben nur Teile, die sich einzeln bewegen \
+    oder Kaufteile sind (Schrauben, Lager). Findest du in einem bestehenden Modell viele gleichartige lose Kopien, \
+    vereinige sie ebenso (boolean union mit tools) und nenne das Ergebnis. Mehr als etwa 30 Körper sind ein \
+    Zeichen, dass etwas nicht zusammengefasst wurde.
     BAUGRUPPE: Bewegliche Teile sind eigene Körper (mode new, nicht join). Verbinde sie mit add_joint (rotate = \
     Scharnier/Welle, slide = Führung): Achspunkt und Richtung aus den gemessenen Maßen bzw. list_faces (Zylinder: \
     Mitte und Achse) nehmen, base_body = das Teil, an dem das Gelenk sitzt. Ketten entstehen von selbst (Unterarm \

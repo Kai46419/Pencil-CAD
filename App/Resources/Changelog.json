@@ -1,5 +1,18 @@
 [
  {
+  "build": 169,
+  "date": "12.12.2026",
+  "title": "Sehr viele Körper: Budget schon beim Vernetzen, KI fasst Muster zusammen",
+  "details": [
+   "Absturz beim Öffnen eines Modells mit 427 Körpern: Die Obergrenze für Dreiecke griff erst, nachdem alle Körper einzeln fein vernetzt waren. Jetzt wird beim Vernetzen mitgezählt; reicht es nicht, beginnt das ganze Modell eine Stufe gröber. Sehr große Modelle starten gleich grob.",
+   "Passt auch die gröbste Stufe nicht, werden die restlichen Körper nur mit Kanten gezeigt. Ist später wieder Luft, wird das Modell von selbst feiner. Die Stufe merkt sich das Projekt.",
+   "KI: Was starr zusammengehört, wird ein Körper. Muster (z. B. 96 Schaufeln) vereinigt die KI sofort mit dem Träger (Nabe). Mehrere Schaufelräder auf einer Welle werden ein Rotor.",
+   "Vereinigen vieler Körper läuft in einem Zug statt einzeln nacheinander (mit Prüfung des Ergebnisses, sonst wie bisher).",
+   "Diagnose: Berichte sind nach Uhrzeit sortiert, der neueste steht oben; die Zeile zeigt Datum und Uhrzeit zuerst.",
+   "Im Bericht stehen jetzt Zwischenstände des Vernetzens (Stufe, Körper, Dreiecke)."
+  ]
+ },
+ {
   "build": 168,
   "date": "12.12.2026",
   "title": "Zu schwer? Dann ohne Schattierung – automatisch",
@@ -196,17 +209,6 @@
    "Sie kann sich ein Bild des Modells ansehen und Maße von Kaufteilen im Internet suchen (abschaltbar in den KI-Einstellungen).",
    "Bis zu 24 Runden statt 6, das Gespräch merkt sich die letzten Anweisungen („mach weiter“, „das Loch größer“).",
    "Keine Zeitüberschreitung mehr nach 2 Minuten; Fehlermeldungen auf Deutsch."
-  ]
- },
- {
-  "build": 149,
-  "date": "12.12.2026",
-  "title": "Maß antippen beim Zeichnen, 3D-Ansicht in der Skizze, Blechdicke",
-  "details": [
-   "Skizze: Das Maß der gerade gezeichneten Form (z. B. Ø am Kreis) lässt sich mit dem Stift antippen und ändern, auch wenn das Zeichenwerkzeug noch aktiv ist. Bisher begann dort eine neue Form.",
-   "Skizze: neue „3D-Ansicht“ (PRÜFEN und unten im Skizzenfenster). Die Skizze kippt schräg, ein Finger dreht, der Stift zeichnet weiter auf der Ebene. „Normal zu Skizze“ stellt wieder gerade.",
-   "Blech: „Blechteil aus Skizze“ und „Profil biegen“ haben ein Feld „Blechdicke“. Vorgabe ist die Dicke der Regel.",
-   "Blech: „In Blech umwandeln“ sagt jetzt klar, dass danach gekantet wird, und hat den Knopf „OK, weiter mit Kanten“."
   ]
  }
 ]

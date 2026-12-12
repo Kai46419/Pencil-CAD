@@ -161,8 +161,25 @@ enum CrashLog {
 
     /// Berichte auf dem iPad, neueste zuerst
     static var reports: [URL] {
-        let files = (try? FileManager.default.contentsOfDirectory(at: reportsFolder, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "txt" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+        let files = (try? FileManager.default.contentsOfDirectory(at: reportsFolder,
+                                                                  includingPropertiesForKeys: [.creationDateKey])) ?? []
+        // Build 169 (Kai): nach Uhrzeit, nicht nach Namen – vorher standen alle „Diagnose“ vor allen „Absturz“
+        return files.filter { $0.pathExtension == "txt" }.sorted { reportDate($0) > reportDate($1) }
+    }
+
+    /// Zeitpunkt, zu dem der Bericht geschrieben wurde
+    static func reportDate(_ file: URL) -> Date {
+        let values = try? file.resourceValues(forKeys: [.creationDateKey])
+        return values?.creationDate ?? .distantPast
+    }
+
+    /// Zeile in der Liste: Datum und Uhrzeit zuerst, dann die Art
+    static func reportLabel(_ file: URL) -> String {
+        let name = file.deletingPathExtension().lastPathComponent
+        let date = reportDate(file)
+        guard date != .distantPast else { return name }
+        let kind = name.hasPrefix("Absturz") ? "Absturz" : "Diagnose"
+        return date.formatted(date: .numeric, time: .standard) + " · " + kind
     }
 
     // MARK: Hochladen (GitHub-Issue im Projekt-Repository)
@@ -287,7 +304,7 @@ struct CrashReportsSheet: View {
                     }
                     ForEach(files, id: \.self) { file in
                         let text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-                        DisclosureGroup(file.deletingPathExtension().lastPathComponent) {
+                        DisclosureGroup(CrashLog.reportLabel(file)) {
                             Text(text)
                                 .font(.caption2.monospaced())
                                 .textSelection(.enabled)

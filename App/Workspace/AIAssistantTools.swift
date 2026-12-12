@@ -36,14 +36,19 @@ extension AITools {
               "mode": modeProperty],
              required: ["sections"]),
         tool("pattern_linear", "Körper als Reihe bzw. Raster kopieren: count Stück im Abstand spacing entlang direction; "
-             + "optional zweite Richtung (count2, spacing2, direction2). Jede Kopie ist ein eigener Körper.",
+             + "optional zweite Richtung (count2, spacing2, direction2). Ohne join_with ist jede Kopie ein eigener "
+             + "Körper; mit join_with werden Original und Kopien sofort mit diesem Körper zu EINEM Körper vereinigt.",
              ["body": int("Körpernummer"), "count": int("Anzahl in Richtung 1 (mit Original)"),
+              "join_with": int("Träger-Körpernummer: Original und Kopien werden mit ihm zu einem Körper vereinigt"),
               "spacing": num("Abstand in Richtung 1"), "direction": axisProperty, "count2": int("Anzahl in Richtung 2"),
               "spacing2": num("Abstand in Richtung 2"), "direction2": axisProperty],
              required: ["body", "count", "spacing"]),
         tool("pattern_circular", "Körper im Kreis kopieren: count Stück (mit Original) um die Achse durch (ax, ay, az), "
-             + "verteilt über degrees (360 = gleichmäßig rundum). Jede Kopie ist ein eigener Körper.",
+             + "verteilt über degrees (360 = gleichmäßig rundum). Ohne join_with ist jede Kopie ein eigener Körper; "
+             + "mit join_with (z. B. die Nabe eines Schaufelrads) werden Original und Kopien sofort mit diesem Körper "
+             + "zu EINEM Körper vereinigt.",
              ["body": int("Körpernummer"), "count": int("Anzahl mit Original"), "axis": axisProperty,
+              "join_with": int("Träger-Körpernummer: Original und Kopien werden mit ihm zu einem Körper vereinigt"),
               "ax": num("Achspunkt X"), "ay": num("Achspunkt Y"), "az": num("Achspunkt Z"), "degrees": num("Standard 360")],
              required: ["body", "count"]),
         tool("mirror_body", "Körper an einer Ebene spiegeln. plane: YZ (spiegelt in X), XZ (in Y), XY (in Z); position = "
@@ -159,6 +164,33 @@ extension AIAgent {
         return ok(title, newAndChanged(since: previous))
     }
 
+    /// Build 169 (Kai: 427 Körper, jede Schaufel blieb ein eigener Körper): Original und Kopien eines Musters
+    /// gleich mit ihrem Träger (join_with, z. B. der Nabe) zu einem Körper vereinigen
+    private func joinPattern(_ i: [String: Any], original: Int, previous: [SceneBody], result: String) -> String {
+        guard i["join_with"] != nil, result.hasPrefix("OK"), model.bodies.count > previous.count else { return result }
+        guard let target = bodyIndex(i, "join_with") else {
+            return result + " Hinweis: join_with-Körper nicht gefunden – die Kopien sind einzelne Körper geblieben."
+        }
+        var tools = Array(previous.count..<model.bodies.count)
+        if original != target { tools.insert(original, at: 0) }
+        tools.removeAll { $0 == target }
+        guard !tools.isEmpty else { return result }
+        let countBefore = model.bodies.count
+        let targetName = model.bodies[target].name
+        model.applyBoolean(.union, target: target, tools: tools)
+        guard model.bodies.count == countBefore - tools.count else {
+            if model.bodies.count != countBefore { resetRoundNumbers() }
+            return result + " Hinweis: Vereinigen mit „\(targetName)“ fehlgeschlagen"
+                + (model.message.map { " (" + $0 + ")" } ?? "") + " – die Kopien sind einzelne Körper geblieben."
+        }
+        bodiesRemoved(tools)
+        let newTarget = target - tools.filter { $0 < target }.count
+        guard model.bodies.indices.contains(newTarget) else { return result }
+        return ok("Vereinigt: \(tools.count) Körper → \(targetName)",
+                  "Muster erstellt und mit „\(targetName)“ zu einem Körper vereinigt: " + measurement(newTarget)
+                      + " (Original und Kopien sind darin aufgegangen, Nummern rücken auf)")
+    }
+
     private func vec(_ p: SIMD3<Double>) -> String { "(\(fmt(p.x)), \(fmt(p.y)), \(fmt(p.z)))" }
 
     /// Ebene Fläche, die in eine Richtung zeigt und dort am weitesten außen liegt
@@ -221,7 +253,8 @@ extension AIAgent {
             model.previewLinearPattern(count: count, spacing: d(i, "spacing"), direction: axisVector(i["direction"] as? String ?? "x"),
                                        count2: count2, spacing2: d(i, "spacing2"),
                                        direction2: axisVector(i["direction2"] as? String ?? "y"))
-            return finishPreview("Muster \(count)×\(count2) von \(previous[index].name)", previous: previous)
+            return joinPattern(i, original: index, previous: previous,
+                               result: finishPreview("Muster \(count)×\(count2) von \(previous[index].name)", previous: previous))
         case "pattern_circular":
             guard let index = bodyIndex(i) else { return fail("Kreismuster: Körper nicht gefunden") }
             let count = Int(d(i, "count", 0))
@@ -232,7 +265,8 @@ extension AIAgent {
             model.previewCircularPattern(count: count, angle: degrees == 0 ? 360 : degrees,
                                          axisOrigin: [d(i, "ax"), d(i, "ay"), d(i, "az")],
                                          axis: axisVector(i["axis"] as? String))
-            return finishPreview("Kreismuster \(count)× von \(previous[index].name)", previous: previous)
+            return joinPattern(i, original: index, previous: previous,
+                               result: finishPreview("Kreismuster \(count)× von \(previous[index].name)", previous: previous))
         case "mirror_body":
             guard let index = bodyIndex(i), let plane = MirrorPlane(rawValue: (i["plane"] as? String ?? "YZ").uppercased()) else {
                 return fail("Spiegeln: Körper bzw. Ebene nicht gefunden")
