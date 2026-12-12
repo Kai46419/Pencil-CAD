@@ -1,5 +1,15 @@
 [
  {
+  "build": 176,
+  "date": "12.12.2026",
+  "title": "Fang mit dem Finger aussetzen, „Was ist neu“ unten",
+  "details": [
+   "Skizze: Liegt ein Finger auf dem Display, während der Stift schwebt oder zeichnet, ruht der gesamte Fang (Ausrichtung, Raster, Punkte). Der Punkt landet genau unter der Stiftspitze. Finger weg: Fang wieder an.",
+   "Das gilt für Spline, Kreis, Rechteck, Bogen und die übrigen Zeichenwerkzeuge. Im Linienwerkzeug bedeutet der Finger weiterhin den Bogen bzw. das Festhalten an Punkten; dort setzt Stift-Drücken den Fang für einen Strich aus.",
+   "Startseite: „Was ist neu“ steht jetzt ganz unten, unter den Projekten."
+  ]
+ },
+ {
   "build": 175,
   "date": "12.12.2026",
   "title": "KI-Kosten je Projekt",
@@ -188,17 +198,6 @@
   "title": "Obere Leiste passt wieder in eine Zeile",
   "details": [
    "ÄNDERN zeigt in der Leiste nur noch Abrunden; Fase steht im Menü ÄNDERN. Dadurch ist die letzte Rubrik ANSICHT wieder ganz sichtbar."
-  ]
- },
- {
-  "build": 154,
-  "date": "12.12.2026",
-  "title": "KI-Fenster unten angedockt, Vereinigen in einem Schritt",
-  "details": [
-   "Das KI-Fenster liegt nicht mehr mittig über dem Modell, sondern als schmale Karte unten: du siehst live, was gebaut wird, und kannst das Modell dabei drehen.",
-   "Klein zeigt die Karte die Eingabe und die laufenden Schritte; der Pfeil nach oben klappt den ganzen Verlauf mit Protokoll auf.",
-   "Die Zeitleiste weicht, solange das KI-Fenster offen ist. Der Knopf mit dem Zeitleisten-Symbol im Fenster blendet sie wieder ein.",
-   "Behoben: „Boolesch: Körper nicht gefunden“. Vereinigte die KI mehrere Körper in einer Runde, verrutschten die Nummern nach jedem Schritt. Jetzt bleiben die Nummern innerhalb einer Runde gültig, und die KI kann viele Körper in einem einzigen Schritt vereinigen oder abziehen."
   ]
  }
 ]

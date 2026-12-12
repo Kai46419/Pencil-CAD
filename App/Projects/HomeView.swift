@@ -30,9 +30,6 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
-                if !isSelecting {
-                    WhatsNewSection(opened: $openedChange)
-                }
                 Text(isSelecting ? "Projekte zum Löschen antippen" : "Projekte (\(projects.projects.count))")
                     .font(.title2.weight(.semibold))
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
@@ -51,6 +48,10 @@ struct HomeView: View {
                             }
                             .contextMenu { if !isSelecting { contextMenu(for: project) } }
                     }
+                }
+                // Build 176 (Kai): „Was ist neu“ ganz unten, unter den Projekten
+                if !isSelecting {
+                    WhatsNewSection(opened: $openedChange)
                 }
             }
             .padding(.horizontal, 40)

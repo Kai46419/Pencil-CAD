@@ -606,9 +606,23 @@ final class SketchController: ObservableObject {
             } else if !arcModifier {
                 fingerLengthLock = nil
             }
-            if arcModifier != oldValue { changed() }
+            if arcModifier != oldValue {
+                // Hinweis nur, wenn der Stift gerade schwebt oder zeichnet – nicht beim Verschieben mit einem Finger
+                if arcModifier, fingerFreesSnap, snapEnabled, hoverSnap != nil || dragStart != nil {
+                    notice = Self.fingerSnapNotice
+                } else if !arcModifier, notice == Self.fingerSnapNotice {
+                    notice = nil
+                }
+                changed()
+            }
         }
     }
+    private static let fingerSnapNotice = "Fang aus, solange der Finger aufliegt"
+    /// Build 176 (Kai: Spline-Punkt rastete auf die gestrichelte Ausrichtung ein, er wollte ihn knapp daneben
+    /// setzen): Liegt ein Finger auf, während der Stift schwebt oder zeichnet, ruht der gesamte Fang – der Punkt
+    /// landet genau unter der Stiftspitze. Ausnahmen: im Linienwerkzeug bedeutet der Finger weiter den Bogen bzw.
+    /// (SolidCraft-Stil) das Festhalten an Punkten und Längen; im Auswahlwerkzeug ändert er nichts.
+    var fingerFreesSnap: Bool { arcModifier && tool != .polyline && tool != .select }
     /// Mit dem Finger festgehaltene Linienlänge (Build 53); ref = gleich lange Linie für die Bedingung
     var fingerLengthLock: (length: Double, ref: SketchCurveRef?)?
     private var arcLatched = false
@@ -1230,7 +1244,7 @@ final class SketchController: ObservableObject {
     func inferCircle(center: Point2, raw: Point2, tolerance rawTolerance: Double) -> CircleInference? {
         let current = simd_distance(center, raw)
         let tolerance = rawTolerance * Self.snapSensitivity
-        guard snapEnabled, current > tolerance else { return nil }
+        guard snapEnabled, !fingerFreesSnap, current > tolerance else { return nil }
         let direction = (raw - center) / current
         var best: (score: Double, inference: CircleInference)?
         func consider(_ radius: Double, point: Point2?, label: String, weight: Double,
@@ -2262,7 +2276,7 @@ final class SketchController: ObservableObject {
         case .spline: splinePoints.last
         default: nil
         }
-        hoverSnap = snapEnabled && !snapSuspended
+        hoverSnap = snapEnabled && !snapSuspended && !fingerFreesSnap
             ? withHelperSnap(withParallel(snapIndex.snap(point, tolerance: tolerance, kinds: snapKinds,
                                                         extra: inputPoints, anchor: anchor, gridStep: gridStep),
                                           raw: point, anchor: anchor, tolerance: tolerance),
@@ -4587,7 +4601,7 @@ final class SketchController: ObservableObject {
             return candidate.point
         }
         let tolerance = pickTolerance * Self.snapSensitivity
-        guard snapEnabled, !snapSuspended else {
+        guard snapEnabled, !snapSuspended, !fingerFreesSnap else {
             activeSnap = nil
             parallelLines = []
             inferredRelation = nil

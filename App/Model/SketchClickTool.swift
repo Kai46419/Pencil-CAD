@@ -176,7 +176,8 @@ extension SketchController {
         // oder (SolidCraft-Modus) einen Finger auflegen
         // Build 52 (Kai): im SolidCraft-Stil hält ein aufgelegter Finger den Stift an Punkten fest – Linienenden,
         // Zentren, Schnitte und Körperecken fangen dann dreimal so weit, alle anderen Fänge ruhen
-        if arcModifier, options.isSolidCraft, snapEnabled {
+        // Build 176 (Kai): nur noch im Linienwerkzeug – sonst hebt der Finger den Fang ganz auf (fingerFreesSnap)
+        if arcModifier, options.isSolidCraft, snapEnabled, !fingerFreesSnap {
             return fingerPointLock(raw, metrics: metrics)
         }
         if !snapEnabled || snapSuspended || arcModifier { return .free(raw) }
