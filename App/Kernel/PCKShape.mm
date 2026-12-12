@@ -382,6 +382,7 @@ static bool validDir(simd_double3 d) {
     /// Zuletzt berechnetes Netz (der Körper ändert sich nie): große Netzkörper nicht bei jeder Änderung neu zerlegen
     PCKMesh *_cachedMesh;
     double _cachedDeflection;
+    double _cachedAngle;
 #else
     FallbackBody _fallback;
 #endif
@@ -4097,13 +4098,18 @@ static TopoDS_Shape variableFilletOnce(const TopoDS_Shape &shape, const std::vec
 }
 
 - (PCKMesh *)triangulateWithDeflection:(double)deflection {
+    return [self triangulateWithDeflection:deflection angle:0.10];
+}
+
+- (PCKMesh *)triangulateWithDeflection:(double)deflection angle:(double)angle {
     @synchronized (self) {
-        if (_cachedMesh != nil && _cachedDeflection == deflection) return _cachedMesh;
+        if (_cachedMesh != nil && _cachedDeflection == deflection && _cachedAngle == angle) return _cachedMesh;
     }
-    PCKMesh *mesh = [self computeMeshWithDeflection:deflection];
+    PCKMesh *mesh = [self computeMeshWithDeflection:deflection angle:angle];
     @synchronized (self) {
         _cachedMesh = mesh;
         _cachedDeflection = deflection;
+        _cachedAngle = angle;
     }
     return mesh;
 }
@@ -4130,13 +4136,13 @@ static bool isSoftMeshEdge(const TopTools_ListOfShape &faces) {
     return triangles > 0 && normals[0].Angle(normals[1]) < 25.0 * M_PI / 180.0;
 }
 
-- (PCKMesh *)computeMeshWithDeflection:(double)deflection {
+- (PCKMesh *)computeMeshWithDeflection:(double)deflection angle:(double)angle {
     MeshBuffers buffers;
     // Fehler im Vernetzer dürfen die App nicht beenden: dann eben ohne bzw. mit weniger Dreiecken
     try {
         // Engere Winkelabweichung: runde Flächen in der Vorschau sichtbar glatter.
         BRepTools::Clean(_shape);
-        BRepMesh_IncrementalMesh mesher(_shape, deflection, Standard_False, 0.10, Standard_True);
+        BRepMesh_IncrementalMesh mesher(_shape, deflection, Standard_False, angle, Standard_True);
     } catch (...) {
     }
 

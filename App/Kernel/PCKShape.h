@@ -388,6 +388,10 @@ typedef NS_ENUM(NSInteger, PCKBlendOverflow)   { PCKBlendOverflowAutomatic = 0, 
 /// Trianguliert den Körper. deflection = maximale Sehnenabweichung in mm.
 - (PCKMesh *)triangulateWithDeflection:(double)deflection NS_SWIFT_NAME(triangulate(deflection:));
 
+/// Build 166: wie oben, dazu die Winkelabweichung in rad (Standard 0,10). Größerer Winkel = deutlich weniger Dreiecke
+/// an gewölbten Flächen – für die Anzeige sehr schwerer Körper.
+- (PCKMesh *)triangulateWithDeflection:(double)deflection angle:(double)angle NS_SWIFT_NAME(triangulate(deflection:angle:));
+
 /// Build 165: Netz dieses Körpers freigeben (gemerktes Netz und die Dreiecke im Geometriekern). Für Körper, die nicht
 /// mehr angezeigt werden, aber im Verlauf bleiben (Rückgängig) – bei Bedarf wird das Netz neu gerechnet.
 - (void)dropMeshCache;

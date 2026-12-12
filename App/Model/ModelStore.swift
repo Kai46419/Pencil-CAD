@@ -317,6 +317,75 @@ final class ModelStore: ObservableObject {
         guard diagonal.isFinite, diagonal > 300 else { return base }
         return base * diagonal / 300
     }
+
+    /// Build 166 (Kais Bericht: 7,4 Mio. Dreiecke für zwei Körper, 2 GB Speicher, 9 s zum Öffnen): Dreiecks-Budget
+    /// je Körper. Stufe 0 = fein wie bisher; passt ein Körper nicht ins Budget, wird er in Stufe 1 bzw. 2 gröber
+    /// vernetzt (größere Sehnen- und Winkelabweichung). Normale Teile bleiben in Stufe 0 und sehen aus wie immer.
+    private static let displayTriangleBudget = 400_000
+    private static let displayLevels: [(factor: Double, angle: Double)] = [(1, 0.10), (5, 0.30), (20, 0.60)]
+    /// Zuletzt gewählte Stufe je Form bzw. je Körperstelle (ein neuer Stand desselben Körpers beginnt dort)
+    private var displayLevelByShape: [ObjectIdentifier: (shape: PCKShape, level: Int)] = [:]
+    private var displayLevelByIndex: [Int: Int] = [:] {
+        didSet { if oldValue != displayLevelByIndex { displayLevelsChanged = true } }
+    }
+    private var displayLevelsChanged = false
+    /// Die Stufen merkt sich das Projekt (Einstellungen des iPads), damit das nächste Öffnen nicht erst wieder das
+    /// feine Netz versucht
+    private var displayLevelsKey: String? { folder.map { "displayLevels." + $0.lastPathComponent } }
+
+    private func loadDisplayLevels() {
+        guard let key = displayLevelsKey, let saved = UserDefaults.standard.array(forKey: key) as? [Int] else { return }
+        for (index, level) in saved.enumerated() where level > 0 {
+            displayLevelByIndex[index] = min(level, Self.displayLevels.count - 1)
+        }
+        displayLevelsChanged = false
+    }
+
+    private func saveDisplayLevels() {
+        guard displayLevelsChanged, let key = displayLevelsKey else { return }
+        displayLevelsChanged = false
+        let count = (displayLevelByIndex.keys.max() ?? -1) + 1
+        let levels = (0..<count).map { displayLevelByIndex[$0] ?? 0 }
+        if levels.contains(where: { $0 > 0 }) {
+            UserDefaults.standard.set(levels, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
+
+    /// Netz eines Körpers für die Anzeige innerhalb des Budgets; liefert auch die benutzte Sehnenabweichung
+    private func displayMesh(_ shape: PCKShape, index: Int, color: SIMD3<Float>, base: Double) -> (mesh: Mesh, deflection: Double) {
+        let id = ObjectIdentifier(shape)
+        let fine = displayDeflection(shape, base: base)
+        let known: Int? = displayLevelByShape[id].flatMap { $0.shape === shape ? $0.level : nil }
+        // Unbekannte Form: bei der Stufe ihres Vorgängers beginnen, sehr viele Flächen gleich gröber
+        var level = known ?? max(displayLevelByIndex[index] ?? 0, shape.faceCount > 6000 ? 2 : (shape.faceCount > 2000 ? 1 : 0))
+        var triedFiner = known != nil
+        while true {
+            let setting = Self.displayLevels[level]
+            let deflection = fine * setting.factor
+            let raw = shape.triangulate(deflection: deflection, angle: setting.angle)
+            let triangles = raw.indexData.count / (3 * MemoryLayout<UInt32>.stride)
+            if triangles > Self.displayTriangleBudget, level < Self.displayLevels.count - 1 {
+                level += 1
+                triedFiner = true
+                continue
+            }
+            // Weit unter dem Budget und gröber als nötig (Körper wurde kleiner): einmal eine Stufe feiner versuchen
+            if !triedFiner, level > 0, triangles < Self.displayTriangleBudget / 25 {
+                triedFiner = true
+                level -= 1
+                continue
+            }
+            if displayLevelByShape.count > 512 { displayLevelByShape.removeAll() }
+            displayLevelByShape[id] = (shape, level)
+            displayLevelByIndex[index] = level
+            if level > 0, known == nil {
+                CrashLog.note("Netz: Körper \(index + 1) in Stufe \(level) (\(triangles) Dreiecke, \(shape.faceCount) Flächen)")
+            }
+            return (Mesh(raw, body: index, color: color), deflection)
+        }
+    }
     private var remeshCache: [RemeshEntry?] = []
     private(set) var lastRemeshReuseCount = 0
     @Published private(set) var revision = 0
@@ -606,6 +675,7 @@ final class ModelStore: ObservableObject {
         CrashLog.note("Laden: Dateien geprüft\(plan == nil ? "" : ", Nachbau im sicheren Modus geplant")")
         load(skipModel: plan != nil)
         CrashLog.note("Laden: Modell gelesen, \(bodies.count) Körper, \(sketches.count) Skizzen, \(features.count) Features")
+        loadDisplayLevels()
         remesh()
         CrashLog.note("Laden: Netz gerechnet, \(mesh.indices.count / 3) Dreiecke")
         if let plan {
@@ -2395,8 +2465,9 @@ final class ModelStore: ObservableObject {
         for (index, body) in shown.enumerated() where !body.isHidden {
             let color = override ?? body.renderColor
             let placement = body.placementValues
-            // Große Körper gröber vernetzen (siehe displayDeflection)
-            let deflection = displayDeflection(body.shape, base: baseDeflection)
+            // Große bzw. schwere Körper gröber vernetzen (displayDeflection, displayMesh). Der Schlüssel des
+            // Zwischenspeichers ist die Grundfeinheit; die Stufe hängt nur an der Form.
+            let deflection = baseDeflection
             let bodyMesh: Mesh
             if index < remeshCache.count, let cached = remeshCache[index],
                cached.shape === body.shape, cached.deflection == deflection,
@@ -2404,7 +2475,7 @@ final class ModelStore: ObservableObject {
                 bodyMesh = cached.mesh
                 reused += 1
             } else {
-                bodyMesh = Mesh(body.shape.triangulate(deflection: deflection), body: index, color: color)
+                bodyMesh = displayMesh(body.shape, index: index, color: color, base: baseDeflection).mesh
             }
             let bytes = bodyMesh.vertices.count * MemoryLayout<Vertex>.stride
                 + bodyMesh.indices.count * MemoryLayout<UInt32>.stride
@@ -2428,6 +2499,7 @@ final class ModelStore: ObservableObject {
         lastRemeshReuseCount = reused
         mesh = combined
         revision += 1
+        saveDisplayLevels()
         // Diagnose: große Netze festhalten (nur bei deutlicher Änderung, nicht bei jedem Bild einer Animation)
         let triangles = combined.indices.count / 3
         if triangles > 150_000, abs(triangles - notedTriangles) > notedTriangles / 5 {

@@ -1,5 +1,14 @@
 [
  {
+  "build": 166,
+  "date": "12.12.2026",
+  "title": "Anzeige mit Dreiecks-Budget",
+  "details": [
+   "Dein Diagnosebericht hat es gezeigt: Die Turbine wurde mit 7,4 Millionen Dreiecken dargestellt und belegte dafür 2 GB Arbeitsspeicher. Jetzt hat jeder Körper ein Budget von 400.000 Dreiecken; schwere Körper werden für die Anzeige gröber vernetzt.",
+   "Normale Teile bleiben so fein wie bisher. Die Form selbst, Maße und der Export sind nicht betroffen – nur das Bild am Schirm."
+  ]
+ },
+ {
   "build": 165,
   "date": "12.12.2026",
   "title": "Schlanker bei schweren Modellen",
@@ -197,15 +206,6 @@
   "details": [
    "Aufgeklappte Menüs: breitere Spalten, mehr Abstand zwischen den Werkzeugen und Abschnitten.",
    "Werkzeugnamen stehen zweizeilig in 12 pt statt abgeschnitten („Versetzte Eb…“)."
-  ]
- },
- {
-  "build": 146,
-  "date": "12.12.2026",
-  "title": "Anleitung für alle Werkzeuge, kein Flackern mehr",
-  "details": [
-   "Jedes Werkzeug in den Menüs hat jetzt eine Animation – auch alle Skizzenwerkzeuge (Linie, Rechteck, Kreis, Bogen, Polygon, Langloch, Spline, Schneiden, Versetzen, Bedingungen, Bemaßen) und Drehen, Sweep, Loft, Schale, Muster, Spiegeln, Messen, Schnitt, Bohrung, Gewinde, Teilen, Kombinieren, Skalieren, Kopieren, Formschräge.",
-   "Die Spalte „So geht's“ hat feste Größe: beim Wechsel des Werkzeugs springt das Menü nicht mehr – das Flackern ist weg."
   ]
  }
 ]
