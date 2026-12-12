@@ -200,20 +200,7 @@ struct AIPanel: View {
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
-                if entry.interrupted == true || entry.failed, !session.isSending {
-                    // Build 158: nach einem Neustart weitermachen. Build 159 (Kai: „kein Internet – Prompt
-                    // wiederholen“): nach einem Fehler erneut senden bzw. weitermachen, wenn schon etwas gebaut ist
-                    let partly = entry.interrupted == true || entry.log.contains { $0.hasPrefix("✓") }
-                    Button {
-                        resume(entry, partly: partly)
-                    } label: {
-                        Label(partly ? "Weitermachen" : "Erneut senden", systemImage: partly ? "play.fill" : "arrow.clockwise")
-                            .font(.callout.weight(.semibold))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                    .padding(.top, 4)
-                }
+                retryButton(entry)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
@@ -238,14 +225,50 @@ struct AIPanel: View {
         return parts.joined(separator: " · ")
     }
 
+    /// Build 158: nach einem Neustart weitermachen. Build 159 (Kai: „kein Internet – Prompt wiederholen“): nach einem
+    /// Fehler erneut senden bzw. weitermachen, wenn schon etwas gebaut ist. Build 173: der Knopf steht auch im
+    /// aufgeklappten Verlauf unter jeder gescheiterten Anweisung und schickt ihre Bilder wieder mit.
+    @ViewBuilder private func retryButton(_ entry: AISession.Entry) -> some View {
+        if entry.interrupted == true || entry.failed, !session.isSending {
+            let partly = entry.interrupted == true || entry.log.contains { $0.hasPrefix("✓") }
+            if entry.id == session.entries.last?.id || !partly {
+                Button {
+                    resume(entry, partly: partly)
+                } label: {
+                    Label(Self.retryTitle(entry, partly: partly, hasImages: session.hasImages(for: entry)),
+                          systemImage: partly ? "play.fill" : "arrow.clockwise")
+                        .font(.callout.weight(.semibold))
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .padding(.top, 4)
+            }
+        }
+    }
+
+    private static func retryTitle(_ entry: AISession.Entry, partly: Bool, hasImages: Bool) -> String {
+        if partly { return "Weitermachen" }
+        guard entry.imageCount > 0 else { return "Erneut senden" }
+        if !hasImages { return "Erneut senden – Bilder neu anhängen" }
+        return entry.imageCount == 1 ? "Erneut senden (mit Bild)" : "Erneut senden (mit \(entry.imageCount) Bildern)"
+    }
+
     /// Fehlgeschlagene bzw. unterbrochene Anweisung noch einmal: ganz neu senden oder dort weitermachen
     private func resume(_ entry: AISession.Entry, partly: Bool) {
-        if partly || entry.prompt.isEmpty && session.retryImages?.id != entry.id {
+        if partly {
             prompt = "Mach weiter."
-        } else {
-            prompt = entry.prompt
-            if let kept = session.retryImages, kept.id == entry.id { attachments = kept.images }
+            send()
+            return
         }
+        let kept = session.images(for: entry)
+        if entry.imageCount > 0, kept.isEmpty {
+            // Bilder aus der Zeit vor Build 173 sind nicht gespeichert: Text zurück ins Feld, Bilder neu anhängen
+            prompt = entry.prompt
+            model.message = "Die Bilder dieser Anweisung sind nicht mehr gespeichert. Bitte neu anhängen und dann senden."
+            return
+        }
+        prompt = entry.prompt
+        attachments = kept
         send()
     }
 
@@ -462,6 +485,7 @@ struct AIPanel: View {
                                 .font(.callout)
                                 .foregroundStyle(entry.failed ? Color.red : Color.primary)
                         }
+                        retryButton(entry)
                         if !entry.report.isEmpty {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("ÄNDERUNGSBERICHT")
@@ -503,7 +527,13 @@ struct AIPanel: View {
     private func send() {
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend, let key = AIKeychain.apiKey else { return }
-        let images = attachments
+        var images = attachments
+        // Build 173: Die vorige Anweisung ist gescheitert, bevor Claude ihre Bilder gesehen hat, und die neue hat
+        // keine eigenen (z. B. „Versuche es erneut“): ihre Bilder gehen wieder mit
+        if images.isEmpty, let last = session.entries.last, last.failed, last.imageCount > 0,
+           !last.log.contains(where: { $0.hasPrefix("✓") }) {
+            images = session.images(for: last)
+        }
         prompt = ""
         attachments = []
         session.isSending = true
@@ -515,13 +545,17 @@ struct AIPanel: View {
         }
         let started = Date()
         var content: [[String: Any]] = []
+        var stored: [Data] = []
         for (k, image) in images.enumerated() {
-            guard let encoded = Self.encode(image) else { continue }
+            guard let data = Self.jpeg(image) else { continue }
+            stored.append(data)
             // Mehrere Bilder nummerieren, damit Claude und der Nutzer sich auf „Bild 2“ beziehen können
             if images.count > 1 { content.append(["type": "text", "text": "Bild \(k + 1):"]) }
-            content.append(["type": "image",
-                            "source": ["type": "base64", "media_type": "image/jpeg", "data": encoded]])
+            let source: [String: Any] = ["type": "base64", "media_type": "image/jpeg", "data": data.base64EncodedString()]
+            content.append(["type": "image", "source": source])
         }
+        // Verkleinert im Projekt ablegen, damit „Erneut senden“ sie auch nach einem Neustart noch hat
+        session.storeImages(stored, for: session.entries[index].id)
         let fallback = images.count > 1 ? "Bau das Teil nach – die Bilder zeigen es aus mehreren Ansichten."
                                         : "Bau das Teil auf dem Foto nach."
         let instruction = text.isEmpty ? fallback : text
@@ -699,6 +733,11 @@ struct AIPanel: View {
 
     /// Foto verkleinert (lange Seite höchstens 1568 px, wie von der API empfohlen) als JPEG in Base64
     static func encode(_ image: UIImage) -> String? {
+        jpeg(image)?.base64EncodedString()
+    }
+
+    /// Bild auf höchstens 1568 Punkte Kantenlänge verkleinert als JPEG
+    static func jpeg(_ image: UIImage) -> Data? {
         let longest = max(image.size.width, image.size.height)
         let scale = min(1, 1568 / max(longest, 1))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
@@ -707,6 +746,6 @@ struct AIPanel: View {
         let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in
             image.draw(in: CGRect(origin: .zero, size: size))
         }
-        return resized.jpegData(compressionQuality: 0.8)?.base64EncodedString()
+        return resized.jpegData(compressionQuality: 0.8)
     }
 }

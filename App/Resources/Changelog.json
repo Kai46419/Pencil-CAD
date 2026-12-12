@@ -1,5 +1,16 @@
 [
  {
+  "build": 173,
+  "date": "12.12.2026",
+  "title": "KI: Erneut senden mit den Bildern",
+  "details": [
+   "Scheitert eine Anweisung (kein Internet, Ausgabengrenze), bleiben ihre Bilder erhalten: Sie liegen jetzt verkleinert im Projekt, auch nach einem Neustart der App.",
+   "„Erneut senden“ steht jetzt auch im aufgeklappten Verlauf unter jeder gescheiterten Anweisung und schickt Text und Bilder wieder mit.",
+   "Schreibst du nach einem Fehlschlag einfach „Versuche es erneut“, gehen die Bilder der gescheiterten Anweisung automatisch wieder mit.",
+   "Bilder von Anweisungen aus älteren Builds sind nicht gespeichert; dort sagt der Knopf, dass sie neu angehängt werden müssen."
+  ]
+ },
+ {
   "build": 172,
   "date": "12.12.2026",
   "title": "KI: Ausgabengrenze verständlich gemeldet",
@@ -192,18 +203,6 @@
    "Langloch: Länge und Radius lassen sich direkt nach dem Zeichnen antippen und ändern.",
    "In Blech umwandeln zeigt bei einer ebenen Platte die Blechdicke an.",
    "Erklär-Animationen überarbeitet: neuer Stift, Antipp-Ringe, Schilder mit Schatten, Schatten unter Körpern, Fortschrittsbalken; eigene Animationen für Gelenk und Baugruppe."
-  ]
- },
- {
-  "build": 151,
-  "date": "12.12.2026",
-  "title": "Belastung prüfen: Schwachstellen farbig",
-  "details": [
-   "Neues Werkzeug unter PRÜFEN: „Belastung prüfen“. Flächen antippen, an denen das Teil festsitzt, dann die Stelle, an der gedrückt wird; Kraft in kg oder Newton.",
-   "Materialien: PLA, PETG, ABS, ASA, Nylon, PC, TPU in vier Härten (75A bis 98A), Aluminium, Stahl und weitere.",
-   "Ergebnis farbig auf dem Körper (blau = wenig, rot = am stärksten beansprucht), dazu höchste Spannung, Sicherheit, Durchbiegung und die Kraft, ab der es kritisch wird.",
-   "Die KI kann die Belastungsprüfung selbst ausführen und ein Teil danach verstärken.",
-   "Es ist eine Abschätzung für Vollmaterial; gedruckte Teile halten quer zu den Schichten weniger."
   ]
  }
 ]
