@@ -1,5 +1,17 @@
 [
  {
+  "build": 158,
+  "date": "12.12.2026",
+  "title": "KI: Modell wählen mit Kostenvergleich, Gespräch bleibt erhalten",
+  "details": [
+   "Oben im KI-Fenster steht jetzt das Modell (z. B. „Sonnet“). Antippen wechselt zwischen Haiku, Sonnet, Opus und – neu – Fable 5.2, dem stärksten Modell.",
+   "Jede Zeile nennt die ungefähren Mehrkosten gegenüber Sonnet: Haiku ein Bruchteil, Opus etwa das Doppelte, Fable etwa das Vierfache.",
+   "Die Kostenanzeige rechnet mit dem Preis des gewählten Modells. Ist ein Modell mit deinem Schlüssel nicht verfügbar, sagt die App das und du wählst ein anderes.",
+   "Das Gespräch mit der KI gehört jetzt zum Projekt: Es bleibt stehen, wenn du das KI-Fenster schließt (eine laufende Anweisung baut weiter), und wird mit dem Projekt gespeichert.",
+   "App mitten im Bauen beendet? Nach dem Neustart steht der Verlauf wieder da, die Anweisung ist als unterbrochen markiert, und „Weitermachen“ setzt sie fort. Von selbst läuft nichts weiter, damit keine Kosten ohne dein Zutun entstehen."
+  ]
+ },
+ {
   "build": 157,
   "date": "12.12.2026",
   "title": "KI: Kosten je Anweisung und Summe",
@@ -194,14 +206,6 @@
   "details": [
    "Rotes Negativteil antippen und verschieben – die Aussparung wandert live mit.",
    "Einstellungen: Spiel (z. B. 0,2 mm), „Wirkt auf“ alle oder bestimmte Körper, „Fest anwenden“."
-  ]
- },
- {
-  "build": 138,
-  "date": "11.12.2026",
-  "title": "Werkzeugnamen groß im Menü",
-  "details": [
-   "Stift über ein Symbol im aufgeklappten Menü: voller Name und Erklärung oben im Feld."
   ]
  }
 ]

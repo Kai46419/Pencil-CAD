@@ -689,7 +689,7 @@ private struct WorkspaceContent: View {
             // Build 154 (Kai): KI-Fenster unten angedockt statt mittig – das Modell bleibt sichtbar. Die Zeitleiste
             // weicht solange; der Knopf im Fenster blendet sie wieder ein.
             if workspace.showsAI {
-                AIPanel(workspace: workspace, model: model)
+                AIPanel(workspace: workspace, model: model, session: workspace.ai)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             if timelineSetting, !sketch.isActive, !workspace.showsAI || workspace.aiShowsTimeline {

@@ -13,29 +13,14 @@ import UniformTypeIdentifiers
 struct AIPanel: View {
     @ObservedObject var workspace: Workspace
     @ObservedObject var model: ModelStore
+    /// Build 158: Gespräch und laufende Anweisung gehören zum Projekt (AISession.swift), nicht zu diesem Fenster
+    @ObservedObject var session: AISession
     /// Aufgeklappt: ganzer Verlauf mit Protokoll statt nur des laufenden Schritts
     @AppStorage("ai.dockExpanded") private var expanded = false
     /// Build 157: geschätzte Kosten aller Anweisungen seit dem letzten Zurücksetzen (US-Dollar)
     @AppStorage("ai.costTotal") private var costTotal = 0.0
 
-    private struct Entry: Identifiable {
-        let id = UUID()
-        let prompt: String
-        var thumbnail: UIImage?
-        /// Build 156: Zahl der angehängten Bilder (thumbnail zeigt das erste)
-        var imageCount = 0
-        var answer: String = ""
-        var log: [String] = []
-        var rounds = 0
-        var failed = false
-        var done = false
-        /// Änderungsbericht (Werte, Körper, Masse vorher → nachher)
-        var report: [String] = []
-    }
-
     @State private var prompt = ""
-    @State private var entries: [Entry] = []
-    @State private var isSending = false
     @State private var hasKey = AIKeychain.apiKey != nil
     @State private var showsSettings = false
     @State private var keyInput = ""
@@ -49,9 +34,6 @@ struct AIPanel: View {
     @AppStorage(ClaudeClient.modelKey) private var modelName = ""
     /// Build 150: Websuche (Maße von Kaufteilen aus dem Internet)
     @AppStorage(ClaudeClient.webSearchKey) private var webSearch = true
-    /// Build 150: frühere Anweisungen dieses Fensters bleiben im Gespräch („mach das Loch größer“ versteht den
-    /// Zusammenhang). Je Anweisung ihre Nachrichten; gesendet werden die letzten drei ohne ihre Bilder.
-    @State private var pastTurns: [[[String: Any]]] = []
 
     var body: some View {
         VStack(spacing: 10) {
@@ -131,9 +113,37 @@ struct AIPanel: View {
                 .foregroundStyle(Color.accentColor)
             Text("KI-Assistent")
                 .font(.callout.weight(.semibold))
-            if isSending {
+            if session.isSending {
                 ProgressView()
                     .controlSize(.small)
+            }
+            if hasKey {
+                // Build 158: Modell direkt hier wechseln (Kostenvergleich steht in jeder Zeile)
+                Menu {
+                    ForEach(ClaudeClient.choices, id: \.id) { choice in
+                        Button {
+                            modelName = choice.id == ClaudeClient.defaultModel ? "" : choice.id
+                        } label: {
+                            if choice.id == ClaudeClient.model {
+                                Label(choice.label, systemImage: "checkmark")
+                            } else {
+                                Text(choice.label)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Text(ClaudeClient.shortName)
+                            .font(.caption.weight(.semibold))
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .padding(.horizontal, 9)
+                    .frame(height: 28)
+                    .background(Color.secondary.opacity(0.14), in: Capsule())
+                }
+                .disabled(session.isSending)
+                .accessibilityLabel("KI-Modell wählen, jetzt \(ClaudeClient.shortName)")
             }
             if costTotal > 0 {
                 Text("bisher ≈ \(ClaudeClient.dollars(costTotal))")
@@ -160,7 +170,7 @@ struct AIPanel: View {
 
     /// Klein: nur die laufende bzw. letzte Anweisung – Stand, die letzten Schritte, Antwort
     @ViewBuilder private var latest: some View {
-        if let entry = entries.last {
+        if let entry = session.entries.last {
             VStack(alignment: .leading, spacing: 3) {
                 if !entry.done && !entry.failed {
                     Text(entry.rounds == 0 ? "Claude denkt nach …" : "Runde \(entry.rounds + 1): baut, misst nach, korrigiert …")
@@ -178,6 +188,19 @@ struct AIPanel: View {
                         .font(.callout)
                         .lineLimit(4)
                         .foregroundStyle(entry.failed ? Color.red : Color.primary)
+                }
+                if entry.interrupted == true, !session.isSending {
+                    // Build 158: nach einem Neustart dort weitermachen, wo die App beendet wurde
+                    Button {
+                        prompt = "Mach weiter."
+                        send()
+                    } label: {
+                        Label("Weitermachen", systemImage: "play.fill")
+                            .font(.callout.weight(.semibold))
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .padding(.top, 4)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -233,11 +256,18 @@ struct AIPanel: View {
                 .labelsHidden()
             } header: {
                 Text("Modell")
+            } footer: {
+                Text("Kostenvergleich an einer größeren Anweisung (rund 350.000 Tokens hinein, davon das meiste aus dem "
+                     + "Zwischenspeicher, 11.000 heraus): Haiku etwa 0,07 $, Sonnet 0,25 $, Opus 0,50 $, Fable 0,95 $. "
+                     + "Opus und Fable denken vor jeder Antwort länger nach – das zählt als Ausgabe und kann den Betrag "
+                     + "erhöhen. Das Modell lässt sich auch oben im KI-Fenster wechseln.")
             }
             Section {
                 LabeledContent("Bisher verbraucht", value: "≈ " + ClaudeClient.dollars(costTotal))
                 Button("Zähler zurücksetzen") { costTotal = 0 }
                     .disabled(costTotal <= 0)
+                Button("Gesprächsverlauf dieses Projekts leeren", role: .destructive) { session.clear() }
+                    .disabled(session.entries.isEmpty || session.isSending)
             } header: {
                 Text("Kosten")
             } footer: {
@@ -332,7 +362,7 @@ struct AIPanel: View {
                     send()
                 } label: {
                     Group {
-                        if isSending {
+                        if session.isSending {
                             ProgressView()
                         } else {
                             Image(systemName: "arrow.up")
@@ -351,7 +381,7 @@ struct AIPanel: View {
     }
 
     private var canSend: Bool {
-        !isSending && (!prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
+        !session.isSending && (!prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
     }
 
     // MARK: Verlauf
@@ -359,7 +389,7 @@ struct AIPanel: View {
     private var history: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                if entries.isEmpty {
+                if session.entries.isEmpty {
                     Text("Schreib, was entstehen soll, oder häng ein Foto bzw. eine Handskizze mit Maßen an. Claude kann "
                          + "zeichnen, extrudieren, drehen, Sweep und Loft, Muster, Spiegeln, Schale, runden und fasen, "
                          + "Bohrungen in jeder Richtung, Boolesch, Profilrahmen, Blechteile mit Laschen, Material setzen "
@@ -369,10 +399,10 @@ struct AIPanel: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
-                ForEach(entries.reversed()) { entry in
+                ForEach(session.entries.reversed()) { entry in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(alignment: .top, spacing: 8) {
-                            if let thumbnail = entry.thumbnail {
+                            if let thumbnail = session.thumbnails[entry.id] {
                                 Image(uiImage: thumbnail)
                                     .resizable()
                                     .scaledToFill()
@@ -440,9 +470,8 @@ struct AIPanel: View {
         let images = attachments
         prompt = ""
         attachments = []
-        isSending = true
-        entries.append(Entry(prompt: text, thumbnail: images.first, imageCount: images.count))
-        let index = entries.count - 1
+        session.isSending = true
+        let index = session.begin(prompt: text, thumbnail: images.first, imageCount: images.count)
         var content: [[String: Any]] = []
         for (k, image) in images.enumerated() {
             guard let encoded = Self.encode(image) else { continue }
@@ -458,19 +487,20 @@ struct AIPanel: View {
         let agent = AIAgent(model: model)
         Task { @MainActor in
             defer {
-                isSending = false
-                entries[index].done = true
+                session.isSending = false
+                session.entries[index].done = true
+                session.save()
             }
             // Gespräch: die letzten drei Anweisungen (ohne ihre Bilder), dann die neue
             let first: [String: Any] = ["role": "user", "content": content]
-            var messages: [[String: Any]] = pastTurns.suffix(3).flatMap { $0 } + [first]
+            var messages: [[String: Any]] = session.pastTurns.suffix(3).flatMap { $0 } + [first]
             let turnStart = messages.count - 1
             var answer = ""
             var finished = false
             ClaudeClient.usage = ClaudeClient.Usage()
             do {
                 for round in 0..<ClaudeClient.maxRounds {
-                    entries[index].rounds = round
+                    session.entries[index].rounds = round
                     let reply = try await ClaudeClient.send(messages: messages, key: key)
                     if !reply.text.isEmpty { answer = reply.text }
                     messages.append(["role": "assistant", "content": reply.content])
@@ -500,21 +530,23 @@ struct AIPanel: View {
                             results.append(["type": "tool_result", "tool_use_id": call.id, "content": result,
                                             "is_error": result.hasPrefix("Fehler")])
                         }
-                        entries[index].log = agent.log
+                        session.entries[index].log = agent.log
                     }
                     if round == ClaudeClient.maxRounds - 1 {
                         answer += answer.isEmpty ? "" : " "
                         answer += "(Nach \(ClaudeClient.maxRounds) Runden beendet – mit „mach weiter“ geht es weiter.)"
                     }
                     if let note = agent.renumberingNote() { results.append(["type": "text", "text": note]) }
+                    // Stand sichern: wird die App jetzt beendet, steht das Protokoll bis hierher im Projekt
+                    session.save()
                     messages.append(["role": "user", "content": results])
                 }
-                entries[index].answer = answer.isEmpty && agent.log.isEmpty ? "Keine Antwort." : answer
+                session.entries[index].answer = answer.isEmpty && agent.log.isEmpty ? "Keine Antwort." : answer
             } catch {
-                entries[index].answer = error.localizedDescription
-                entries[index].failed = true
+                session.entries[index].answer = error.localizedDescription
+                session.entries[index].failed = true
             }
-            entries[index].log = agent.log
+            session.entries[index].log = agent.log
             // Build 153: Verbrauch dieser Anweisung im Protokoll
             let used = ClaudeClient.usage
             if used.totalInput + used.output > 0 {
@@ -526,23 +558,23 @@ struct AIPanel: View {
                     line += " (≈ \(ClaudeClient.dollars(cost)))"
                     costTotal += cost
                 }
-                entries[index].log.append(line)
+                session.entries[index].log.append(line)
             }
             if agent.changedSomething {
-                entries[index].report = agent.report()
+                session.entries[index].report = agent.report()
                 workspace.send(.fitAll)
             }
             // Für die nächste Anweisung merken – nur vollständig beendete Runden (sonst fehlten Werkzeug-Ergebnisse
             // und die API lehnte das Gespräch ab); nach Abbruch oder Fehler steht stattdessen eine kurze Notiz
             if finished {
-                pastTurns.append(Self.withoutImages(Array(messages[turnStart...])))
+                session.pastTurns.append(Self.withoutImages(Array(messages[turnStart...])))
             } else {
                 let done = agent.log.filter { $0.hasPrefix("✓") }.joined(separator: "\n")
                 let note = "Vorige Anweisung: \(instruction)\nSie wurde nicht fertig. Erledigt:\n\(done.isEmpty ? "nichts" : done)"
-                pastTurns.append([["role": "user", "content": note],
+                session.pastTurns.append([["role": "user", "content": note],
                                   ["role": "assistant", "content": "Verstanden – ich mache dort weiter."]])
             }
-            if pastTurns.count > 6 { pastTurns.removeFirst(pastTurns.count - 6) }
+            if session.pastTurns.count > 6 { session.pastTurns.removeFirst(session.pastTurns.count - 6) }
         }
     }
 

@@ -452,6 +452,8 @@ final class Workspace: ObservableObject {
     @Published var showsAI = false
     /// Build 154: Zeitleiste trotz offenem KI-Fenster zeigen (sonst weicht sie dem Fenster)
     @Published var aiShowsTimeline = false
+    /// Build 158: Gespräch mit der KI – lebt mit dem Projekt, nicht mit dem Fenster (AISession.swift)
+    private(set) lazy var ai = AISession(folder: model.folder)
     /// Wird von der Oberfläche als Datei gesichert und dann geleert
     @Published var pendingExport: PendingExport?
     /// „Zeichnung erstellen“ (technische Zeichnung als PDF/DXF)

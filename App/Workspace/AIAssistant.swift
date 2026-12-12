@@ -51,11 +51,19 @@ struct AIToolCall {
 enum ClaudeClient {
     static let modelKey = "ai.model"
     static let defaultModel = "claude-sonnet-5-5"
-    static let choices: [(id: String, label: String)] = [
-        ("claude-sonnet-5-5", "Sonnet 5.5 – schnell, günstig (empfohlen)"),
-        ("claude-opus-5-5", "Opus 5.5 – gründlicher, teurer (gut für Fotos)"),
-        ("claude-haiku-5-5", "Haiku 5.5 – am schnellsten, einfache Befehle")
+    /// Build 158 (Kai: „das Beste vom Besten testen können … schreib dabei, wie viel Mehrkosten das sind“): vier
+    /// Modelle mit Kostenvergleich gegenüber Sonnet; short = Name für den Knopf im KI-Fenster.
+    static let choices: [(id: String, label: String, short: String)] = [
+        ("claude-haiku-5-5", "Haiku 5.5 – am schnellsten, einfache Befehle · etwa ¼ bis 1/20 der Kosten von Sonnet", "Haiku"),
+        ("claude-sonnet-5-5", "Sonnet 5.5 – Standard, gutes Verhältnis aus Ergebnis und Preis", "Sonnet"),
+        ("claude-opus-5-5", "Opus 5.5 – gründlicher, gut für Fotos und schwierige Teile · etwa 2× Sonnet", "Opus"),
+        ("claude-fable-5-2", "Fable 5.2 – das stärkste Modell, für die härtesten Aufgaben · etwa 4× Sonnet", "Fable")
     ]
+
+    /// Kurzname des gewählten Modells
+    static var shortName: String {
+        choices.first(where: { $0.id == model })?.short ?? model
+    }
     /// Höchstens so viele Runden (Werkzeuge → Messwerte → Korrektur). Build 150: 24 statt 6 – ein Teil mit vielen
     /// Schritten brach sonst mittendrin ab.
     static let maxRounds = 24
@@ -82,6 +90,7 @@ enum ClaudeClient {
     /// (platform.claude.com/docs › Pricing); Haiku 5.5 kostet bei Anfragen über 100.000 Tokens mehr. Unbekanntes
     /// Modell = keine Angabe.
     static func prices(for model: String) -> (input: Double, cacheWrite: Double, cacheRead: Double, output: Double)? {
+        if model.contains("fable-5-2") { return (8, 10, 0.20, 40) }
         if model.contains("opus-5-5") { return (4, 5, 0.20, 20) }
         if model.contains("sonnet-5-5") { return (2, 2.5, 0.10, 10) }
         if model.contains("haiku-5-5") { return (0.10, 0.125, 0.01, 0.50) }
@@ -134,7 +143,8 @@ enum ClaudeClient {
         if usesWeb { tools.append(["type": "web_search_20250305", "name": "web_search", "max_uses": 5]) }
         var body: [String: Any] = [
             "model": model,
-            "max_tokens": 8000,
+            // Build 158: 16000 statt 8000 – Opus und Fable denken vor der Antwort nach, das zählt zur Ausgabe
+            "max_tokens": 16000,
             "system": systemPrompt,
             "tools": tools,
             "messages": messages
@@ -184,6 +194,9 @@ enum ClaudeClient {
             switch status {
             case 401: throw Failure(message: "API-Schlüssel ungültig (\(detail)).")
             case 429: throw Failure(message: "Zu viele Anfragen oder Guthaben aufgebraucht (\(detail)).")
+            case 403, 404:
+                throw Failure(message: "Das Modell „\(shortName)“ ist mit diesem Schlüssel bzw. Guthaben nicht verfügbar "
+                    + "(\(detail)). Oben im KI-Fenster ein anderes Modell wählen.")
             case 529: throw Failure(message: "Die Claude-API ist gerade überlastet – gleich noch einmal versuchen.")
             default: throw Failure(message: "Claude-API: \(detail)")
             }
