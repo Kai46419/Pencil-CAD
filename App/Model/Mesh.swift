@@ -34,6 +34,8 @@ struct Mesh {
     static let empty = Mesh()
 
     var triangleCount: Int { indices.count / 3 }
+    /// Anzahl der Kantenpunkte von Körpern ohne Dreiecke (nur Kanten gezeigt)
+    var looseEdgeCount = 0
 
     init() {}
 
@@ -78,6 +80,7 @@ struct Mesh {
         triangleFaces += other.triangleFaces
         edges += other.edges
         edgeRefs += other.edgeRefs
+        looseEdgeCount += other.indices.isEmpty ? other.edges.count : other.looseEdgeCount
     }
 
     /// Achsenparalleler Hüllquader (min, max).
@@ -93,8 +96,9 @@ struct Mesh {
                 result = (min: p, max: p)
             }
         }
-        // Build 167: Netz nur aus Kanten („Drahtmodell leicht“) – dann zählen die Kantenpunkte
-        if result == nil {
+        // Build 167/168: Körper nur aus Kanten („Drahtmodell leicht“ bzw. zu schwer für das schattierte Bild) haben
+        // keine Eckpunkte – dann zählen ihre Kantenpunkte, sonst schnitte die Kamera sie ab
+        if result == nil || looseEdgeCount > 0 {
             for p in edges where p.x.isFinite && p.y.isFinite && p.z.isFinite {
                 if let current = result {
                     result = (min: simd_min(current.min, p), max: simd_max(current.max, p))

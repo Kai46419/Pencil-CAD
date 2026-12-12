@@ -195,6 +195,9 @@ final class Renderer: NSObject, MTKViewDelegate {
     private var edgeCount = 0
     /// Körperkanten als zusammenhängende Linienzüge (für die breite Darstellung)
     private var edgePolylines: [[SIMD3<Float>]] = []
+    /// Kanten von Körpern ohne Dreiecke (Build 168: „Drahtmodell leicht“ bzw. zu schwer für das schattierte Bild).
+    /// Sie liegen direkt auf dem Hintergrund und werden deshalb immer und in der Hintergrund-Kantenfarbe gezeichnet.
+    private var loosePolylines: [[SIMD3<Float>]] = []
     /// Gewählte Kanten (Punktpaare)
     private var edgeHighlight: [SIMD3<Float>] = []
     private var hasFramedOnce = false
@@ -292,19 +295,43 @@ final class Renderer: NSObject, MTKViewDelegate {
         indexBuffer = makeBuffer(mesh.indices)
         indexCount = mesh.indices.count
         hasGlass = Renderer.containsTransparent(mesh.vertices)
-        let edges = mesh.edges.map { Vertex(position: $0, normal: SIMD3(0, 0, 1)) }
-        edgeBuffer = makeBuffer(edges)
-        edgeCount = edges.count
+        // Körper mit Dreiecken (die Dreiecke liegen körperweise hintereinander)
+        var solidBodies: Set<Int> = []
+        var lastBody = -1
+        for ref in mesh.triangleFaces where ref.body != lastBody {
+            lastBody = ref.body
+            solidBodies.insert(ref.body)
+        }
+        var edges: [Vertex] = []
         var polylines: [[SIMD3<Float>]] = []
+        var loose: [[SIMD3<Float>]] = []
+        var lastWasLoose = false
         for i in stride(from: 0, to: mesh.edges.count - 1, by: 2) {
             let a = mesh.edges[i], b = mesh.edges[i + 1]
-            if let last = polylines.last?.last, last == a {
-                polylines[polylines.count - 1].append(b)
+            let pair = i / 2
+            let isLoose: Bool = pair < mesh.edgeRefs.count ? !solidBodies.contains(mesh.edgeRefs[pair].body)
+                                                           : solidBodies.isEmpty
+            if isLoose {
+                if lastWasLoose, let last = loose.last?.last, last == a {
+                    loose[loose.count - 1].append(b)
+                } else {
+                    loose.append([a, b])
+                }
             } else {
-                polylines.append([a, b])
+                edges.append(Vertex(position: a, normal: SIMD3(0, 0, 1)))
+                edges.append(Vertex(position: b, normal: SIMD3(0, 0, 1)))
+                if !lastWasLoose, let last = polylines.last?.last, last == a {
+                    polylines[polylines.count - 1].append(b)
+                } else {
+                    polylines.append([a, b])
+                }
             }
+            lastWasLoose = isLoose
         }
+        edgeBuffer = makeBuffer(edges)
+        edgeCount = edges.count
         edgePolylines = polylines
+        loosePolylines = loose
         selectionBuffer = nil
         selectionCount = 0
         // Nah-/Fernebene an alle angezeigten Körper (inkl. Importkörper) anpassen
@@ -624,6 +651,18 @@ final class Renderer: NSObject, MTKViewDelegate {
                 encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: edgeCount)
             }
         }
+        // Körper ohne Dreiecke: nur ihre Kanten, in der Farbe für Linien auf dem Hintergrund
+        func drawLooseEdges(depth: MTLDepthStencilState) {
+            guard !loosePolylines.isEmpty else { return }
+            let group = LineGroup(polylines: loosePolylines, color: edgeOnBackground, width: 1.1, onTop: false)
+            let triangles = lineTriangles(group, viewHeight: viewHeight)
+            guard let buffer = makeBuffer(triangles) else { return }
+            encoder.setRenderPipelineState(edgePipeline)
+            encoder.setDepthStencilState(depth)
+            encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+            setUniforms(&uniforms)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: triangles.count)
+        }
 
         // Raster zuerst, damit es hinter halbtransparenten Körpern liegt
         if let gridTransform {
@@ -714,6 +753,9 @@ final class Renderer: NSObject, MTKViewDelegate {
                                               indexBuffer: indexBuffer, indexBufferOffset: 0)
             }
 
+            // Körper, die nur als Kanten gezeigt werden: hinter schattierten Körpern verdeckt
+            drawLooseEdges(depth: displayMode.isSolid ? depthState : alwaysDepthState)
+
             // Glas und klare Kunststoffe durchsichtig darüber (fragment_main lässt sie aus), ohne Tiefe zu schreiben
             let solidDrawn: Bool = displayMode.isSolid && (displayMode != .zebra || zebraPipeline == nil)
             if hasGlass, solidDrawn, let glassPipeline {
@@ -739,6 +781,9 @@ final class Renderer: NSObject, MTKViewDelegate {
                 encoder.drawIndexedPrimitives(type: .triangle, indexCount: selectionCount, indexType: .uint32,
                                               indexBuffer: selectionBuffer, indexBufferOffset: 0)
             }
+        } else {
+            // Gar keine Dreiecke (Build 167 zeichnete hier nichts – „Drahtmodell leicht“ blieb leer): nur die Kanten
+            drawLooseEdges(depth: alwaysDepthState)
         }
 
         // Bilder: halbtransparent, von Körpern davor verdeckt (uv steckt in der Normale)

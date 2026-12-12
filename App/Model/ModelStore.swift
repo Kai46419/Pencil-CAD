@@ -338,6 +338,30 @@ final class ModelStore: ObservableObject {
         didSet { if oldValue != displayLevelByIndex { displayLevelsChanged = true } }
     }
     private var displayLevelsChanged = false
+    /// Build 168 (Kai: „Wird das zu groß, lassen wir die Schattierung weg“): die Stufe nach der gröbsten
+    /// schattierten heißt „nur Kanten“ – der Körper wird dann gar nicht mehr in Dreiecke zerlegt.
+    private static let edgesLevel = 3
+    /// Dreiecks-Budget für alle gezeigten Körper zusammen (viele mittelschwere Körper sprengten sonst den Speicher)
+    private static let displayTotalBudget: Int =
+        ProcessInfo.processInfo.physicalMemory >= 7_500_000_000 ? 1_500_000 : 800_000
+    /// Flächenzahl, bei der eine Körperstelle auf „nur Kanten“ fiel (deutlich weniger Flächen → neu versuchen)
+    private var displayEdgeFaces: [Int: Int] = [:]
+    /// Körperstellen, die nur wegen des Gesamtbudgets gröber wurden: Stufe und Dreiecke davor (für den Rückweg)
+    private var displayDemoted: [Int: (level: Int, triangles: Int)] = [:]
+    private var displayTotalTight = false
+    private var edgeOnlyBodies: Set<Int> = []
+    private var displayDemotedKey: String? { folder.map { "displayDemoted." + $0.lastPathComponent } }
+
+    private func currentDisplayLevel(_ shape: PCKShape, index: Int) -> Int {
+        if let known = displayLevelByShape[ObjectIdentifier(shape)], known.shape === shape { return known.level }
+        return displayLevelByIndex[index] ?? 0
+    }
+
+    private func setDisplayLevel(_ shape: PCKShape, index: Int, level: Int) {
+        if displayLevelByShape.count > 512 { displayLevelByShape.removeAll() }
+        displayLevelByShape[ObjectIdentifier(shape)] = (shape, level)
+        displayLevelByIndex[index] = level
+    }
     /// Die Stufen merkt sich das Projekt (Einstellungen des iPads), damit das nächste Öffnen nicht erst wieder das
     /// feine Netz versucht
     private var displayLevelsKey: String? { folder.map { "displayLevels." + $0.lastPathComponent } }
@@ -345,9 +369,14 @@ final class ModelStore: ObservableObject {
     private func loadDisplayLevels() {
         guard let key = displayLevelsKey, let saved = UserDefaults.standard.array(forKey: key) as? [Int] else { return }
         for (index, level) in saved.enumerated() where level > 0 {
-            displayLevelByIndex[index] = min(level, Self.displayLevels.count - 1)
+            displayLevelByIndex[index] = min(level, Self.edgesLevel)
         }
         displayLevelsChanged = false
+        if let key = displayDemotedKey, let triples = UserDefaults.standard.array(forKey: key) as? [Int] {
+            for start in stride(from: 0, to: triples.count - 2, by: 3) {
+                displayDemoted[triples[start]] = (level: triples[start + 1], triangles: triples[start + 2])
+            }
+        }
     }
 
     private func saveDisplayLevels() {
@@ -360,9 +389,18 @@ final class ModelStore: ObservableObject {
         } else {
             UserDefaults.standard.removeObject(forKey: key)
         }
+        guard let demotedKey = displayDemotedKey else { return }
+        if displayDemoted.isEmpty {
+            UserDefaults.standard.removeObject(forKey: demotedKey)
+        } else {
+            var triples: [Int] = []
+            for (index, record) in displayDemoted { triples += [index, record.level, record.triangles] }
+            UserDefaults.standard.set(triples, forKey: demotedKey)
+        }
     }
 
-    /// Netz eines Körpers für die Anzeige innerhalb des Budgets; liefert auch die benutzte Sehnenabweichung
+    /// Netz eines Körpers für die Anzeige innerhalb des Budgets; liefert auch die benutzte Sehnenabweichung.
+    /// Passt der Körper auch in der gröbsten Stufe nicht ins Budget, gibt es nur seine Kanten (Build 168).
     private func displayMesh(_ shape: PCKShape, index: Int, color: SIMD3<Float>, base: Double) -> (mesh: Mesh, deflection: Double) {
         let id = ObjectIdentifier(shape)
         let fine = displayDeflection(shape, base: base)
@@ -370,25 +408,40 @@ final class ModelStore: ObservableObject {
         // Unbekannte Form: bei der Stufe ihres Vorgängers beginnen, sehr viele Flächen gleich gröber
         var level = known ?? max(displayLevelByIndex[index] ?? 0, shape.faceCount > 6000 ? 2 : (shape.faceCount > 2000 ? 1 : 0))
         var triedFiner = known != nil
+        // Der Vorgänger war nur noch als Kanten zu sehen, die neue Form hat deutlich weniger Flächen:
+        // einmal wieder schattiert versuchen
+        if known == nil, level >= Self.edgesLevel, let faces = displayEdgeFaces[index], shape.faceCount * 10 < faces * 7 {
+            level = Self.edgesLevel - 1
+            triedFiner = true
+        }
         while true {
+            if level >= Self.edgesLevel {
+                setDisplayLevel(shape, index: index, level: Self.edgesLevel)
+                if shape.faceCount > (displayEdgeFaces[index] ?? 0) { displayEdgeFaces[index] = shape.faceCount }
+                return (Mesh(shape.edgeMesh(deflection: fine), body: index, color: color), fine)
+            }
             let setting = Self.displayLevels[level]
             let deflection = fine * setting.factor
             let raw = shape.triangulate(deflection: deflection, angle: setting.angle)
             let triangles = raw.indexData.count / (3 * MemoryLayout<UInt32>.stride)
-            if triangles > Self.displayTriangleBudget, level < Self.displayLevels.count - 1 {
+            if triangles > Self.displayTriangleBudget {
+                if level == Self.edgesLevel - 1 {
+                    // Auch grob zu schwer: Dreiecke wieder freigeben, nur die Kanten zeigen
+                    shape.dropMeshCache()
+                    displayEdgeFaces[index] = shape.faceCount
+                    CrashLog.note("Netz: Körper \(index + 1) nur Kanten (\(triangles) Dreiecke in der gröbsten Stufe, \(shape.faceCount) Flächen)")
+                }
                 level += 1
                 triedFiner = true
                 continue
             }
             // Weit unter dem Budget und gröber als nötig (Körper wurde kleiner): einmal eine Stufe feiner versuchen
-            if !triedFiner, level > 0, triangles < Self.displayTriangleBudget / 25 {
+            if !triedFiner, !displayTotalTight, level > 0, triangles < Self.displayTriangleBudget / 25 {
                 triedFiner = true
                 level -= 1
                 continue
             }
-            if displayLevelByShape.count > 512 { displayLevelByShape.removeAll() }
-            displayLevelByShape[id] = (shape, level)
-            displayLevelByIndex[index] = level
+            setDisplayLevel(shape, index: index, level: level)
             if level > 0, known == nil {
                 CrashLog.note("Netz: Körper \(index + 1) in Stufe \(level) (\(triangles) Dreiecke, \(shape.faceCount) Flächen)")
             }
@@ -2471,16 +2524,18 @@ final class ModelStore: ObservableObject {
         let deflection = previewBodies != nil && previewName == Self.regionPreviewName ? 0.025 : 0.05
         let exploded = explodeOffsets(shown)
         let baseDeflection = deflection
+        // Erst alle Netze sammeln, dann das Gesamtbudget prüfen, dann zusammensetzen
+        var entries: [(index: Int, mesh: Mesh)] = []
+        // Große bzw. schwere Körper gröber vernetzen (displayDeflection, displayMesh). Der Schlüssel des
+        // Zwischenspeichers ist die Grundfeinheit; die Stufe hängt nur an der Form.
+        // „Drahtmodell leicht“ hat einen eigenen Schlüssel (negativ), damit sich die Netze nicht vermischen
+        let cacheKey = edgesOnlyDisplay ? -baseDeflection : baseDeflection
         for (index, body) in shown.enumerated() where !body.isHidden {
             let color = override ?? body.renderColor
             let placement = body.placementValues
-            // Große bzw. schwere Körper gröber vernetzen (displayDeflection, displayMesh). Der Schlüssel des
-            // Zwischenspeichers ist die Grundfeinheit; die Stufe hängt nur an der Form.
-            // „Drahtmodell leicht“ hat einen eigenen Schlüssel (negativ), damit sich die Netze nicht vermischen
-            let deflection = edgesOnlyDisplay ? -baseDeflection : baseDeflection
             let bodyMesh: Mesh
             if index < remeshCache.count, let cached = remeshCache[index],
-               cached.shape === body.shape, cached.deflection == deflection,
+               cached.shape === body.shape, cached.deflection == cacheKey,
                cached.color == color, cached.placement == placement {
                 bodyMesh = cached.mesh
                 reused += 1
@@ -2490,14 +2545,24 @@ final class ModelStore: ObservableObject {
             } else {
                 bodyMesh = displayMesh(body.shape, index: index, color: color, base: baseDeflection).mesh
             }
+            entries.append((index, bodyMesh))
+        }
+        if !edgesOnlyDisplay {
+            applyTotalBudget(&entries, shown: shown, override: override, base: baseDeflection)
+        }
+        for entry in entries {
+            let index = entry.index
+            let body = shown[index]
+            let bodyMesh = entry.mesh
             let bytes = bodyMesh.vertices.count * MemoryLayout<Vertex>.stride
                 + bodyMesh.indices.count * MemoryLayout<UInt32>.stride
                 + bodyMesh.triangleFaces.count * MemoryLayout<FaceRef>.stride
                 + bodyMesh.edges.count * MemoryLayout<SIMD3<Float>>.stride
                 + bodyMesh.edgeRefs.count * MemoryLayout<EdgeRef>.stride
             if bytes <= Self.remeshCacheByteLimit - cacheBytes {
-                nextCache[index] = RemeshEntry(shape: body.shape, deflection: deflection,
-                                               color: color, placement: placement, mesh: bodyMesh)
+                nextCache[index] = RemeshEntry(shape: body.shape, deflection: cacheKey,
+                                               color: override ?? body.renderColor,
+                                               placement: body.placementValues, mesh: bodyMesh)
                 cacheBytes += bytes
             }
             if let motion = displayMotions[index] {
@@ -2521,6 +2586,84 @@ final class ModelStore: ObservableObject {
         }
     }
     private var notedTriangles = 0
+
+    /// Build 168: Gesamtbudget. Sind alle gezeigten Körper zusammen zu schwer, wird der jeweils schwerste eine
+    /// Stufe gröber, zuletzt nur noch als Kanten gezeigt. Wird wieder Platz frei (Körper gelöscht oder
+    /// ausgeblendet), bekommen die zurückgestuften Körper ihre alte Stufe zurück.
+    private func applyTotalBudget(_ entries: inout [(index: Int, mesh: Mesh)], shown: [SceneBody],
+                                  override: SIMD3<Float>?, base: Double) {
+        var total = 0
+        for entry in entries { total += entry.mesh.triangleCount }
+        let budget = Self.displayTotalBudget
+        var recordsChanged = false
+        // Rückweg: nur außerhalb von Vorschauen, und nur wenn danach noch deutlich Luft bleibt
+        if previewBodies == nil, !displayDemoted.isEmpty {
+            let records = displayDemoted.sorted { $0.value.triangles < $1.value.triangles }
+            for (index, record) in records {
+                guard let slot = entries.firstIndex(where: { $0.index == index }) else {
+                    if index >= shown.count {
+                        displayDemoted[index] = nil
+                        recordsChanged = true
+                    }
+                    continue
+                }
+                let shape = shown[index].shape
+                guard currentDisplayLevel(shape, index: index) > record.level else {
+                    displayDemoted[index] = nil
+                    recordsChanged = true
+                    continue
+                }
+                let before = entries[slot].mesh.triangleCount
+                guard total - before + record.triangles <= budget * 8 / 10 else { continue }
+                displayDemoted[index] = nil
+                recordsChanged = true
+                setDisplayLevel(shape, index: index, level: record.level)
+                let color = override ?? shown[index].renderColor
+                entries[slot].mesh = displayMesh(shape, index: index, color: color, base: base).mesh
+                total += entries[slot].mesh.triangleCount - before
+                CrashLog.note("Netz: Körper \(index + 1) wieder in Stufe \(record.level), gesamt \(total) Dreiecke")
+            }
+        }
+        var steps = 0
+        while total > budget, steps < 4 * max(1, entries.count) {
+            steps += 1
+            var slot = -1
+            var heaviest = 0
+            for (position, entry) in entries.enumerated() where entry.mesh.triangleCount > heaviest {
+                heaviest = entry.mesh.triangleCount
+                slot = position
+            }
+            guard slot >= 0 else { break }
+            let index = entries[slot].index
+            let shape = shown[index].shape
+            let level = currentDisplayLevel(shape, index: index)
+            if displayDemoted[index] == nil {
+                displayDemoted[index] = (level: level, triangles: heaviest)
+                recordsChanged = true
+            }
+            setDisplayLevel(shape, index: index, level: level + 1)
+            if level + 1 >= Self.edgesLevel { shape.dropMeshCache() }
+            let color = override ?? shown[index].renderColor
+            entries[slot].mesh = displayMesh(shape, index: index, color: color, base: base).mesh
+            total += entries[slot].mesh.triangleCount - heaviest
+            CrashLog.note("Netz: Gesamtbudget – Körper \(index + 1) in Stufe \(level + 1), gesamt \(total) Dreiecke")
+        }
+        displayTotalTight = !displayDemoted.isEmpty
+        if recordsChanged { displayLevelsChanged = true }
+        guard previewBodies == nil else { return }
+        var edgeOnly: Set<Int> = []
+        for entry in entries where currentDisplayLevel(shown[entry.index].shape, index: entry.index) >= Self.edgesLevel {
+            edgeOnly.insert(entry.index)
+        }
+        let added = edgeOnly.subtracting(edgeOnlyBodies).sorted()
+        edgeOnlyBodies = edgeOnly
+        guard !added.isEmpty else { return }
+        let names = added.map { String($0 + 1) }.joined(separator: ", ")
+        let text = (added.count == 1 ? "Körper \(names) ist" : "Körper \(names) sind")
+            + " für das schattierte Bild zu schwer und " + (added.count == 1 ? "wird" : "werden")
+            + " nur mit Kanten gezeigt. Die Konstruktion selbst ist unverändert."
+        Task { @MainActor [weak self] in self?.message = text }
+    }
 
     // MARK: Messen
 

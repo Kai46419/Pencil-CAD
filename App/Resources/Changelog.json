@@ -1,5 +1,16 @@
 [
  {
+  "build": 168,
+  "date": "12.12.2026",
+  "title": "Zu schwer? Dann ohne Schattierung – automatisch",
+  "details": [
+   "Passt ein Körper auch grob vernetzt nicht ins Dreiecks-Budget, zeigt PencilCAD ihn automatisch nur noch mit seinen Kanten. Die übrigen Körper bleiben schattiert. Unten erscheint dazu ein Hinweis.",
+   "Neu ist ein Budget für alle Körper zusammen (bisher nur je Körper): Bei vielen schweren Körpern wird zuerst der schwerste gröber, zuletzt nur als Kanten gezeigt. Wird wieder Platz frei, kommt die Schattierung von selbst zurück.",
+   "Fehler aus Build 167 behoben: „Drahtmodell leicht“ hätte ein leeres Bild gezeigt, weil ohne Dreiecke gar nichts gezeichnet wurde. Jetzt werden die Kanten gezeichnet.",
+   "Körper, die nur als Kanten zu sehen sind, lassen sich nicht an Flächen antippen. Die Konstruktion selbst bleibt unverändert und exakt."
+  ]
+ },
+ {
   "build": 167,
   "date": "12.12.2026",
   "title": "Drahtmodell leicht – Anzeige ganz ohne Dreiecke",
@@ -196,17 +207,6 @@
    "Skizze: neue „3D-Ansicht“ (PRÜFEN und unten im Skizzenfenster). Die Skizze kippt schräg, ein Finger dreht, der Stift zeichnet weiter auf der Ebene. „Normal zu Skizze“ stellt wieder gerade.",
    "Blech: „Blechteil aus Skizze“ und „Profil biegen“ haben ein Feld „Blechdicke“. Vorgabe ist die Dicke der Regel.",
    "Blech: „In Blech umwandeln“ sagt jetzt klar, dass danach gekantet wird, und hat den Knopf „OK, weiter mit Kanten“."
-  ]
- },
- {
-  "build": 148,
-  "date": "12.12.2026",
-  "title": "Jedes Werkzeug mit eigener Erklär-Animation",
-  "details": [
-   "Alle rund 170 Werkzeuge der Menüs durchgesehen: keine Animation kommt mehr doppelt vor.",
-   "126 neue Animationen: jede Variante von Rechteck, Kreis, Bogen, Polygon, Langloch und Spline, alle Bedingungen, Schneiden/Teilen/Verlängern, Muster, Referenz.",
-   "Modell: Grundkörper, Blech (15 Werkzeuge + Exporte), Einfügen, alle Ansichtsarten, Netz, Profilrahmen, Helix, Negativform, Bewegung prüfen u. a.",
-   "Die drei Schritte daneben passen jetzt genau zum jeweiligen Werkzeug."
   ]
  }
 ]
