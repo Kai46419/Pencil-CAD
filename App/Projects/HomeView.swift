@@ -21,6 +21,8 @@ struct HomeView: View {
     @State private var backupMessage: String?
     /// Design (AppTheme): beobachtet, damit das Symbol im Knopf „Design“ mitwechselt
     @AppStorage(AppTheme.modeKey) private var appearanceMode = ""
+    /// Build 144: geöffneter Eintrag „Was ist neu“ (Spalte rechts)
+    @State private var openedChange: ChangeEntry?
 
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 280), spacing: 24)]
 
@@ -28,6 +30,9 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
+                if !isSelecting {
+                    WhatsNewSection(opened: $openedChange)
+                }
                 Text(isSelecting ? "Projekte zum Löschen antippen" : "Projekte (\(projects.projects.count))")
                     .font(.title2.weight(.semibold))
                 LazyVGrid(columns: columns, alignment: .leading, spacing: 28) {
@@ -52,6 +57,15 @@ struct HomeView: View {
             .padding(.vertical, 28)
         }
         .background(Theme.homeBackground.ignoresSafeArea())
+        .overlay(alignment: .trailing) {
+            if openedChange != nil {
+                WhatsNewPanel(opened: $openedChange)
+                    .padding(.vertical, 16)
+                    .padding(.trailing, 16)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: openedChange?.id)
         .appTheme()
         .onAppear { projects.reload() }
         .sheet(isPresented: $showsBackups) { backupSheet }

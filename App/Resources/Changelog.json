@@ -1,0 +1,182 @@
+[
+ {
+  "build": 145,
+  "date": "12.12.2026",
+  "title": "„Was ist neu“ auf der Startseite",
+  "details": [
+   "Die letzten 20 Änderungen als Einzeiler, neueste oben; Neues seit dem letzten Ansehen ist blau markiert.",
+   "Antippen öffnet rechts die Zeitleiste mit allen Einzelheiten."
+  ]
+ },
+ {
+  "build": 144,
+  "date": "12.12.2026",
+  "title": "Anleitung als Animation im Menü",
+  "details": [
+   "Im aufgeklappten Menü steht oben das Werkzeug unter dem Stift – daneben der Knopf „Anleitung“.",
+   "Er öffnet rechts eine Spalte mit einer kurzen Animation in Schleife und den drei Schritten.",
+   "Zuerst für alle KONSTR.-Werkzeuge (Ebenen, Achsen, Punkt) sowie Extrudieren, Abrunden, Fasen, Verschieben."
+  ]
+ },
+ {
+  "build": 143,
+  "date": "12.12.2026",
+  "title": "KI baut echte Features, Bewegung prüfen",
+  "details": [
+   "KI zeichnet Skizzen, extrudiert, rundet/fast Kanten, baut Profilrahmen – alles im Verlauf.",
+   "KI ändert vorhandene Werte im Verlauf („mach die Platte 30 mm länger“).",
+   "Material per KI, Änderungsbericht mit Masse vorher/nachher, aufklappbares Protokoll.",
+   "Zeichnung als PDF an die KI (Zeichnung → Teil).",
+   "PRÜFEN › Bewegung prüfen: Tür/Schublade durchfahren, Kollisionen finden.",
+   "Masse in Zuschnittliste und Stückliste (Werkstoff, Gewicht)."
+  ]
+ },
+ {
+  "build": 142,
+  "date": "11.12.2026",
+  "title": "Profilrahmen, Baugruppenzeichnung, KI zurück",
+  "details": [
+   "ERSTELLEN › Profilrahmen: Skizzenlinien → Rohr, Rundrohr, Winkel, Flachstahl; Gehrung oder stumpf; Zuschnittliste.",
+   "ANSICHT › Baugruppenzeichnung: A3 mit Explosion, Positionsnummern, Stückliste, PDF.",
+   "STEP-Import: lose Flächen werden vernäht, jedes Teil ein eigener Körper.",
+   "KI-Assistent wieder da – mit Foto/Skizze und Nachmessen nach jedem Schritt.",
+   "Explosion: Schieberegler unten, Teile gehen in alle Richtungen auseinander."
+  ]
+ },
+ {
+  "build": 141,
+  "date": "11.12.2026",
+  "title": "Getrennte Stücke werden eigene Körper",
+  "details": [
+   "Zerfällt ein Körper beim Abziehen/Schneiden in getrennte Stücke, wird jedes ein eigener Körper.",
+   "Gilt auch für „Fest anwenden“ am Negativteil."
+  ]
+ },
+ {
+  "build": 140,
+  "date": "11.12.2026",
+  "title": "Explosionsansicht",
+  "details": [
+   "Rechte Leiste › Explosion: Pfeil ziehen zieht die Körper auseinander (nur Ansicht)."
+  ]
+ },
+ {
+  "build": 139,
+  "date": "11.12.2026",
+  "title": "Negativteil lebendig",
+  "details": [
+   "Rotes Negativteil antippen und verschieben – die Aussparung wandert live mit.",
+   "Einstellungen: Spiel (z. B. 0,2 mm), „Wirkt auf“ alle oder bestimmte Körper, „Fest anwenden“."
+  ]
+ },
+ {
+  "build": 138,
+  "date": "11.12.2026",
+  "title": "Werkzeugnamen groß im Menü",
+  "details": [
+   "Stift über ein Symbol im aufgeklappten Menü: voller Name und Erklärung oben im Feld."
+  ]
+ },
+ {
+  "build": 137,
+  "date": "11.12.2026",
+  "title": "Skizzenfenster schließen",
+  "details": [
+   "Das Fenster mit dem blauen U lässt sich mit ✕ schließen und oben rechts wieder öffnen."
+  ]
+ },
+ {
+  "build": 136,
+  "date": "11.12.2026",
+  "title": "Foto in der Skizze",
+  "details": [
+   "REFERENZ › Bild aus Fotos/Dateien/Kamera direkt in der Skizze, liegt auf der Skizzenebene.",
+   "Danach kalibrieren: zwei Punkte, echtes Maß – maßstabsgetreu nachzeichnen."
+  ]
+ },
+ {
+  "build": 135,
+  "date": "11.12.2026",
+  "title": "Mehrere Flächen als eine hochziehen",
+  "details": [
+   "Extrudieren „Als ganze Fläche (oben geschlossen)“ mit mehreren Flächen, auch Schrägen."
+  ]
+ },
+ {
+  "build": 134,
+  "date": "11.12.2026",
+  "title": "Zugrichtung bei geschlossener Oberseite",
+  "details": [
+   "Richtung folgt der größten ebenen Fläche – kein Sprung mehr auf eine falsche Höhe."
+  ]
+ },
+ {
+  "build": 133,
+  "date": "10.12.2026",
+  "title": "Geschlossene Oberseite auch mit Rundungen",
+  "details": [
+   "Nicht ebene Flächen werden mitgenommen; Notlösung über die konvexe Hülle."
+  ]
+ },
+ {
+  "build": 132,
+  "date": "10.12.2026",
+  "title": "Als ganze Fläche hochziehen",
+  "details": [
+   "Neue Option: mehrere Oberseiten als eine geschlossene Fläche extrudieren."
+  ]
+ },
+ {
+  "build": 131,
+  "date": "10.12.2026",
+  "title": "Verjüngung an Flächen repariert",
+  "details": [
+   "„Umriss der Fläche nicht lesbar“ behoben – gerade Kanten kommen exakt aus dem Kernel."
+  ]
+ },
+ {
+  "build": 130,
+  "date": "09.12.2026",
+  "title": "Runder Pfeil für die Verjüngung",
+  "details": [
+   "Verjüngung über einen runden orangen Doppelpfeil am Ring einstellen (±45°).",
+   "Auch beim Extrudieren einzelner Flächen; Kreis an drei Tangenten mit größerem Fangbereich."
+  ]
+ },
+ {
+  "build": 129,
+  "date": "08.12.2026",
+  "title": "Röntgen, neue Ebenen, Schnittkurve, Kurvenbrücke",
+  "details": [
+   "Röntgen-Deckkraft einstellbar.",
+   "Ebene parallel durch Punkt, Ebene auf Kurve, Achse senkrecht zur Fläche am Punkt.",
+   "Skizze: Schnittkurve, Kurvenbrücke; Schütteln beim Linienzug macht einen Tangentenbogen."
+  ]
+ },
+ {
+  "build": 128,
+  "date": "08.12.2026",
+  "title": "Bedingungsleiste und Infozeile",
+  "details": [
+   "Bedingungen immer sichtbar neben der Skizzenpalette.",
+   "Unten Infozeile: Anzahl und Länge gewählter Kanten, Flächen in mm².",
+   "Knopf „Normal zu Skizze“ und Verjüngungsring."
+  ]
+ },
+ {
+  "build": 127,
+  "date": "08.12.2026",
+  "title": "Geschlossene Spline extrudierbar",
+  "details": [
+   "Spline schließt sich bei kleiner Lücke und lässt sich extrudieren."
+  ]
+ },
+ {
+  "build": 126,
+  "date": "08.12.2026",
+  "title": "Bogenwerkzeug verbessert",
+  "details": [
+   "Ohne vorherige Linie wird es ein 3-Punkt-Bogen; kein Mini-Tangentenbogen mehr durch Zittern."
+  ]
+ }
+]
