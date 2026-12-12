@@ -97,7 +97,7 @@ struct AIPanel: View {
         }
         .fullScreenCover(isPresented: $takesPhoto) {
             CameraCapture { image in
-                attach(image)
+                if let image { attach(image) }
                 takesPhoto = false
             }
             .ignoresSafeArea()
