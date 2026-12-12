@@ -548,7 +548,8 @@ fileprivate struct GuideDrawing {
             }
             poly(circle, fill: soft.opacity(0.3 + 0.4 * e(0.38, 0.44)), stroke: blue)
             let o = e(0.52, 0.72) * f
-            for (a, b) in [(SIMD3<Double>(0, 0, 0), circle[15]), ([50, 0, 0], circle[21]), ([50, 50, 0], circle[3]), ([0, 50, 0], circle[9])] {
+            let corners: [SIMD3<Double>] = [[0, 0, 0], [50, 0, 0], [50, 50, 0], [0, 50, 0]]
+            for (a, b) in zip(corners, [circle[15], circle[21], circle[3], circle[9]]) {
                 seg(a, b, color: blue, width: 1.5, opacity: o)
             }
             pen(at: [25, 0, 0], tapAt: 0.2)
