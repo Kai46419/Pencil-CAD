@@ -336,6 +336,8 @@ private struct ProjectCard: View {
     @State private var isHovered = false
     /// Build 164 (Kai: „Speicherplatzverwaltung“): Größe des Projektordners in MB, wird im Hintergrund gezählt
     @State private var megabytes: Int?
+    /// Build 175 (Kai): bisherige KI-Kosten dieses Projekts
+    @State private var aiCost = 0.0
 
     /// Grund hinter dem Vorschaubild: hell weiß, dunkel Viewport-Anthrazit #2E3440
     private static let tileBackground = Color(SketchTheme.dynamic(light: .white, dark: SketchTheme.uiRGB(46, 52, 64)))
@@ -391,10 +393,17 @@ private struct ProjectCard: View {
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            if aiCost > 0 {
+                Text("KI-Kosten ≈ \(ClaudeClient.dollars(aiCost))")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .task(id: revision) {
             let folder = project.folder
             megabytes = await Task.detached { CrashLog.folderSize(folder).megabytes }.value
+            aiCost = await Task.detached { AIProjectCost.read(in: folder) }.value
         }
         .contentShape(Rectangle())
         .onHover { hovering in

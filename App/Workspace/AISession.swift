@@ -6,6 +6,38 @@ import SwiftUI
 // und Protokoll wieder da. Eine unterbrochene Anweisung wird als solche markiert; „Weitermachen“ setzt sie fort –
 // absichtlich nicht von selbst, weil jede Runde Geld kostet.
 
+/// Build 175 (Kai: „unter jede Zeichnung die Kosten für dieses Projekt“): KI-Kosten eines Projekts in einer kleinen
+/// eigenen Datei, damit die Startseite sie lesen kann, ohne das ganze Gespräch zu laden. Sie zählt weiter, auch wenn
+/// der Verlauf geleert oder gekürzt wird.
+enum AIProjectCost {
+    private struct Chat: Decodable {
+        var entries: [Item]
+    }
+
+    private struct Item: Decodable {
+        var cost: Double?
+    }
+
+    static func url(in folder: URL) -> URL { folder.appending(path: "ai-cost.txt") }
+
+    static func read(in folder: URL) -> Double {
+        if let text = try? String(contentsOf: url(in: folder), encoding: .utf8),
+           let value = Double(text.trimmingCharacters(in: .whitespacesAndNewlines)), value.isFinite, value >= 0 {
+            return value
+        }
+        // Projekte aus der Zeit davor: aus dem gespeicherten Verlauf zusammenzählen
+        guard let data = try? Data(contentsOf: folder.appending(path: "ai-chat.json")),
+              let chat = try? JSONDecoder().decode(Chat.self, from: data) else { return 0 }
+        var sum = 0.0
+        for item in chat.entries { sum += item.cost ?? 0 }
+        return sum
+    }
+
+    static func write(_ value: Double, in folder: URL) {
+        try? String(value).write(to: url(in: folder), atomically: true, encoding: .utf8)
+    }
+}
+
 @MainActor
 final class AISession: ObservableObject {
     struct Entry: Identifiable, Codable {
@@ -29,6 +61,14 @@ final class AISession: ObservableObject {
 
     @Published var entries: [Entry] = []
     @Published var isSending = false
+    /// Build 175: bisherige KI-Kosten dieses Projekts (geschätzt, in Dollar)
+    @Published private(set) var costTotal = 0.0
+
+    func addCost(_ cost: Double) {
+        guard cost.isFinite, cost > 0 else { return }
+        costTotal += cost
+        if let folder = url?.deletingLastPathComponent() { AIProjectCost.write(costTotal, in: folder) }
+    }
     /// Vorschaubild je Anweisung (nur solange die App läuft)
     var thumbnails: [UUID: UIImage] = [:]
     /// Bilder der letzten Anweisung, damit „Erneut senden“ sie wieder mitschickt (nur solange die App läuft)
@@ -106,6 +146,7 @@ final class AISession: ObservableObject {
 
     init(folder: URL?) {
         url = folder?.appending(path: "ai-chat.json")
+        if let folder { costTotal = AIProjectCost.read(in: folder) }
         load()
     }
 

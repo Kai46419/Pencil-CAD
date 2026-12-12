@@ -1,5 +1,15 @@
 [
  {
+  "build": 175,
+  "date": "12.12.2026",
+  "title": "KI-Kosten je Projekt",
+  "details": [
+   "Auf der Startseite steht unter jedem Projekt, was die KI dafür bisher gekostet hat (geschätzt).",
+   "Im KI-Fenster steht oben nur noch der Betrag des geöffneten Projekts; ein neues Projekt beginnt bei null. Die Summe über alle Projekte steht in den KI-Einstellungen.",
+   "Der Betrag zählt weiter, auch wenn der Gesprächsverlauf geleert wird. Bei älteren Projekten wird er aus dem gespeicherten Verlauf zusammengezählt und kann deshalb zu niedrig sein."
+  ]
+ },
+ {
   "build": 174,
   "date": "12.12.2026",
   "title": "Absturz beim Skalieren: bessere Diagnose",
@@ -189,15 +199,6 @@
    "Klein zeigt die Karte die Eingabe und die laufenden Schritte; der Pfeil nach oben klappt den ganzen Verlauf mit Protokoll auf.",
    "Die Zeitleiste weicht, solange das KI-Fenster offen ist. Der Knopf mit dem Zeitleisten-Symbol im Fenster blendet sie wieder ein.",
    "Behoben: „Boolesch: Körper nicht gefunden“. Vereinigte die KI mehrere Körper in einer Runde, verrutschten die Nummern nach jedem Schritt. Jetzt bleiben die Nummern innerhalb einer Runde gültig, und die KI kann viele Körper in einem einzigen Schritt vereinigen oder abziehen."
-  ]
- },
- {
-  "build": 153,
-  "date": "12.12.2026",
-  "title": "KI günstiger: Zwischenspeicher und Verbrauchsanzeige",
-  "details": [
-   "Die KI nutzt jetzt Prompt-Caching: Werkzeugliste, Anleitung und der bisherige Verlauf werden bei Anthropic kurz zwischengespeichert und kosten in den Folgerunden nur einen Bruchteil.",
-   "Im Protokoll jeder Anweisung steht am Ende der Verbrauch: Tokens hinein (und wie viel davon aus dem Zwischenspeicher kam) und Tokens heraus."
   ]
  }
 ]

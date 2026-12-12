@@ -145,8 +145,9 @@ struct AIPanel: View {
                 .disabled(session.isSending)
                 .accessibilityLabel("KI-Modell wählen, jetzt \(ClaudeClient.shortName)")
             }
-            if costTotal > 0 {
-                Text("bisher ≈ \(ClaudeClient.dollars(costTotal))")
+            if session.costTotal > 0 {
+                // Build 175 (Kai): nur die Kosten dieses Projekts; die Summe über alle steht in den Einstellungen
+                Text("Projekt ≈ \(ClaudeClient.dollars(session.costTotal))")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -322,8 +323,9 @@ struct AIPanel: View {
                      + "erhöhen. Das Modell lässt sich auch oben im KI-Fenster wechseln.")
             }
             Section {
-                LabeledContent("Bisher verbraucht", value: "≈ " + ClaudeClient.dollars(costTotal))
-                Button("Zähler zurücksetzen") { costTotal = 0 }
+                LabeledContent("Dieses Projekt", value: "≈ " + ClaudeClient.dollars(session.costTotal))
+                LabeledContent("Alle Projekte zusammen", value: "≈ " + ClaudeClient.dollars(costTotal))
+                Button("Zähler für alle Projekte zurücksetzen") { costTotal = 0 }
                     .disabled(costTotal <= 0)
                 Button("Gesprächsverlauf dieses Projekts leeren", role: .destructive) { session.clear() }
                     .disabled(session.entries.isEmpty || session.isSending)
@@ -653,6 +655,7 @@ struct AIPanel: View {
                 if let cost = ClaudeClient.cost(used) {
                     line += " (≈ \(ClaudeClient.dollars(cost)))"
                     costTotal += cost
+                    session.addCost(cost)
                     session.entries[index].cost = cost
                 }
                 session.entries[index].log.append(line)

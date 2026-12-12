@@ -192,6 +192,8 @@ final class ProjectStore: ObservableObject {
             try FileManager.default.copyItem(at: original.folder, to: staging)
             try JSONEncoder().encode(Info(name: copy.name, modified: copy.modified))
                 .write(to: staging.appending(path: "project.json"), options: .atomic)
+            // Build 175: die Kopie ist ein neues Projekt – ihre KI-Kosten beginnen bei null
+            AIProjectCost.write(0, in: staging)
             try FileManager.default.moveItem(at: staging, to: copy.folder)
             lastWriteError = nil
         } catch {
