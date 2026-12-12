@@ -1,5 +1,14 @@
 [
  {
+  "build": 153,
+  "date": "12.12.2026",
+  "title": "KI günstiger: Zwischenspeicher und Verbrauchsanzeige",
+  "details": [
+   "Die KI nutzt jetzt Prompt-Caching: Werkzeugliste, Anleitung und der bisherige Verlauf werden bei Anthropic kurz zwischengespeichert und kosten in den Folgerunden nur einen Bruchteil.",
+   "Im Protokoll jeder Anweisung steht am Ende der Verbrauch: Tokens hinein (und wie viel davon aus dem Zwischenspeicher kam) und Tokens heraus."
+  ]
+ },
+ {
   "build": 152,
   "date": "12.12.2026",
   "title": "Baugruppen mit Gelenken, START-Rubrik, schönere Animationen",
@@ -188,14 +197,6 @@
   "title": "Zugrichtung bei geschlossener Oberseite",
   "details": [
    "Richtung folgt der größten ebenen Fläche – kein Sprung mehr auf eine falsche Höhe."
-  ]
- },
- {
-  "build": 133,
-  "date": "10.12.2026",
-  "title": "Geschlossene Oberseite auch mit Rundungen",
-  "details": [
-   "Nicht ebene Flächen werden mitgenommen; Notlösung über die konvexe Hülle."
   ]
  }
 ]

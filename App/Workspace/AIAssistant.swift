@@ -64,6 +64,18 @@ enum ClaudeClient {
     static var webSearchEnabled: Bool { UserDefaults.standard.object(forKey: webSearchKey) as? Bool ?? true }
     /// In dieser Sitzung von der API abgelehnt (z. B. in der Console nicht freigeschaltet): ohne Websuche weiter
     static var webSearchRejected = false
+    /// Build 153: Zwischenspeicher (Prompt-Caching) von der API abgelehnt – dann ohne weiter
+    static var cachingRejected = false
+
+    /// Build 153 (Kai: „wie viel Tokens werden dafür verbraucht?“): Verbrauch der laufenden Anweisung
+    struct Usage {
+        var input = 0
+        var cacheRead = 0
+        var cacheWrite = 0
+        var output = 0
+        var totalInput: Int { input + cacheRead + cacheWrite }
+    }
+    static var usage = Usage()
 
     /// Eigene Sitzung mit langen Wartezeiten: eine Runde mit Foto, Websuche und vielen Werkzeugen dauert teils
     /// Minuten, die Antwort kommt erst am Ende (Kai: „The request timed out“ nach 120 s).
@@ -97,14 +109,25 @@ enum ClaudeClient {
         var tools = AITools.definitions + AITools.extraDefinitions + AITools.assemblyDefinitions
         let usesWeb = webSearchEnabled && !webSearchRejected
         if usesWeb { tools.append(["type": "web_search_20250305", "name": "web_search", "max_uses": 5]) }
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model,
             "max_tokens": 8000,
             "system": systemPrompt,
             "tools": tools,
             "messages": messages
         ]
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        // Build 153: Prompt-Caching. Jede Runde schickt Werkzeugliste, Anleitung und den bisherigen Verlauf erneut;
+        // mit Zwischenspeicher kostet der schon bekannte Teil nur einen Bruchteil. Zwei Marken: eine hinter der
+        // Anleitung (gilt auch für die nächste Anweisung), eine automatische am Ende des Gesprächs (wandert mit).
+        let caches = !cachingRejected
+        if caches {
+            let ephemeral: [String: Any] = ["type": "ephemeral"]
+            let system: [[String: Any]] = [["type": "text", "text": systemPrompt, "cache_control": ephemeral]]
+            body["system"] = system
+            body["cache_control"] = ephemeral
+        }
+        // Sortierte Schlüssel: der Zwischenspeicher greift nur, wenn der Anfang jeder Anfrage genau gleich aussieht
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         let data: Data
         let response: URLResponse
         do {
@@ -130,12 +153,24 @@ enum ClaudeClient {
                 webSearchRejected = true
                 return try await send(messages: messages, key: key)
             }
+            // Zwischenspeicher nicht angenommen: einmal ohne ihn wiederholen
+            if caches, status == 400, detail.lowercased().contains("cache_control") {
+                cachingRejected = true
+                return try await send(messages: messages, key: key)
+            }
             switch status {
             case 401: throw Failure(message: "API-Schlüssel ungültig (\(detail)).")
             case 429: throw Failure(message: "Zu viele Anfragen oder Guthaben aufgebraucht (\(detail)).")
             case 529: throw Failure(message: "Die Claude-API ist gerade überlastet – gleich noch einmal versuchen.")
             default: throw Failure(message: "Claude-API: \(detail)")
             }
+        }
+        if let used = json["usage"] as? [String: Any] {
+            func count(_ key: String) -> Int { (used[key] as? NSNumber)?.intValue ?? 0 }
+            usage.input += count("input_tokens")
+            usage.cacheRead += count("cache_read_input_tokens")
+            usage.cacheWrite += count("cache_creation_input_tokens")
+            usage.output += count("output_tokens")
         }
         let content = json["content"] as? [[String: Any]] ?? []
         var text = ""

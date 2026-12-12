@@ -350,6 +350,7 @@ struct AIPanel: View {
             let turnStart = messages.count - 1
             var answer = ""
             var finished = false
+            ClaudeClient.usage = ClaudeClient.Usage()
             do {
                 for round in 0..<ClaudeClient.maxRounds {
                     entries[index].rounds = round
@@ -394,6 +395,14 @@ struct AIPanel: View {
                 entries[index].failed = true
             }
             entries[index].log = agent.log
+            // Build 153: Verbrauch dieser Anweisung im Protokoll
+            let used = ClaudeClient.usage
+            if used.totalInput + used.output > 0 {
+                var line = "· Verbrauch: \(used.totalInput.formatted()) Tokens hinein"
+                if used.cacheRead > 0 { line += " (davon \(used.cacheRead.formatted()) günstig aus dem Zwischenspeicher)" }
+                line += ", \(used.output.formatted()) heraus"
+                entries[index].log.append(line)
+            }
             if agent.changedSomething {
                 entries[index].report = agent.report()
                 workspace.send(.fitAll)
