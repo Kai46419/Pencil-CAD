@@ -546,6 +546,7 @@ struct AIPanel: View {
             do {
                 for round in 0..<ClaudeClient.maxRounds {
                     try Task.checkCancellation()
+                    CrashLog.note("KI: Runde \(round + 1), Modell \(ClaudeClient.shortName), \(model.bodies.count) Körper")
                     session.entries[index].rounds = round
                     let reply = try await ClaudeClient.send(messages: messages, key: key)
                     if !reply.text.isEmpty { answer = reply.text }

@@ -2829,6 +2829,7 @@ extension Workspace {
             model.message = "Dieses Werkzeug hat noch kein Eigenschaften-Panel."
             return
         }
+        CrashLog.note("Werkzeug \(id.rawValue)")
         if sketch.isActive { finishSketch() }
         if command != nil { cancelCommand(keepSelection: tap == nil) }
         model.cancelPreview()

@@ -1607,6 +1607,7 @@ final class ModelStore: ObservableObject {
     func applyBoolean(_ kind: BooleanKind, target: Int, tools: [Int], keepTools: Bool = false, clearance: Double = 0) {
         guard requireKernel(), bodies.indices.contains(target), !tools.isEmpty else { return }
         commitPreview()
+        CrashLog.note("Boolesch \(kind.rawValue): \(tools.count) Werkzeugkörper, insgesamt \(bodies.count) Körper")
         var shape = bodies[target].shape
         for tool in tools where bodies.indices.contains(tool) && tool != target {
             guard let other = Self.booleanTool(bodies[tool].shape, kind: kind, clearance: clearance) else {
@@ -2197,6 +2198,7 @@ final class ModelStore: ObservableObject {
     func commit(_ newBodies: [SceneBody], sketches newSketches: [StoredSketch]? = nil,
                         constructions newConstructions: [ConstructionItem]? = nil,
                         canvases newCanvases: [CanvasImage]? = nil, name: String) {
+        CrashLog.note("Schritt „\(name)“: \(newBodies.count) Körper")
         history.append(currentEntry(name: name))
         // N8: älteste Schritte verwerfen (Speicher)
         if history.count > Self.maxUndoSteps { history.removeFirst(history.count - Self.maxUndoSteps) }
@@ -2383,7 +2385,14 @@ final class ModelStore: ObservableObject {
         lastRemeshReuseCount = reused
         mesh = combined
         revision += 1
+        // Diagnose: große Netze festhalten (nur bei deutlicher Änderung, nicht bei jedem Bild einer Animation)
+        let triangles = combined.indices.count / 3
+        if triangles > 150_000, abs(triangles - notedTriangles) > notedTriangles / 5 {
+            notedTriangles = triangles
+            CrashLog.note("Netz: \(triangles) Dreiecke, \(shown.count) Körper")
+        }
     }
+    private var notedTriangles = 0
 
     // MARK: Messen
 

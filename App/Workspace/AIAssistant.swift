@@ -159,6 +159,12 @@ enum ClaudeClient {
             body["system"] = system
             body["cache_control"] = ephemeral
         }
+        // Build 162: ungültige Werte (z. B. NaN) lassen JSONSerialization hart abstürzen statt einen Fehler zu werfen
+        guard JSONSerialization.isValidJSONObject(body) else {
+            CrashLog.note("KI: Anfrage enthält ungültige Werte")
+            throw Failure(message: "Die Anfrage an Claude enthält ungültige Werte (z. B. eine nicht berechenbare Zahl). "
+                + "In den KI-Einstellungen den Gesprächsverlauf leeren und noch einmal versuchen.")
+        }
         // Sortierte Schlüssel: der Zwischenspeicher greift nur, wenn der Anfang jeder Anfrage genau gleich aussieht
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         let data: Data
@@ -552,6 +558,7 @@ final class AIAgent {
     func execute(_ call: AIToolCall) -> String {
         model.aiActing = true
         defer { model.aiActing = false }
+        CrashLog.note("KI-Werkzeug \(call.name)")
         let started = Date()
         let result = run(call)
         if let last = log.indices.last {

@@ -1,5 +1,16 @@
 [
  {
+  "build": 162,
+  "date": "12.12.2026",
+  "title": "Absturz-Diagnose, die Claude selbst lesen kann",
+  "details": [
+   "Die App schreibt laufend mit, was gerade passiert (Werkzeug, KI-Schritt, Körperzahl, Größe des Netzes, belegter Speicher). Nach einem Absturz entsteht beim nächsten Start daraus ein Bericht – mit Absturzsignal, wenn es eines gab.",
+   "Startseite › „Diagnose“ unter der Versionszeile: Berichte ansehen und teilen. Mit einem hinterlegten GitHub-Zugang gehen sie von selbst als Issue ins Projekt, wo Claude sie lesen kann.",
+   "In den Berichten stehen keine Projektnamen, keine Texte an die KI und keine Bilder.",
+   "Die KI-Anfrage wird vor dem Senden geprüft – ungültige Werte führen zu einer Meldung statt zu einem Absturz."
+  ]
+ },
+ {
   "build": 161,
   "date": "12.12.2026",
   "title": "Große Modelle: schneller öffnen, weniger Speicher",
@@ -199,18 +210,6 @@
    "Zeichnung als PDF an die KI (Zeichnung → Teil).",
    "PRÜFEN › Bewegung prüfen: Tür/Schublade durchfahren, Kollisionen finden.",
    "Masse in Zuschnittliste und Stückliste (Werkstoff, Gewicht)."
-  ]
- },
- {
-  "build": 142,
-  "date": "11.12.2026",
-  "title": "Profilrahmen, Baugruppenzeichnung, KI zurück",
-  "details": [
-   "ERSTELLEN › Profilrahmen: Skizzenlinien → Rohr, Rundrohr, Winkel, Flachstahl; Gehrung oder stumpf; Zuschnittliste.",
-   "ANSICHT › Baugruppenzeichnung: A3 mit Explosion, Positionsnummern, Stückliste, PDF.",
-   "STEP-Import: lose Flächen werden vernäht, jedes Teil ein eigener Körper.",
-   "KI-Assistent wieder da – mit Foto/Skizze und Nachmessen nach jedem Schritt.",
-   "Explosion: Schieberegler unten, Teile gehen in alle Richtungen auseinander."
   ]
  }
 ]

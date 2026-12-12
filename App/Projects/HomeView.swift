@@ -143,6 +143,8 @@ struct HomeView: View {
                         .font(.footnote.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
+                    // Build 162: Absturzberichte ansehen, teilen, automatisch senden
+                    CrashReportsButton()
                 }
                 Spacer(minLength: 0)
             }
