@@ -295,6 +295,28 @@ final class ModelStore: ObservableObject {
         let mesh: Mesh
     }
     private static let remeshCacheByteLimit = 32 << 20
+    /// Build 161 (Kai: Turbine 2 × 3 m – Projekt öffnet sehr lange, App stürzt ab): Größe je Form für die
+    /// Netzfeinheit. Die Darstellung rechnete jeden Körper mit 0,05 mm Abweichung, egal wie groß – bei meterlangen
+    /// gewölbten Flächen sind das Millionen Dreiecke. Jetzt wächst die Abweichung ab 300 mm Diagonale mit der Größe
+    /// (3 m → 0,5 mm): gleiches Aussehen am Bildschirm, ein Bruchteil der Dreiecke und des Speichers.
+    private var remeshSizes: [ObjectIdentifier: (shape: PCKShape, diagonal: Double)] = [:]
+
+    private func displayDeflection(_ shape: PCKShape, base: Double) -> Double {
+        let id = ObjectIdentifier(shape)
+        var diagonal = 0.0
+        if let cached = remeshSizes[id], cached.shape === shape {
+            diagonal = cached.diagonal
+        } else {
+            if let b = shape.boundingBox?.map(\.doubleValue), b.count == 6 {
+                let size = SIMD3<Double>(b[3] - b[0], b[4] - b[1], b[5] - b[2])
+                diagonal = simd_length(size)
+            }
+            if remeshSizes.count > 512 { remeshSizes.removeAll() }
+            remeshSizes[id] = (shape, diagonal)
+        }
+        guard diagonal.isFinite, diagonal > 300 else { return base }
+        return base * diagonal / 300
+    }
     private var remeshCache: [RemeshEntry?] = []
     private(set) var lastRemeshReuseCount = 0
     @Published private(set) var revision = 0
@@ -2324,9 +2346,12 @@ final class ModelStore: ObservableObject {
         // damit die allgemeine Darstellung und Interaktionsleistung unverändert bleiben.
         let deflection = previewBodies != nil && previewName == Self.regionPreviewName ? 0.025 : 0.05
         let exploded = explodeOffsets(shown)
+        let baseDeflection = deflection
         for (index, body) in shown.enumerated() where !body.isHidden {
             let color = override ?? body.renderColor
             let placement = body.placementValues
+            // Große Körper gröber vernetzen (siehe displayDeflection)
+            let deflection = displayDeflection(body.shape, base: baseDeflection)
             let bodyMesh: Mesh
             if index < remeshCache.count, let cached = remeshCache[index],
                cached.shape === body.shape, cached.deflection == deflection,

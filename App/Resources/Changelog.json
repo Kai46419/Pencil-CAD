@@ -1,5 +1,14 @@
 [
  {
+  "build": 161,
+  "date": "12.12.2026",
+  "title": "Große Modelle: schneller öffnen, weniger Speicher",
+  "details": [
+   "Sehr große Körper (ab etwa 30 cm, z. B. eine Turbine mit 2 × 3 m) wurden für die Anzeige unnötig fein vernetzt – das machte das Öffnen sehr langsam und konnte die App zum Absturz bringen. Die Feinheit richtet sich jetzt nach der Größe; am Bildschirm sieht es gleich aus.",
+   "Kleine Teile bleiben so fein wie bisher. Export (STL, STEP) ist nicht betroffen."
+  ]
+ },
+ {
   "build": 160,
   "date": "12.12.2026",
   "title": "Stopp-Knopf für die KI, neues App-Icon",
@@ -202,15 +211,6 @@
    "STEP-Import: lose Flächen werden vernäht, jedes Teil ein eigener Körper.",
    "KI-Assistent wieder da – mit Foto/Skizze und Nachmessen nach jedem Schritt.",
    "Explosion: Schieberegler unten, Teile gehen in alle Richtungen auseinander."
-  ]
- },
- {
-  "build": 141,
-  "date": "11.12.2026",
-  "title": "Getrennte Stücke werden eigene Körper",
-  "details": [
-   "Zerfällt ein Körper beim Abziehen/Schneiden in getrennte Stücke, wird jedes ein eigener Körper.",
-   "Gilt auch für „Fest anwenden“ am Negativteil."
   ]
  }
 ]
