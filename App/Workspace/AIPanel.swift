@@ -15,6 +15,8 @@ struct AIPanel: View {
     @ObservedObject var model: ModelStore
     /// Aufgeklappt: ganzer Verlauf mit Protokoll statt nur des laufenden Schritts
     @AppStorage("ai.dockExpanded") private var expanded = false
+    /// Build 157: geschätzte Kosten aller Anweisungen seit dem letzten Zurücksetzen (US-Dollar)
+    @AppStorage("ai.costTotal") private var costTotal = 0.0
 
     private struct Entry: Identifiable {
         let id = UUID()
@@ -133,6 +135,11 @@ struct AIPanel: View {
                 ProgressView()
                     .controlSize(.small)
             }
+            if costTotal > 0 {
+                Text("bisher ≈ \(ClaudeClient.dollars(costTotal))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
             Spacer(minLength: 8)
             headerButton("timeline.selection", "Zeitleiste ein- oder ausblenden", isOn: workspace.aiShowsTimeline) {
                 workspace.aiShowsTimeline.toggle()
@@ -226,6 +233,16 @@ struct AIPanel: View {
                 .labelsHidden()
             } header: {
                 Text("Modell")
+            }
+            Section {
+                LabeledContent("Bisher verbraucht", value: "≈ " + ClaudeClient.dollars(costTotal))
+                Button("Zähler zurücksetzen") { costTotal = 0 }
+                    .disabled(costTotal <= 0)
+            } header: {
+                Text("Kosten")
+            } footer: {
+                Text("Schätzung aus den Token-Zahlen und den Listenpreisen (Stand Dezember 2026), ohne Websuche. "
+                     + "Maßgeblich ist die Abrechnung in der Claude Console.")
             }
             Section {
                 Toggle("Im Internet nachsehen", isOn: $webSearch)
@@ -504,6 +521,11 @@ struct AIPanel: View {
                 var line = "· Verbrauch: \(used.totalInput.formatted()) Tokens hinein"
                 if used.cacheRead > 0 { line += " (davon \(used.cacheRead.formatted()) günstig aus dem Zwischenspeicher)" }
                 line += ", \(used.output.formatted()) heraus"
+                // Build 157: Betrag dazu, Summe läuft mit
+                if let cost = ClaudeClient.cost(used) {
+                    line += " (≈ \(ClaudeClient.dollars(cost)))"
+                    costTotal += cost
+                }
                 entries[index].log.append(line)
             }
             if agent.changedSomething {

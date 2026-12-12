@@ -77,6 +77,29 @@ enum ClaudeClient {
     }
     static var usage = Usage()
 
+    /// Build 157 (Kai: „in Klammern der Betrag, was das kostet“): Listenpreise in US-Dollar je Million Tokens –
+    /// Eingabe, Zwischenspeicher schreiben (5 min), Zwischenspeicher lesen, Ausgabe. Stand Dezember 2026
+    /// (platform.claude.com/docs › Pricing); Haiku 5.5 kostet bei Anfragen über 100.000 Tokens mehr. Unbekanntes
+    /// Modell = keine Angabe.
+    static func prices(for model: String) -> (input: Double, cacheWrite: Double, cacheRead: Double, output: Double)? {
+        if model.contains("opus-5-5") { return (4, 5, 0.20, 20) }
+        if model.contains("sonnet-5-5") { return (2, 2.5, 0.10, 10) }
+        if model.contains("haiku-5-5") { return (0.10, 0.125, 0.01, 0.50) }
+        return nil
+    }
+
+    /// Geschätzte Kosten in US-Dollar (ohne Websuche, die je Suche extra kostet)
+    static func cost(_ used: Usage) -> Double? {
+        guard let price = prices(for: model) else { return nil }
+        let sum = Double(used.input) * price.input + Double(used.cacheWrite) * price.cacheWrite
+            + Double(used.cacheRead) * price.cacheRead + Double(used.output) * price.output
+        return sum / 1_000_000
+    }
+
+    static func dollars(_ value: Double) -> String {
+        value < 0.005 ? "unter 0,01 $" : value.formatted(.number.precision(.fractionLength(2))) + " $"
+    }
+
     /// Eigene Sitzung mit langen Wartezeiten: eine Runde mit Foto, Websuche und vielen Werkzeugen dauert teils
     /// Minuten, die Antwort kommt erst am Ende (Kai: „The request timed out“ nach 120 s).
     private static let session: URLSession = {

@@ -1,5 +1,15 @@
 [
  {
+  "build": 157,
+  "date": "12.12.2026",
+  "title": "KI: Kosten je Anweisung und Summe",
+  "details": [
+   "Hinter dem Token-Verbrauch im Protokoll steht jetzt der geschätzte Betrag in Dollar.",
+   "Oben im KI-Fenster läuft die Summe mit („bisher ≈ …“). In den KI-Einstellungen lässt sich der Zähler zurücksetzen.",
+   "Es ist eine Schätzung nach Listenpreis, ohne Websuche – maßgeblich ist die Abrechnung in der Claude Console."
+  ]
+ },
+ {
   "build": 156,
   "date": "12.12.2026",
   "title": "Mehrere Bilder für die KI, neues App-Icon",
@@ -192,14 +202,6 @@
   "title": "Werkzeugnamen groß im Menü",
   "details": [
    "Stift über ein Symbol im aufgeklappten Menü: voller Name und Erklärung oben im Feld."
-  ]
- },
- {
-  "build": 137,
-  "date": "11.12.2026",
-  "title": "Skizzenfenster schließen",
-  "details": [
-   "Das Fenster mit dem blauen U lässt sich mit ✕ schließen und oben rechts wieder öffnen."
   ]
  }
 ]
