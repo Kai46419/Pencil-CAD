@@ -328,6 +328,7 @@ extension AIAgent {
         case "undo_last":
             guard model.canUndo else { return fail("Rückgängig: nichts zum Zurücknehmen") }
             model.undo()
+            resetRoundNumbers()
             log.append("· Letzten Schritt zurückgenommen")
             return "Zurückgenommen. Aktuell: " + (model.bodies.isEmpty ? "keine Körper"
                 : model.bodies.indices.map { measurement($0) }.joined(separator: "; "))

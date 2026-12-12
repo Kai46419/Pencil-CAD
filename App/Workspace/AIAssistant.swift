@@ -228,6 +228,9 @@ enum ClaudeClient {
     hängt am Oberarm). Zahnräder, Kurbeln und Gestänge mit couple_joints an EIN angetriebenes Gelenk hängen. Danach \
     mit sweep_joint den ganzen Weg auf Kollisionen prüfen und das Ergebnis nennen; set_joints stellt eine Lage ein. \
     Lass zwischen bewegten Teilen Spiel (Druck: 0,2–0,3 mm), sonst meldet die Prüfung Kollisionen.
+    KÖRPERNUMMERN: Innerhalb einer Runde gelten die Nummern vom Rundenbeginn weiter, auch wenn Körper durch boolean \
+    oder delete_body wegfallen. Danach nennt dir „Körpernummern ab jetzt“ die neue Liste – nimm ab dann diese. \
+    Mehrere Körper vereinigen oder abziehen: boolean mit tools in EINEM Aufruf.
     Arbeite zügig: mehrere unabhängige Werkzeuge in einer Runde aufrufen, keine unnötigen Messungen.
     """
 }
@@ -321,11 +324,14 @@ enum AITools {
              ["body": int("Körpernummer"), "x": num("X"), "y": num("Y"), "diameter": num("Durchmesser"),
               "depth": num("Tiefe ab Oberseite; weglassen = durchgehend")],
              required: ["body", "x", "y", "diameter"]),
-        tool("boolean", "Boolesche Operation (Feature): union vereinigt tool in target, subtract zieht tool von target "
-             + "ab, intersect behält die Schnittmenge. Der Werkzeugkörper verschwindet danach.",
+        tool("boolean", "Boolesche Operation (Feature): union vereinigt die Werkzeugkörper in target, subtract zieht sie "
+             + "von target ab, intersect behält die Schnittmenge. Mehrere Werkzeugkörper auf einmal mit tools (z. B. "
+             + "alle Schaufeln eines Musters in die Nabe) – EIN Aufruf statt vieler. Die Werkzeugkörper verschwinden "
+             + "danach.",
              ["operation": ["type": "string", "enum": ["union", "subtract", "intersect"]],
-              "target": int("Zielkörper"), "tool": int("Werkzeugkörper")],
-             required: ["operation", "target", "tool"]),
+              "target": int("Zielkörper"), "tool": int("ein Werkzeugkörper"),
+              "tools": ["type": "array", "items": ["type": "integer"], "description": "mehrere Werkzeugkörper"]],
+             required: ["operation", "target"]),
         tool("move_body", "Körper verschieben um (dx, dy, dz).",
              ["body": int("Körpernummer"), "dx": num("X"), "dy": num("Y"), "dz": num("Z")], required: ["body"]),
         tool("rotate_body", "Körper um seine Mitte drehen.",
@@ -346,6 +352,12 @@ final class AIAgent {
     /// Protokoll: jede Zeile ein Aufruf mit Ergebnis und Dauer
     var log: [String] = []
     var changes: [String] = []
+    /// Build 154 (Kai: „Boolesch: Körper nicht gefunden“): Claude schickt oft mehrere Aufrufe in einer Runde und kennt
+    /// dabei nur die Körpernummern vom Rundenbeginn. Fällt ein Körper weg (Vereinigen, Löschen), rücken die
+    /// folgenden auf – die späteren Aufrufe derselben Runde trafen dann den falschen oder keinen Körper. Hier steht
+    /// je Nummer vom Rundenbeginn die heutige Stelle (nil = entfernt); nil insgesamt = Nummern gelten direkt.
+    private var roundMap: [Int?]?
+    private var removedInRound = 0
     private let start = Date()
     private let before: [String: (volume: Double, mass: Double)]
     private let bodyCountBefore: Int
@@ -383,8 +395,55 @@ final class AIAgent {
     }
 
     func bodyIndex(_ input: [String: Any], _ key: String = "body") -> Int? {
-        let index = Int(d(input, key, -1)) - 1
+        let number = Int(d(input, key, -1)) - 1
+        guard number >= 0 else { return nil }
+        var index = number
+        if let map = roundMap {
+            if map.indices.contains(number) {
+                guard let current = map[number] else { return nil }
+                index = current
+            } else {
+                // Erst in dieser Runde entstanden: rückt um die inzwischen entfernten Körper auf
+                index = number - map.filter { $0 == nil }.count
+            }
+        }
         return model.bodies.indices.contains(index) ? index : nil
+    }
+
+    /// Vor den Aufrufen einer Runde: die Nummern, die Claude gerade kennt, festhalten
+    func beginRound() {
+        roundMap = model.bodies.indices.map { Optional($0) }
+        removedInRound = 0
+    }
+
+    /// Körper an diesen (heutigen) Stellen sind weggefallen
+    func bodiesRemoved(_ indices: [Int]) {
+        removedInRound += indices.count
+        guard var map = roundMap else { return }
+        for removed in indices.sorted(by: >) {
+            for k in map.indices {
+                guard let current = map[k] else { continue }
+                if current == removed {
+                    map[k] = nil
+                } else if current > removed {
+                    map[k] = current - 1
+                }
+            }
+        }
+        roundMap = map
+    }
+
+    /// Die Körperliste hat sich unvorhersehbar geändert (Rückgängig, Zerfallen): Nummern gelten wieder direkt
+    func resetRoundNumbers() {
+        roundMap = nil
+        removedInRound += 1
+    }
+
+    /// Nach einer Runde, in der Körper weggefallen sind: die neue Nummerierung für Claude
+    func renumberingNote() -> String? {
+        guard removedInRound > 0 else { return nil }
+        let list = model.bodies.indices.map { "body \($0 + 1) „\(model.bodies[$0].name)“" }.joined(separator: ", ")
+        return "Körpernummern ab jetzt: " + (list.isEmpty ? "keine Körper" : list)
     }
 
     func axisVector(_ name: String?) -> SIMD3<Double> {
@@ -539,25 +598,53 @@ final class AIAgent {
             return ok("Bohrung Ø\(fmt(dia))\(depth > 0 ? " × \(fmt(depth))" : " durch") in \(model.bodies[index].name)",
                       measurement(index))
         case "boolean":
-            guard let target = bodyIndex(i, "target"), let tool = bodyIndex(i, "tool"), target != tool else {
-                return fail("Boolesch: Körper nicht gefunden")
+            guard let target = bodyIndex(i, "target") else {
+                return fail("Boolesch: Zielkörper \(Int(d(i, "target", 0))) gibt es nicht (mehr)")
+            }
+            // Build 154: ein Werkzeugkörper (tool) oder mehrere auf einmal (tools)
+            var wanted: [Any] = i["tools"] as? [Any] ?? []
+            if let single = i["tool"] { wanted.append(single) }
+            var tools: [Int] = []
+            var missing: [String] = []
+            for entry in wanted {
+                let lookup: [String: Any] = ["body": entry]
+                if let found = bodyIndex(lookup) {
+                    if found != target, !tools.contains(found) { tools.append(found) }
+                } else {
+                    missing.append("\(Int(d(lookup, "body", 0)))")
+                }
+            }
+            guard !tools.isEmpty else {
+                return fail("Boolesch: Werkzeugkörper \(missing.joined(separator: ", ")) gibt es nicht (mehr)")
             }
             let kind: BooleanKind = switch i["operation"] as? String ?? "" {
             case "subtract": .subtract
             case "intersect": .intersect
             default: .union
             }
-            let volume = model.bodies[target].shape.volume
-            let targetName = model.bodies[target].name, toolName = model.bodies[tool].name
-            model.applyBoolean(kind, target: target, tools: [tool])
-            let newTarget = target > tool ? target - 1 : target
-            guard model.bodies.indices.contains(newTarget), model.bodies[newTarget].name == targetName else {
-                return fail("\(kind.rawValue) fehlgeschlagen")
+            let oldShape = model.bodies[target].shape
+            let volume = oldShape.volume
+            let countBefore = model.bodies.count
+            let targetName = model.bodies[target].name
+            let toolNames = tools.count == 1 ? model.bodies[tools[0]].name : "\(tools.count) Körper"
+            model.applyBoolean(kind, target: target, tools: tools)
+            // Gescheitert: nichts hat sich geändert
+            if model.bodies.count == countBefore, model.bodies.indices.contains(target), model.bodies[target].shape === oldShape {
+                return fail("\(kind.rawValue) \(toolNames) → \(targetName) fehlgeschlagen" + (model.message.map { ": " + $0 } ?? ""))
             }
+            if model.bodies.count == countBefore - tools.count {
+                bodiesRemoved(tools)
+            } else {
+                // Ergebnis ist in mehrere Körper zerfallen: Nummern neu
+                resetRoundNumbers()
+            }
+            let newTarget = target - tools.filter { $0 < target }.count
+            guard model.bodies.indices.contains(newTarget) else { return fail("\(kind.rawValue) fehlgeschlagen") }
             let changed = abs(model.bodies[newTarget].shape.volume - volume) > 1e-6
-            return ok("\(kind.rawValue): \(toolName) → \(targetName)",
-                      (changed ? "" : "Achtung: Volumen unverändert – die Körper berühren sich evtl. nicht. ")
-                      + measurement(newTarget) + " (Nummern danach um 1 verschoben)")
+            var note = changed ? "" : "Achtung: Volumen unverändert – die Körper berühren sich evtl. nicht. "
+            if !missing.isEmpty { note += "Nicht gefunden: \(missing.joined(separator: ", ")). " }
+            return ok("\(kind.rawValue): \(toolNames) → \(targetName)",
+                      note + measurement(newTarget) + " (die Werkzeugkörper sind weg, Nummern rücken auf)")
         case "move_body":
             guard let index = bodyIndex(i), let moved = model.bodies[index].shape.translated(by: [d(i, "dx"), d(i, "dy"), d(i, "dz")]) else {
                 return fail("Verschieben: Körper nicht gefunden")
@@ -578,7 +665,9 @@ final class AIAgent {
         case "delete_body":
             guard let index = bodyIndex(i) else { return fail("Löschen: Körper nicht gefunden") }
             let name = model.bodies[index].name
+            let countBefore = model.bodies.count
             model.deleteBodies([index])
+            if model.bodies.count == countBefore - 1 { bodiesRemoved([index]) } else { resetRoundNumbers() }
             return ok("\(name) gelöscht", "gelöscht; Nummern danach um 1 verschoben")
         case "rename_body":
             guard let index = bodyIndex(i), let name = i["name"] as? String, !name.isEmpty else {

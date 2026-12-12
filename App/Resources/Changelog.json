@@ -1,5 +1,16 @@
 [
  {
+  "build": 154,
+  "date": "12.12.2026",
+  "title": "KI-Fenster unten angedockt, Vereinigen in einem Schritt",
+  "details": [
+   "Das KI-Fenster liegt nicht mehr mittig über dem Modell, sondern als schmale Karte unten: du siehst live, was gebaut wird, und kannst das Modell dabei drehen.",
+   "Klein zeigt die Karte die Eingabe und die laufenden Schritte; der Pfeil nach oben klappt den ganzen Verlauf mit Protokoll auf.",
+   "Die Zeitleiste weicht, solange das KI-Fenster offen ist. Der Knopf mit dem Zeitleisten-Symbol im Fenster blendet sie wieder ein.",
+   "Behoben: „Boolesch: Körper nicht gefunden“. Vereinigte die KI mehrere Körper in einer Runde, verrutschten die Nummern nach jedem Schritt. Jetzt bleiben die Nummern innerhalb einer Runde gültig, und die KI kann viele Körper in einem einzigen Schritt vereinigen oder abziehen."
+  ]
+ },
+ {
   "build": 153,
   "date": "12.12.2026",
   "title": "KI günstiger: Zwischenspeicher und Verbrauchsanzeige",
@@ -189,14 +200,6 @@
   "title": "Mehrere Flächen als eine hochziehen",
   "details": [
    "Extrudieren „Als ganze Fläche (oben geschlossen)“ mit mehreren Flächen, auch Schrägen."
-  ]
- },
- {
-  "build": 134,
-  "date": "11.12.2026",
-  "title": "Zugrichtung bei geschlossener Oberseite",
-  "details": [
-   "Richtung folgt der größten ebenen Fläche – kein Sprung mehr auf eine falsche Höhe."
   ]
  }
 ]

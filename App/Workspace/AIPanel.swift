@@ -2,6 +2,10 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
+// Build 154 (Kai: „das Fenster liegt mittig, ich sehe nicht live, was er konstruiert“): Das Fenster ist kein Blatt
+// mehr, sondern eine schmale Karte unten im Arbeitsbereich (WorkspaceView.bottomArea) – das Modell bleibt sichtbar
+// und bedienbar. Klein: Eingabe und der laufende Schritt; aufgeklappt: der ganze Verlauf. Die Zeitleiste weicht
+// solange (Knopf „Zeitleiste“ blendet sie wieder ein).
 // Build 142: Fenster des KI-Assistenten (Knopf „KI“ oben in der Titelleiste). Text (gern per Diktier-Mikrofon der
 // Tastatur), optional ein Foto bzw. eine Handskizze. Claude baut in Runden und misst nach jedem Schritt nach;
 // der Verlauf zeigt Antwort und jeden ausgeführten Schritt. Jeder Schritt steht als eigenes Feature im Verlauf.
@@ -9,7 +13,8 @@ import UniformTypeIdentifiers
 struct AIPanel: View {
     @ObservedObject var workspace: Workspace
     @ObservedObject var model: ModelStore
-    @Environment(\.dismiss) private var dismiss
+    /// Aufgeklappt: ganzer Verlauf mit Protokoll statt nur des laufenden Schritts
+    @AppStorage("ai.dockExpanded") private var expanded = false
 
     private struct Entry: Identifiable {
         let id = UUID()
@@ -43,34 +48,25 @@ struct AIPanel: View {
     @State private var pastTurns: [[[String: Any]]] = []
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 12) {
-                if !hasKey || showsSettings {
-                    settings
-                } else {
-                    input
+        VStack(spacing: 10) {
+            header
+            if !hasKey || showsSettings {
+                settings
+                    .scrollContentBackground(.hidden)
+                    .frame(height: 340)
+            } else {
+                input
+                if expanded {
                     history
-                }
-            }
-            .padding()
-            .navigationTitle("KI-Assistent")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Schließen") { dismiss() }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    if hasKey {
-                        Button {
-                            showsSettings.toggle()
-                        } label: {
-                            Image(systemName: showsSettings ? "xmark.circle" : "gearshape")
-                        }
-                        .accessibilityLabel("Einstellungen")
-                    }
+                        .frame(height: 300)
+                } else {
+                    latest
                 }
             }
         }
+        .padding(12)
+        .frame(maxWidth: 860)
+        .floatingSurface(in: RoundedRectangle(cornerRadius: 18, style: .continuous), elevation: .floating)
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
@@ -95,6 +91,81 @@ struct AIPanel: View {
                 takesPhoto = false
             }
             .ignoresSafeArea()
+        }
+    }
+
+    // MARK: Kopfzeile
+
+    private func headerButton(_ systemImage: String, _ label: String, isOn: Bool = false,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(isOn ? Color.white : Color.primary)
+                .frame(width: 36, height: 36)
+                .background(isOn ? Color.accentColor : Color.secondary.opacity(0.14), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "sparkles")
+                .foregroundStyle(Color.accentColor)
+            Text("KI-Assistent")
+                .font(.callout.weight(.semibold))
+            if isSending {
+                ProgressView()
+                    .controlSize(.small)
+            }
+            Spacer(minLength: 8)
+            headerButton("timeline.selection", "Zeitleiste ein- oder ausblenden", isOn: workspace.aiShowsTimeline) {
+                workspace.aiShowsTimeline.toggle()
+            }
+            if hasKey {
+                headerButton(expanded ? "chevron.down" : "chevron.up", expanded ? "Verlauf einklappen" : "Verlauf aufklappen") {
+                    expanded.toggle()
+                }
+                headerButton(showsSettings ? "xmark.circle" : "gearshape", "Einstellungen") {
+                    showsSettings.toggle()
+                }
+            }
+            headerButton("xmark", "KI-Assistent schließen") {
+                workspace.showsAI = false
+            }
+        }
+    }
+
+    /// Klein: nur die laufende bzw. letzte Anweisung – Stand, die letzten Schritte, Antwort
+    @ViewBuilder private var latest: some View {
+        if let entry = entries.last {
+            VStack(alignment: .leading, spacing: 3) {
+                if !entry.done && !entry.failed {
+                    Text(entry.rounds == 0 ? "Claude denkt nach …" : "Runde \(entry.rounds + 1): baut, misst nach, korrigiert …")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(Array(entry.log.suffix(entry.done ? 2 : 4).enumerated()), id: \.offset) { _, line in
+                    Text(line)
+                        .font(.caption.monospaced())
+                        .lineLimit(1)
+                        .foregroundStyle(line.hasPrefix("✗") ? Color.red : Color.secondary)
+                }
+                if !entry.answer.isEmpty {
+                    Text(entry.answer)
+                        .font(.callout)
+                        .lineLimit(4)
+                        .foregroundStyle(entry.failed ? Color.red : Color.primary)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Text("Schreib oder diktiere, was entstehen soll – gern mit Maßen, Foto oder Zeichnung. Das Modell bleibt "
+                 + "dabei sichtbar; der Pfeil nach oben zeigt den ganzen Verlauf.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -157,7 +228,7 @@ struct AIPanel: View {
     private var input: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
-                VStack(spacing: 8) {
+                HStack(spacing: 6) {
                     PhotosPicker(selection: $photoItem, matching: .images) {
                         Image(systemName: "photo")
                             .font(.system(size: 20, weight: .semibold))
@@ -210,7 +281,7 @@ struct AIPanel: View {
                     }
                     TextField("z. B. „Quader 40 mal 20 mal 10, in die Mitte eine 6er Bohrung durch“ – oder Skizze anhängen "
                               + "und „bau das nach“", text: $prompt, axis: .vertical)
-                        .lineLimit(2...10)
+                        .lineLimit(1...5)
                 }
                 .padding(10)
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
@@ -233,9 +304,6 @@ struct AIPanel: View {
                 .disabled(!canSend)
                 .accessibilityLabel("Senden")
             }
-            Text("Tipp: Mit dem Mikrofon der Bildschirmtastatur kannst du diktieren.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -364,6 +432,8 @@ struct AIPanel: View {
                         break
                     }
                     var results: [[String: Any]] = []
+                    // Build 154: Körpernummern dieser Runde festhalten (mehrere Aufrufe, Körper fallen weg)
+                    agent.beginRound()
                     for call in reply.calls {
                         if call.name == "view_model" {
                             let blocks = await viewModel(call.input)
@@ -387,6 +457,7 @@ struct AIPanel: View {
                         answer += answer.isEmpty ? "" : " "
                         answer += "(Nach \(ClaudeClient.maxRounds) Runden beendet – mit „mach weiter“ geht es weiter.)"
                     }
+                    if let note = agent.renumberingNote() { results.append(["type": "text", "text": note]) }
                     messages.append(["role": "user", "content": results])
                 }
                 entries[index].answer = answer.isEmpty && agent.log.isEmpty ? "Keine Antwort." : answer

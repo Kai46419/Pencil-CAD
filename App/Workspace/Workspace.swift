@@ -450,6 +450,8 @@ final class Workspace: ObservableObject {
     @Published var showsCommandSearch = false
     /// Build 152: KI-Assistent offen (Knopf „KI“ oben und Kachel „Mit KI bauen“)
     @Published var showsAI = false
+    /// Build 154: Zeitleiste trotz offenem KI-Fenster zeigen (sonst weicht sie dem Fenster)
+    @Published var aiShowsTimeline = false
     /// Wird von der Oberfläche als Datei gesichert und dann geleert
     @Published var pendingExport: PendingExport?
     /// „Zeichnung erstellen“ (technische Zeichnung als PDF/DXF)

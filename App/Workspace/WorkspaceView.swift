@@ -399,8 +399,6 @@ private struct WorkspaceContent: View {
         }
         .quickLookPreview($arPreview)
         .sheet(isPresented: $workspace.showsCommandSearch) { CommandSearchSheet(workspace: workspace) }
-        // Build 142: KI-Assistent wieder da (Text, Foto, Nachmessen)
-        .sheet(isPresented: $workspace.showsAI) { AIPanel(workspace: workspace, model: model) }
         .sheet(item: $meshImportFile) { file in
             MeshImportSheet(file: file) { options in
                 model.importMesh(file, options: options) { workspace.send(.fitAll) }
@@ -688,10 +686,17 @@ private struct WorkspaceContent: View {
             if workspace.showsDoneBar, workspace.command == nil {
                 doneBar
             }
-            if timelineSetting, !sketch.isActive {
+            // Build 154 (Kai): KI-Fenster unten angedockt statt mittig – das Modell bleibt sichtbar. Die Zeitleiste
+            // weicht solange; der Knopf im Fenster blendet sie wieder ein.
+            if workspace.showsAI {
+                AIPanel(workspace: workspace, model: model)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            if timelineSetting, !sketch.isActive, !workspace.showsAI || workspace.aiShowsTimeline {
                 TimelineBar(model: model, workspace: workspace, editingFeature: workspace.editingFeatureID)
             }
         }
+        .animation(Theme.spring, value: workspace.showsAI)
         .padding(.horizontal, 120)
         .padding(.bottom, 18)
     }
