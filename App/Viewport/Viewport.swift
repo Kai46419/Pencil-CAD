@@ -1507,6 +1507,10 @@ final class ViewportView: MTKView {
             groups.append(LineGroup(polylines: overlay.lines, color: SIMD3<Float>(0.86, 0.16, 0.2), width: 1.2, onTop: false))
         }
         addTaperRing(workspace, to: &groups)
+        // Build 151: Belastung prüfen – festgehaltene Flächen, Kraftpfeil, Spannungsfarben
+        if let command = workspace.command, command.id == .stress {
+            StressCommand.overlay(command, model, groups: &groups, fills: &fills)
+        }
         switch workspace.tool {
         case .meshSculpt:
             addSculptOverlay(to: &groups)

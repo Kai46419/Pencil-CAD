@@ -370,6 +370,11 @@ struct AIPanel: View {
                                                               : "✗ Bild des Modells nicht verfügbar")
                             results.append(["type": "tool_result", "tool_use_id": call.id, "content": blocks,
                                             "is_error": blocks.count < 2])
+                        } else if call.name == "stress_test" {
+                            // Belastungsprüfung rechnet im Hintergrund
+                            let result = await agent.stressTest(call.input)
+                            results.append(["type": "tool_result", "tool_use_id": call.id, "content": result,
+                                            "is_error": result.hasPrefix("Fehler")])
                         } else {
                             let result = agent.execute(call)
                             results.append(["type": "tool_result", "tool_use_id": call.id, "content": result,

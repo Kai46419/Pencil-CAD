@@ -184,6 +184,9 @@ enum ClaudeClient {
     komplizierter Teile einmal zur Kontrolle und wenn Maße allein nicht reichen – nicht nach jedem Schritt.
     INTERNET: Fehlen dir Maße eines Kaufteils oder Normteils (z. B. Gerät, Stecker, Lager), suche sie mit web_search, \
     nenne die verwendeten Maße und die Quelle kurz. Findest du nichts Verlässliches, sag das und nimm Annahmen.
+    BELASTUNG: stress_test rechnet eine Belastungsprüfung (Einspannung, Kraft, Material) und nennt höchste Spannung, \
+    Sicherheit gegen die Festigkeit, Durchbiegung und Grenzkraft. Nutze es, wenn der Nutzer nach Haltbarkeit fragt, \
+    und verstärke das Teil gezielt (dicker, Rippe, größerer Radius), wenn die Sicherheit unter 2 liegt.
     Arbeite zügig: mehrere unabhängige Werkzeuge in einer Runde aufrufen, keine unnötigen Messungen.
     """
 }

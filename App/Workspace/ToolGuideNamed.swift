@@ -218,6 +218,9 @@ extension ToolGuides {
             return n("align", "Fläche am bewegten Körper antippen", "Fläche am Ziel antippen", "Beide liegen bündig in einer Ebene")
         case "printCheck":
             return n("printCheck", "Druckprüfung starten", "Überhänge und dünne Wände werden rot", "Drehen oder Stützen einplanen")
+        case "stress":
+            return n("stress", "① Flächen antippen, an denen das Teil festsitzt (grün)", "② Kraftstelle antippen, Kraft und Material wählen",
+                     "Berechnen – rot zeigt die Schwachstellen")
         case "motion":
             return n("motion", "Bewegten Körper und Achse wählen", "Bereich und Schritte eingeben", "Ergebnis: frei oder Kollision mit Winkel")
         case "isolate", "context.isolate":
@@ -1405,6 +1408,33 @@ extension GuideDrawing {
             pill("Schnittansicht", at: sp(0.5, 0.1), opacity: f)
             penScreen(sp(0.5, 0.1), tapAt: 0.26)
             label("Skizze liegt frei", at: V(35, 25, 34), opacity: e(0.58, 0.64) * f)
+        case "stress":
+            // Wand links, Balken ragt heraus; Kraft am freien Ende, danach Farben von rot (Einspannung) nach blau
+            box(V(-8, 5, 0), V(8, 40, 52))
+            poly([V(0, 5, 20), V(0, 45, 20), V(0, 45, 30), V(0, 5, 30)], fill: Color.green.opacity(0.6),
+                 opacity: e(0.16, 0.22) * f)
+            let done = e(0.56, 0.72)
+            let sag = 9 * done
+            let pieces = 8
+            for j in 0..<pieces {
+                let x0 = Double(j) * 10, x1 = x0 + 10
+                let z0 = 30 - sag * (x0 / 80) * (x0 / 80), z1 = 30 - sag * (x1 / 80) * (x1 / 80)
+                let c = StressColors.color(Int((1 - Double(j) / Double(pieces - 1)) * Double(StressColors.binCount - 1)))
+                let tint = Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z))
+                let top: [V] = [V(x0, 5, z0), V(x1, 5, z1), V(x1, 45, z1), V(x0, 45, z0)]
+                let front: [V] = [V(x0, 45, z0 - 10), V(x1, 45, z1 - 10), V(x1, 45, z1), V(x0, 45, z0)]
+                poly(front, fill: fill, stroke: line)
+                poly(top, fill: Color.secondary.opacity(0.05), stroke: line)
+                poly(front, fill: tint.opacity(0.85), opacity: done * f)
+                poly(top, fill: tint.opacity(0.7), opacity: done * f)
+            }
+            let tipZ = 30 - sag
+            seg(V(72, 25, tipZ + 30), V(72, 25, tipZ + 2), color: orange, width: 4, opacity: e(0.36, 0.42) * f)
+            dot(V(72, 25, tipZ), radius: 5, color: orange, opacity: e(0.36, 0.42) * f)
+            label("5 kg · PLA", at: V(72, 25, tipZ + 40), opacity: e(0.42, 0.48) * f)
+            label("Schwachstelle", at: V(8, 45, 44), opacity: e(0.72, 0.8) * f)
+            pen(at: V(0, 25, 25), tapAt: 0.18)
+            pen(at: V(72, 25, 30), tapAt: 0.34)
         case "sketchView3D":
             // Körper mit Skizze dreht sich um die Hochachse; der Stift zeichnet dabei weiter auf der Deckfläche
             let turn = 0.9 * e(0.3, 0.72)

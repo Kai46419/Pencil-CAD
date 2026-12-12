@@ -108,7 +108,18 @@ extension AITools {
              required: ["length", "width", "height", "thickness"]),
         tool("sheet_unfold", "Blechteil entfalten (flach, für Zuschnitt und Löcher) bzw. wieder falten.",
              ["body": int("Blechkörper"), "unfold": ["type": "boolean", "description": "true = entfalten, false = falten"]],
-             required: ["body"])
+             required: ["body"]),
+        tool("stress_test", "Belastungsprüfung (lineare Festigkeitsabschätzung): Körper an einer Seite festhalten, an "
+             + "einem Punkt mit einer Kraft belasten. fixed = Seite (bottom, top, front = −Y, back = +Y, left = −X, "
+             + "right = +X) oder fixed_faces mit Flächennummern. Kraft als Vektor in Newton (1 kg ≈ 9,81 N; nach unten = "
+             + "fz negativ). Ergebnis: höchste Vergleichsspannung mit Ort, Sicherheit gegen die Festigkeit, Durchbiegung, "
+             + "Grenzkraft. material z. B. PLA, PETG, ABS, TPU, TPU85A, Aluminium, Stahl (Standard: Material des Körpers).",
+             ["body": int("Körpernummer"),
+              "fixed": ["type": "string", "enum": ["bottom", "top", "front", "back", "left", "right"]],
+              "fixed_faces": integers, "x": num("Kraftstelle X"), "y": num("Kraftstelle Y"), "z": num("Kraftstelle Z"),
+              "fx": num("Kraft X in N"), "fy": num("Kraft Y in N"), "fz": num("Kraft Z in N"),
+              "patch": num("Durchmesser der Druckfläche in mm, Standard 10"), "material": text],
+             required: ["body", "x", "y", "z"])
     ]
 }
 
@@ -411,6 +422,44 @@ extension AIAgent {
         }
         return ok("Lasche \(fmt(height)) mm, \(fmt(angle == 0 ? 90 : angle))° an \(points.count) Kante(n)",
                   newAndChanged(since: previous))
+    }
+
+    /// Belastungsprüfung für die KI (rechnet im Hintergrund, darum async – das Panel wartet darauf)
+    func stressTest(_ i: [String: Any]) async -> String {
+        guard let index = bodyIndex(i) else { return fail("Belastung: Körper nicht gefunden") }
+        let shape = model.bodies[index].shape
+        var faces = Set(integers(i["fixed_faces"]).filter { $0 >= 1 && $0 <= shape.faceCount })
+        if faces.isEmpty {
+            let side = i["fixed"] as? String ?? "bottom"
+            let directions: [String: SIMD3<Double>] = ["top": [0, 0, 1], "bottom": [0, 0, -1], "front": [0, -1, 0],
+                                                       "back": [0, 1, 0], "left": [-1, 0, 0], "right": [1, 0, 0]]
+            guard let face = outerFace(shape, toward: directions[side] ?? [0, 0, -1]) else {
+                return fail("Belastung: keine ebene Fläche auf der Seite „\(side)“ – fixed_faces aus list_faces angeben")
+            }
+            faces = [face]
+        }
+        let force = SIMD3<Double>(d(i, "fx"), d(i, "fy"), d(i, "fz"))
+        guard simd_length(force) > 1e-9 else { return fail("Belastung: Kraft (fx, fy, fz in Newton) fehlt") }
+        let material = StressMaterial.named((i["material"] as? String) ?? model.bodies[index].material)
+        let setup = StressSetup(triangles: model.stressTriangles(body: index),
+                                fixedTriangles: model.stressTriangles(body: index, faces: faces),
+                                loadPoint: [d(i, "x"), d(i, "y"), d(i, "z")], force: force,
+                                patchRadius: max(d(i, "patch", 10), 0.1) / 2, material: material, targetCells: 4000)
+        let outcome = await Task.detached(priority: .userInitiated) { StressCheck.run(setup, cancel: nil) }.value
+        switch outcome {
+        case .failure(let failure):
+            return fail("Belastung: " + failure.message)
+        case .success(let result):
+            let safety = result.safety
+            let verdict = safety >= 2 ? "hält" : safety >= 1 ? "knapp" : "HÄLT NICHT"
+            log.append("✓ Belastung \(fmt(simd_length(force))) N auf \(model.bodies[index].name) (\(material.name)): "
+                       + "\(verdict), Sicherheit \(String(format: "%.1f", min(safety, 999)))")
+            return "Belastungsprüfung \(material.name) (E \(fmt(material.modulus)) MPa, Festigkeit \(fmt(material.strength)) MPa): "
+                + "höchste Vergleichsspannung \(String(format: "%.1f", result.peak)) MPa bei \(vec(result.peakPoint)), "
+                + "Sicherheit \(String(format: "%.2f", min(safety, 999))) (\(verdict)), Durchbiegung "
+                + "\(String(format: "%.2f", result.deflection)) mm, Grenzkraft etwa \(fmt(result.limitForce)) N. "
+                + "Abschätzung für Vollmaterial; gedruckte Teile halten quer zu den Schichten weniger."
+        }
     }
 
     private func listEdges(_ index: Int) -> String {

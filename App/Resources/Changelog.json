@@ -1,5 +1,17 @@
 [
  {
+  "build": 151,
+  "date": "12.12.2026",
+  "title": "Belastung prüfen: Schwachstellen farbig",
+  "details": [
+   "Neues Werkzeug unter PRÜFEN: „Belastung prüfen“. Flächen antippen, an denen das Teil festsitzt, dann die Stelle, an der gedrückt wird; Kraft in kg oder Newton.",
+   "Materialien: PLA, PETG, ABS, ASA, Nylon, PC, TPU in vier Härten (75A bis 98A), Aluminium, Stahl und weitere.",
+   "Ergebnis farbig auf dem Körper (blau = wenig, rot = am stärksten beansprucht), dazu höchste Spannung, Sicherheit, Durchbiegung und die Kraft, ab der es kritisch wird.",
+   "Die KI kann die Belastungsprüfung selbst ausführen und ein Teil danach verstärken.",
+   "Es ist eine Abschätzung für Vollmaterial; gedruckte Teile halten quer zu den Schichten weniger."
+  ]
+ },
+ {
   "build": 150,
   "date": "12.12.2026",
   "title": "KI: viel mehr Werkzeuge, Internet, sieht das Modell",
@@ -177,14 +189,6 @@
   "title": "Als ganze Fläche hochziehen",
   "details": [
    "Neue Option: mehrere Oberseiten als eine geschlossene Fläche extrudieren."
-  ]
- },
- {
-  "build": 131,
-  "date": "10.12.2026",
-  "title": "Verjüngung an Flächen repariert",
-  "details": [
-   "„Umriss der Fläche nicht lesbar“ behoben – gerade Kanten kommen exakt aus dem Kernel."
   ]
  }
 ]

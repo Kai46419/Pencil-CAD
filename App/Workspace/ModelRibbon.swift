@@ -229,6 +229,8 @@ enum ModelRibbon {
                 command(.printCheck, "Druckprüfung", "Überhang, Wände", "printer", ws),
                 // Build 143: Scharnier/Schublade durchfahren, Kollisionen finden
                 command(.motion, "Bewegung prüfen", "Drehen/Schieben, Kollisionen", "arrow.triangle.2.circlepath", ws),
+                // Build 151 (Kai): Kraft auf eine Stelle, Material wählen – Schwachstellen farbig
+                command(.stress, "Belastung prüfen", "Kraft, Material, Schwachstellen farbig", "scalemass", featured: true, ws),
                 RibbonCommand(id: "isolate", title: "Isolieren", subtitle: model.isIsolated ? "Ein" : "Aus",
                               icon: "scope", isActive: model.isIsolated) {
                     ws.toggleIsolate()

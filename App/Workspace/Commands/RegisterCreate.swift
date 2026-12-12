@@ -18,5 +18,6 @@ extension ModelCommands {
         register(ThinExtrudeCommand.self)
         register(FrameCommand.self)
         register(MotionCommand.self)
+        register(StressCommand.self)
     }
 }
