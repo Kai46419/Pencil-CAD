@@ -32,6 +32,12 @@ targets:
         CLANG_CXX_LANGUAGE_STANDARD: c++17
         CLANG_WARN_DOCUMENTATION_COMMENTS: NO
         EX_ENABLE_EXTENSION_POINT_GENERATION: YES
+        # Build 174: Funktionsnamen in der App lassen. Der eigene Absturzbericht (App/Diagnose/CrashLog.swift,
+        # backtrace_symbols_fd) zeigte sonst nur Adressen wie „PencilCAD + 87940“ – der Absturz im Geometriekern
+        # vom 12.12. (KI-Werkzeug scale_body) ließ sich damit keiner Funktion zuordnen. Kostet Größe, die App ist privat.
+        STRIP_INSTALLED_PRODUCT: NO
+        STRIP_SWIFT_SYMBOLS: NO
+        COPY_PHASE_STRIP: NO
         CODE_SIGN_STYLE: Automatic
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: PencilCAD

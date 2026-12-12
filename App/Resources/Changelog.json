@@ -1,5 +1,15 @@
 [
  {
+  "build": 174,
+  "date": "12.12.2026",
+  "title": "Absturz beim Skalieren: bessere Diagnose",
+  "details": [
+   "Am 12.12. stürzte die App im Geometriekern ab, als die KI einen Körper skalierte. Die Ursache ließ sich aus dem Bericht nicht bestimmen, weil er nur Adressen enthielt.",
+   "Ab jetzt bleiben die Funktionsnamen in der App: Der nächste Absturzbericht nennt die Stelle beim Namen.",
+   "Skalieren schreibt seine Zwischenschritte in den Bericht und rechnet leichter: Die Mitte kommt aus dem Hüllquader statt aus einem eigens gerechneten feinen Netz."
+  ]
+ },
+ {
   "build": 173,
   "date": "12.12.2026",
   "title": "KI: Erneut senden mit den Bildern",
@@ -188,21 +198,6 @@
   "details": [
    "Die KI nutzt jetzt Prompt-Caching: Werkzeugliste, Anleitung und der bisherige Verlauf werden bei Anthropic kurz zwischengespeichert und kosten in den Folgerunden nur einen Bruchteil.",
    "Im Protokoll jeder Anweisung steht am Ende der Verbrauch: Tokens hinein (und wie viel davon aus dem Zwischenspeicher kam) und Tokens heraus."
-  ]
- },
- {
-  "build": 152,
-  "date": "12.12.2026",
-  "title": "Baugruppen mit Gelenken, START-Rubrik, schönere Animationen",
-  "details": [
-   "Neu: Gelenke. START › Gelenk verbindet zwei Körper drehbar (Scharnier, Welle) oder verschiebbar (Schublade) – Teil antippen, Achse antippen, Anschläge eingeben.",
-   "START › Baugruppe bewegen: jedes Gelenk hat einen Regler. Was an einem Teil hängt, fährt mit; „Folgt“ koppelt Gelenke mit Übersetzung (Zahnrad, Gestänge). Kollisionen werden rot gemeldet, „Bereich abfahren“ zeigt, wo es klemmt.",
-   "Die erste Rubrik heißt jetzt START: Neue Skizze, Mit KI bauen, Baugruppe bewegen – dazu „So geht's“ mit den fünf Arbeitswegen (auch unter Hilfe).",
-   "Die KI kann Gelenke anlegen, koppeln, die Baugruppe bewegen und den Weg auf Kollisionen prüfen.",
-   "Skizze: Spline steht direkt in der oberen Leiste neben der Linie. Namen in der oberen Leiste sind zweizeilig und nicht mehr abgeschnitten.",
-   "Langloch: Länge und Radius lassen sich direkt nach dem Zeichnen antippen und ändern.",
-   "In Blech umwandeln zeigt bei einer ebenen Platte die Blechdicke an.",
-   "Erklär-Animationen überarbeitet: neuer Stift, Antipp-Ringe, Schilder mit Schatten, Schatten unter Körpern, Fortschrittsbalken; eigene Animationen für Gelenk und Baugruppe."
   ]
  }
 ]

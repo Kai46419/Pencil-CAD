@@ -4002,21 +4002,37 @@ extension ModelStore {
             // Mitte aus dem echten Körper, nicht aus dem angezeigten Netz: das zeigt während der Vorschau schon
             // die skalierten Körper (und ist leer, wenn deren Vernetzung fehlschlug)
             let shape = bodies[index].shape
-            guard let box = Mesh(shape.triangulate(deflection: 0.05), body: index).bounds else {
+            // Build 174: Mitte aus dem Hüllquader der Geometrie statt aus einem eigens gerechneten feinen Netz
+            // (0,05 mm – bei schweren Körpern Millionen Dreiecke, nur um die Mitte zu finden). Zwischenschritte
+            // stehen im Diagnosebericht: am 12.12. stürzte der Kern irgendwo in diesem Ablauf ab.
+            CrashLog.note("Skalieren: Körper \(index + 1), \(shape.faceCount) Flächen, Faktoren \(factors.x)/\(factors.y)/\(factors.z)")
+            let center: SIMD3<Double>
+            if let box = shape.boundingBox?.map(\.doubleValue), box.count == 6 {
+                center = SIMD3<Double>((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2)
+            } else if let box = Mesh(shape.triangulate(deflection: 0.05), body: index).bounds {
+                center = SIMD3<Double>((box.min + box.max) / 2)
+            } else {
                 message = "Skalieren nicht möglich."
                 return
             }
-            let center = SIMD3<Double>((box.min + box.max) / 2)
-            // Ohne Dreiecke wäre der Körper in der Vorschau unsichtbar: dann lieber nicht skalieren
-            guard let scaled = shape.scaled(center: center, factors: factors),
-                  !scaled.triangulate(deflection: 0.05).indexData.isEmpty else {
+            CrashLog.note("Skalieren: Mitte bestimmt")
+            guard let scaled = shape.scaled(center: center, factors: factors) else {
                 message = "Skalieren nicht möglich."
                 return
             }
+            CrashLog.note("Skalieren: Form berechnet, \(scaled.faceCount) Flächen")
+            // Ohne Dreiecke wäre der Körper in der Vorschau unsichtbar: dann lieber nicht skalieren.
+            // Grob genügt für diese Prüfung; das Bild rechnet danach die Anzeige in ihrer eigenen Feinheit.
+            guard !scaled.triangulate(deflection: displayDeflection(scaled, base: 0.05) * 20, angle: 0.6).indexData.isEmpty else {
+                message = "Skalieren nicht möglich."
+                return
+            }
+            CrashLog.note("Skalieren: Probenetz gerechnet")
             preview[index] = preview[index].scaledInstance(scaled)
         }
         message = scaledComponentNote(selectedBodies)
         showPreview(preview, name: "Skalieren")
+        CrashLog.note("Skalieren: Vorschau gezeigt")
     }
 
     /// Weitere gewählte Körper am ersten ausrichten (je Achse Min, Mitte oder Max).
