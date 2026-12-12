@@ -1511,6 +1511,13 @@ final class ViewportView: MTKView {
         if let command = workspace.command, command.id == .stress {
             StressCommand.overlay(command, model, groups: &groups, fills: &fills)
         }
+        // Build 152: Gelenkachsen der Baugruppe
+        if let command = workspace.command, command.id == .assembly {
+            AssemblyCommand.overlay(command, model, groups: &groups)
+        }
+        if let command = workspace.command, command.id == .joint {
+            JointCommand.overlay(command, model, groups: &groups)
+        }
         switch workspace.tool {
         case .meshSculpt:
             addSculptOverlay(to: &groups)

@@ -376,7 +376,9 @@ extension SketchController {
         if let width = lockedValue("Breite"), width > 0 {
             dimensions.append((.radius(curve(1), value: width / 2, diameter: false), lockedExpression("Breite")))
         }
-        apply(variants, dimensions: dimensions, base: base, editable: nil)
+        // Build 152 (Kai): nach dem Zeichnen sind Länge (Linie) und Radius (Endbogen) antippbar und änderbar
+        apply(variants, dimensions: dimensions, base: base, editable: indices[0])
+        editableGroup = (owner: indices[0], extra: [indices[1]])
     }
 
     // MARK: Tangentenkreise

@@ -9,6 +9,18 @@ import SwiftUI
 // ab: Instanz j = Lage j · Lage(geändert)⁻¹ · geänderte Form.
 
 extension simd_double4x4 {
+    /// 16 Werte spaltenweise (zum Speichern); Gegenstück: init(flatValues:)
+    var flatValues: [Double] {
+        let c = columns
+        return [c.0, c.1, c.2, c.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }
+    }
+
+    init?(flatValues values: [Double]?) {
+        guard let values, values.count == 16, values.allSatisfy(\.isFinite) else { return nil }
+        self.init(SIMD4(values[0], values[1], values[2], values[3]), SIMD4(values[4], values[5], values[6], values[7]),
+                  SIMD4(values[8], values[9], values[10], values[11]), SIMD4(values[12], values[13], values[14], values[15]))
+    }
+
     /// Verschiebung um v.
     static func translation(_ v: SIMD3<Double>) -> simd_double4x4 {
         var m = matrix_identity_double4x4
@@ -36,6 +48,8 @@ extension SceneBody {
     func with(_ shape: PCKShape, moving motion: simd_double4x4) -> SceneBody {
         var body = with(shape)
         if componentID != nil || effectiveStandardPart != nil { body.placement = motion * placement }
+        // Build 152: Teile einer Baugruppe merken sich ihre Bewegung – Gelenke an ihnen wandern mit (Assembly.swift)
+        if partID != nil { body.partMotion = motion * partMotion }
         // Gewinde (ThreadNotes.swift) bewegen sich mit
         if let threads { body.threads = threads.map { $0.moved(by: motion) } }
         return body

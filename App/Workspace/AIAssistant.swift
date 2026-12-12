@@ -94,7 +94,7 @@ enum ClaudeClient {
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
-        var tools = AITools.definitions + AITools.extraDefinitions
+        var tools = AITools.definitions + AITools.extraDefinitions + AITools.assemblyDefinitions
         let usesWeb = webSearchEnabled && !webSearchRejected
         if usesWeb { tools.append(["type": "web_search_20250305", "name": "web_search", "max_uses": 5]) }
         let body: [String: Any] = [
@@ -187,6 +187,12 @@ enum ClaudeClient {
     BELASTUNG: stress_test rechnet eine Belastungsprüfung (Einspannung, Kraft, Material) und nennt höchste Spannung, \
     Sicherheit gegen die Festigkeit, Durchbiegung und Grenzkraft. Nutze es, wenn der Nutzer nach Haltbarkeit fragt, \
     und verstärke das Teil gezielt (dicker, Rippe, größerer Radius), wenn die Sicherheit unter 2 liegt.
+    BAUGRUPPE: Bewegliche Teile sind eigene Körper (mode new, nicht join). Verbinde sie mit add_joint (rotate = \
+    Scharnier/Welle, slide = Führung): Achspunkt und Richtung aus den gemessenen Maßen bzw. list_faces (Zylinder: \
+    Mitte und Achse) nehmen, base_body = das Teil, an dem das Gelenk sitzt. Ketten entstehen von selbst (Unterarm \
+    hängt am Oberarm). Zahnräder, Kurbeln und Gestänge mit couple_joints an EIN angetriebenes Gelenk hängen. Danach \
+    mit sweep_joint den ganzen Weg auf Kollisionen prüfen und das Ergebnis nennen; set_joints stellt eine Lage ein. \
+    Lass zwischen bewegten Teilen Spiel (Druck: 0,2–0,3 mm), sonst meldet die Prüfung Kollisionen.
     Arbeite zügig: mehrere unabhängige Werkzeuge in einer Runde aufrufen, keine unnötigen Messungen.
     """
 }
@@ -790,6 +796,7 @@ extension ModelStore {
             if isSheetBody(index) { line += " [BLECHTEIL]" }
             lines.append(line)
         }
+        if !joints.isEmpty { lines.append("Baugruppe: " + assemblySummary.joined(separator: "; ")) }
         for (index, sketch) in sketches.enumerated() {
             lines.append("Skizze \(index + 1) „\(sketch.name)“: \(sketch.entities.count) Elemente, \(sketch.regions.count) Bereiche")
         }

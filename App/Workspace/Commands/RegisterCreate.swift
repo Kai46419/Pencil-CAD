@@ -19,5 +19,7 @@ extension ModelCommands {
         register(FrameCommand.self)
         register(MotionCommand.self)
         register(StressCommand.self)
+        register(JointCommand.self)
+        register(AssemblyCommand.self)
     }
 }

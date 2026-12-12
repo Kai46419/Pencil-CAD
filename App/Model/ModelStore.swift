@@ -127,6 +127,11 @@ struct SceneBody {
     var negativeGhostHidden = false
     /// Build 139: Einstellungen des Negativteils (Spiel, Ziel); nil = Standard (alle berührten, ohne Spiel)
     var negativeSettings: NegativeSettings? = nil
+    /// Build 152: Kennung des Teils in der Baugruppe – Gelenke (Assembly.swift) finden ihre Körper darüber, auch wenn
+    /// sich die Reihenfolge der Körper ändert. nil = an keinem Gelenk beteiligt.
+    var partID: UUID? = nil
+    /// Starre Bewegung des Teils seit Vergabe der Kennung (Verschieben, Drehen, Gelenke)
+    var partMotion: simd_double4x4 = matrix_identity_double4x4
 
     var effectiveStandardPart: StandardPartSpec? {
         standardPart ?? StandardPartSpec.recognizedLegacyName(name)
@@ -270,12 +275,16 @@ struct HistoryEntry {
     var canvases: [CanvasImage] = []
     /// Parametrischer Verlauf (FeatureHistory.swift)
     var features: [Feature] = []
+    /// Gelenke der Baugruppe (Assembly.swift)
+    var joints: [AssemblyJoint] = []
 }
 
 /// Körper, Auswahl, Vorschau, Verlauf und Speichern eines Projekts.
 @MainActor
 final class ModelStore: ObservableObject {
     @Published private(set) var mesh: Mesh = .empty
+    /// Build 152: Gelenke der Baugruppe (Assembly.swift); gespeichert in joints.json, Teil jedes Verlaufsschritts
+    @Published var joints: [AssemblyJoint] = []
     // Nur fertige Swift-Netze halten: OCCT ersetzt beim Meshen die Triangulation der Shape.
     // Die Array-Position ist zugleich der Body-Index für FaceRef und EdgeRef.
     private struct RemeshEntry {
@@ -2156,7 +2165,7 @@ final class ModelStore: ObservableObject {
 
     private func currentEntry(name: String) -> HistoryEntry {
         HistoryEntry(name: name, bodies: bodies, sketches: sketches, constructions: constructions, canvases: canvases,
-                     features: features)
+                     features: features, joints: joints)
     }
 
     private func restore(_ entry: HistoryEntry) {
@@ -2165,6 +2174,7 @@ final class ModelStore: ObservableObject {
         constructions = entry.constructions
         canvases = entry.canvases
         features = entry.features
+        joints = entry.joints
         featuresRestored()
         afterChange()
     }
@@ -2758,8 +2768,12 @@ final class ModelStore: ObservableObject {
         var negativeGhostHidden: Bool? = nil
         /// Build 139
         var negativeSettings: NegativeSettings? = nil
+        /// Build 152: Teil-Kennung für Gelenke und Bewegung seither (16 Werte)
+        var partID: UUID? = nil
+        var partMotion: [Double]? = nil
     }
 
+    private var jointsURL: URL? { folder?.appending(path: "joints.json") }
     private var modelURL: URL? { folder?.appending(path: "model.step") }
     private var metaURL: URL? { folder?.appending(path: "bodies.json") }
     private var sketchesURL: URL? { folder?.appending(path: "sketches.json") }
@@ -2785,6 +2799,7 @@ final class ModelStore: ObservableObject {
         if let stored = loadJSON([CanvasImage].self, from: canvasesURL) {
             canvases = stored
         }
+        joints = loadJSON([AssemblyJoint].self, from: jointsURL) ?? []
         guard !skipModel, PCKShape.stepAvailable, let modelURL else { return }
         guard FileManager.default.fileExists(atPath: modelURL.path(percentEncoded: false)) else {
             savedShapes = []
@@ -2810,6 +2825,8 @@ final class ModelStore: ObservableObject {
                 body.isNegative = meta.negative ?? false
                 body.negativeGhostHidden = meta.negativeGhostHidden ?? false
                 body.negativeSettings = meta.negativeSettings
+                body.partID = meta.partID
+                if let motion = simd_double4x4(flatValues: meta.partMotion) { body.partMotion = motion }
                 return body
             }
             return SceneBody(shape: shape, name: "Körper \(index + 1)", color: SceneBody.defaultColor)
@@ -2868,6 +2885,11 @@ final class ModelStore: ObservableObject {
         return FileManager.default.fileExists(atPath: folder.path(percentEncoded: false))
     }
 
+    /// Build 152: Gelenke geändert (ohne neuen Verlaufsschritt) – Projekt sichern
+    func saveAssembly() {
+        save()
+    }
+
     private func save() {
         guard let folder else { return }
         // N1/C3: nach einem Ladefehler nichts überschreiben (die Dateien auf der Platte sind vollständiger)
@@ -2890,6 +2912,7 @@ final class ModelStore: ObservableObject {
                 (folder.appending(path: "constructions.json"), try encoder.encode(constructions)),
                 (folder.appending(path: "canvases.json"), try encoder.encode(canvases)),
                 (folder.appending(path: "variables.json"), try encoder.encode(variables)),
+                (folder.appending(path: "joints.json"), try encoder.encode(joints)),
             ]
             let modelExists = modelURL.map { manager.fileExists(atPath: $0.path(percentEncoded: false)) } ?? false
             // N5: model.step nur schreiben, wenn sich die Körperformen seit dem letzten Laden/Speichern geändert haben
@@ -2910,7 +2933,8 @@ final class ModelStore: ObservableObject {
                          material: $0.material, threads: $0.threads, finish: $0.finish, textLabel: $0.textLabel,
                          sheetMetal: $0.sheetMetal, standardPart: $0.standardPart, negative: $0.isNegative ? true : nil,
                          negativeGhostHidden: $0.negativeGhostHidden ? true : nil,
-                         negativeSettings: $0.isNegative ? $0.negativeSettings : nil)
+                         negativeSettings: $0.isNegative ? $0.negativeSettings : nil, partID: $0.partID,
+                         partMotion: $0.partID == nil ? nil : $0.partMotion.flatValues)
             }
             let metaData = try encoder.encode(metas)
             let stepFiles = PCKShape.stepAvailable && modelURL != nil && metaURL != nil
@@ -2986,7 +3010,7 @@ final class ModelStore: ObservableObject {
 enum ProjectSaveTransaction {
     private static let directoryName = ".model-save-pending"
     private static let names = ["model.step", "bodies.json", "sketches.json", "constructions.json",
-                                "canvases.json", "variables.json", "features.json"]
+                                "canvases.json", "variables.json", "features.json", "joints.json"]
 
     private struct Manifest: Codable {
         var existing: [String]

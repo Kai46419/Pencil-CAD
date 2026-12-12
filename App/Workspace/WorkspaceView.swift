@@ -29,8 +29,6 @@ private struct WorkspaceContent: View {
     let close: () -> Void
 
     @State private var openGroup: ToolGroup?
-    /// Build 142: KI-Assistent (AIPanel.swift)
-    @State private var showsAI = false
     @State private var panel: SidePanel?
     @State private var isRenaming = false
     @State private var newName = ""
@@ -402,7 +400,7 @@ private struct WorkspaceContent: View {
         .quickLookPreview($arPreview)
         .sheet(isPresented: $workspace.showsCommandSearch) { CommandSearchSheet(workspace: workspace) }
         // Build 142: KI-Assistent wieder da (Text, Foto, Nachmessen)
-        .sheet(isPresented: $showsAI) { AIPanel(workspace: workspace, model: model) }
+        .sheet(isPresented: $workspace.showsAI) { AIPanel(workspace: workspace, model: model) }
         .sheet(item: $meshImportFile) { file in
             MeshImportSheet(file: file) { options in
                 model.importMesh(file, options: options) { workspace.send(.fitAll) }
@@ -544,7 +542,7 @@ private struct WorkspaceContent: View {
             Divider()
                 .frame(height: 20)
             Button {
-                showsAI = true
+                workspace.showsAI = true
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "sparkles")

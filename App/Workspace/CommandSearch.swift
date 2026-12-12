@@ -157,6 +157,34 @@ extension Workspace {
         ]
         // Blech (App/Sheet/SheetUI.swift)
         items += SheetUI.searchItems(self)
+        // Build 152: Baugruppe, KI, Prüfungen und die Kurzanleitung sind auch über die Suche erreichbar
+        items += [
+            CommandItem(id: "joint", title: "Gelenk", subtitle: "Zwei Teile drehbar oder verschiebbar verbinden",
+                        systemImage: "link", keywords: "joint mate scharnier gelenk baugruppe assembly drehen schieben") { [weak self] in
+                self?.startCommand(.joint)
+            },
+            CommandItem(id: "assembly", title: "Baugruppe bewegen", subtitle: "Gelenke mit Regler, Kollisionen",
+                        systemImage: "gearshape.2", keywords: "assembly baugruppe bewegen gelenk motion kollision") { [weak self] in
+                self?.startCommand(.assembly)
+            },
+            CommandItem(id: "motion", title: "Bewegung prüfen", subtitle: "Einen Körper drehen oder schieben, Kollisionen",
+                        systemImage: "arrow.triangle.2.circlepath", keywords: "motion bewegung kollision scharnier") { [weak self] in
+                self?.startCommand(.motion)
+            },
+            CommandItem(id: "stress", title: "Belastung prüfen", subtitle: "Kraft, Material, Schwachstellen farbig",
+                        systemImage: "scalemass", keywords: "stress belastung festigkeit kraft simulation fem last") { [weak self] in
+                self?.startCommand(.stress)
+            },
+            CommandItem(id: "start.ai", title: "Mit KI bauen", subtitle: "Beschreiben, Foto oder Maße – die KI konstruiert",
+                        systemImage: "sparkles", keywords: "ki ai claude assistent") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.showsAI = true
+            },
+            CommandItem(id: "start.guide", title: "So geht's", subtitle: "Die fünf Arbeitswege in Kurzform",
+                        systemImage: "map", keywords: "anleitung hilfe workflow einstieg") { [weak self] in
+                self?.helpTopic = .workflow
+            },
+        ]
         return items
     }
 }

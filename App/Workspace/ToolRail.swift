@@ -58,7 +58,7 @@ enum ToolGroup: String, CaseIterable, Identifiable {
     /// Erklärung im Schild (eigene Texte, weil manche Namen auch in der Skizze vorkommen)
     var tip: String {
         switch self {
-        case .sketch: "Neue Skizze beginnen: Ebene oder ebene Körperfläche antippen, dann mit dem Stift zeichnen."
+        case .sketch: "Einstieg: neue Skizze zeichnen, ein Teil von der KI bauen lassen oder Teile mit Gelenken zur Baugruppe verbinden."
         case .create: "Körper erzeugen: Extrudieren, Drehen, Sweep, Loft, Bohrung und Gewinde, Grundkörper."
         case .modify: "Kanten abrunden oder fasen, Flächen ziehen, versetzen, ersetzen oder neigen, Schale, Körper kombinieren, teilen oder skalieren."
         case .arrange: "Körper verschieben, drehen, kopieren, ausrichten, spiegeln oder als Muster vervielfältigen."
@@ -1660,8 +1660,8 @@ private struct Flyout: View {
 /// Einstellung: Werkzeugleiste oben (Std. an) statt links
 enum TopToolbarSetting {
     static let key = "toolbar.top"
-    /// Höhe der Leiste (Build 93: größere Kacheln)
-    static let height: CGFloat = 110
+    /// Höhe der Leiste (Build 93: größere Kacheln; Build 152: Namen zweizeilig statt „Versetzte Eb…“)
+    static let height: CGFloat = 128
 }
 
 /// Ein Werkzeug im Rubrik-Feld
@@ -1891,10 +1891,21 @@ extension ToolRail {
         topSketchGroup("PRÜFEN", .inspect, entries, tiles: 1)
     }
 
+    /// Build 152 (Kai: „Spline benutze ich auch sehr oft“): Reihenfolge der Kacheln direkt in der Leiste – Spline
+    /// gleich nach der Linie. Das aufgeklappte Menü behält seine Reihenfolge.
+    private static let topSketchOrder = ["sketch.\(SketchTool.polyline.rawValue)", "sketch.spline", "sketch.rectangle",
+                                         "sketch.circle", "sketch.arc", "sketch.polygon"]
+
     private func topSketchGroup(_ title: String, _ category: ToolCategory, _ all: [RailEntry], tiles: Int) -> some View {
         let entries = all.filter { $0.category == category && $0.grid == nil }
+        var shown = Array(entries.prefix(tiles))
+        if category == .create {
+            let preferred = Self.topSketchOrder.compactMap { id in entries.first { $0.id == id } }
+            let rest = entries.filter { entry in !preferred.contains { $0.id == entry.id } }
+            shown = Array((preferred + rest).prefix(tiles))
+        }
         return topGroupFrame(title: title, color: category.color, sections: sketchSections(entries)) {
-            ForEach(Array(entries.prefix(tiles))) { entry in
+            ForEach(shown) { entry in
                 topTile(entry)
             }
         }
@@ -1984,7 +1995,7 @@ extension ToolRail {
             startDimension()
         } label: {
             RailTile(title: "Bemaßen", systemImage: ConstraintKind.dimension.systemImage,
-                     category: .constrain, size: 46, labelBelow: true, labelWidth: 80)
+                     category: .constrain, size: 46, labelBelow: true, labelWidth: 80, labelLines: 2)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Bemaßen")
@@ -2002,7 +2013,7 @@ extension ToolRail {
     @ViewBuilder private func topTile(_ entry: RailEntry) -> some View {
         let label = RailTile(title: entry.label ?? entry.title, systemImage: entry.systemImage, category: entry.category,
                              isActive: entry.isActive, size: 46, hasVariants: entry.flyout != nil,
-                             labelBelow: true, labelWidth: 80)
+                             labelBelow: true, labelWidth: 80, labelLines: 2)
         if let flyout = entry.flyout, entry.id == "sketch.select" {
             // Auswählen: Antippen wählt sofort, lange drücken Rechteck/Lasso
             Menu {
@@ -2049,7 +2060,7 @@ extension ToolRail {
     // MARK: 3D
 
     private static let topModelGroups: [(ToolGroup?, String, Int)] = [
-        (.sketch, "SKIZZE", 1), (.create, "ERSTELLEN", 2), (.modify, "ÄNDERN", 2), (.arrange, "ANORDNEN", 1),
+        (.sketch, "START", 3), (.create, "ERSTELLEN", 2), (.modify, "ÄNDERN", 2), (.arrange, "ANORDNEN", 1),
         (.construct, "KONSTR.", 1), (.inspect, "PRÜFEN", 1), (nil, "NETZ", 1),
         (.sheetMetal, "BLECH", 1), (.insert, "EINFÜGEN", 1), (.visualize, "ANSICHT", 1),
     ]
@@ -2144,7 +2155,7 @@ extension ToolRail {
             command.run()
         } label: {
             RailTile(title: command.title, systemImage: command.icon, category: category,
-                     isActive: command.isActive, size: 46, labelBelow: true, labelWidth: 80)
+                     isActive: command.isActive, size: 46, labelBelow: true, labelWidth: 80, labelLines: 2)
         }
         .buttonStyle(.plain)
         .disabled(!command.isEnabled)

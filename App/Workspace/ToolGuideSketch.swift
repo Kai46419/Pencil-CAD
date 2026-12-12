@@ -129,18 +129,10 @@ extension Sketch2D {
     func tap(_ a: P, at time: Double) {
         let appear = e(time - 0.14, time - 0.03), leave = e(time + 0.06, time + 0.16)
         let alpha = appear * (1 - leave)
+        GuideDrawing.drawTap(context, at: q(a.0, a.1), k: e(time, time + 0.14), color: blue)
         if alpha > 0.01 {
             let off = (1 - appear) * 16 + leave * 10
             pen(a.0 + off, a.1 + off, opacity: alpha)
-        }
-        let k = e(time, time + 0.12)
-        if k > 0, k < 1 {
-            let m = q(a.0, a.1)
-            let r = 4 + k * 14
-            var c = context
-            c.opacity = 1 - k
-            c.stroke(Path(ellipseIn: CGRect(x: Double(m.x) - r, y: Double(m.y) - r, width: 2 * r, height: 2 * r)),
-                     with: .color(blue), lineWidth: 2)
         }
     }
 

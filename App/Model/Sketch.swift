@@ -669,7 +669,21 @@ final class SketchController: ObservableObject {
     private(set) var splinePoints: [Point2] = []
     private var offsetTarget: OffsetTarget?
     /// Zuletzt gezeichnetes Element, dessen Maße noch änderbar sind.
-    var editableIndex: Int?
+    var editableIndex: Int? {
+        // Jede neue Zuweisung (anderes Element, Auswahl, Löschen) beendet die Gruppe – Elementnummern können sich
+        // inzwischen verschoben haben
+        didSet { editableGroup = nil }
+    }
+    /// Build 152 (Kai): Formen aus mehreren Elementen (Langloch) – weitere Elemente, deren Maße zusammen mit
+    /// editableIndex gezeigt werden. Wird nach editableIndex gesetzt und gilt, bis editableIndex neu gesetzt wird.
+    var editableGroup: (owner: Int, extra: [Int])?
+
+    /// Elemente, deren Maße nach dem Zeichnen änderbar sind: das zuletzt gezeichnete und seine Begleiter
+    var editableIndices: [Int] {
+        guard let index = editableIndex else { return [] }
+        if let group = editableGroup, group.owner == index { return [index] + group.extra }
+        return [index]
+    }
     /// Rechteck mit 3 Punkten: erste Kante steht, Höhe folgt.
     private var rectangleBase: (start: Point2, end: Point2)?
     /// Pfeil-Werkzeug: Element unter dem Stift, das gezogen wird
@@ -2675,6 +2689,13 @@ final class SketchController: ObservableObject {
             result = Self.dimensions(of: entities[index], editable: true)
                 .filter { !fixed.contains($0.kind) }
                 .map { $0.tagged("e\(index)-\($0.kind)", .entity(index)) }
+            // Build 152: Begleiter (Langloch: der Endbogen mit seinem Radius)
+            for extra in editableIndices.dropFirst() where entities.indices.contains(extra) {
+                let taken = fixedKinds(of: extra)
+                result += Self.dimensions(of: entities[extra], editable: true)
+                    .filter { !taken.contains($0.kind) }
+                    .map { $0.tagged("e\(extra)-\($0.kind)", .entity(extra)) }
+            }
             if !isInProgress {
                 let corners = neighborAngles(of: index)
                 result += corners
@@ -3015,10 +3036,15 @@ final class SketchController: ObservableObject {
     /// Zeichenwerkzeug antippen (Viewport) – alle anderen bleiben beim Zeichnen durchlässig (Build 100).
     func isRecentDimension(id: String) -> Bool {
         guard !isInProgress, let index = editableIndex, entities.indices.contains(index) else { return false }
-        if id.hasPrefix("e\(index)-") { return true }
-        guard id.hasPrefix("c"), let number = Int(id.dropFirst()), constraints.indices.contains(number),
-              let owner = fixedEntityKind(of: constraints[number]) else { return false }
-        return owner.entity == index
+        let members = editableIndices
+        if members.contains(where: { id.hasPrefix("e\($0)-") }) { return true }
+        guard id.hasPrefix("c"), let number = Int(id.dropFirst()), constraints.indices.contains(number) else { return false }
+        if let owner = fixedEntityKind(of: constraints[number]) { return members.contains(owner.entity) }
+        // Langloch mit getippter Länge: das Maß liegt zwischen den Bogenmitten zweier Begleiter
+        if members.count > 1, case .distance(let a, let b, _) = constraints[number].variant {
+            return members.contains(a.entity) || members.contains(b.entity)
+        }
+        return false
     }
 
     /// Maßarten des Elements, die schon als festes (treibendes) Maß vorliegen.

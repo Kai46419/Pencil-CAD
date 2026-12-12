@@ -158,6 +158,9 @@ struct SnapshotBodyMeta: Codable, Hashable {
     var negativeGhostHidden: Bool? = nil
     /// Build 139
     var negativeSettings: NegativeSettings? = nil
+    /// Build 152: Teil-Kennung für Gelenke und Bewegung seither
+    var partID: UUID? = nil
+    var partMotion: [Double]? = nil
 }
 
 /// Fester Stand: full = alle Körper, sonst nur die geänderten (changed, in dieser Reihenfolge) und die neuen.
@@ -1085,6 +1088,9 @@ extension ModelStore {
                 result[index].isNegative = old.isNegative
                 result[index].negativeGhostHidden = old.negativeGhostHidden
                 result[index].negativeSettings = old.negativeSettings
+                // Build 152: Teil einer Baugruppe bleibt es auch nach dem Neuaufbau
+                result[index].partID = old.partID
+                result[index].partMotion = old.partMotion
             }
             // Blechkörper anhand ihres Rezeptes zuordnen (App/Sheet/SheetModelReplay.swift).
             sheetCarryDetails(&result)
@@ -1890,7 +1896,8 @@ extension ModelStore {
                          sheetMetal: body.sheetMetal, standardPart: body.standardPart,
                          negative: body.isNegative ? true : nil,
                          negativeGhostHidden: body.negativeGhostHidden ? true : nil,
-                         negativeSettings: body.isNegative ? body.negativeSettings : nil)
+                         negativeSettings: body.isNegative ? body.negativeSettings : nil, partID: body.partID,
+                         partMotion: body.partID == nil ? nil : body.partMotion.flatValues)
     }
 
     private static func snapshotBody(_ shape: PCKShape, meta: SnapshotBodyMeta, number: Int) -> SceneBody {
@@ -1910,6 +1917,8 @@ extension ModelStore {
         body.isNegative = meta.negative ?? false
         body.negativeGhostHidden = meta.negativeGhostHidden ?? false
         body.negativeSettings = meta.negativeSettings
+        body.partID = meta.partID
+        if let motion = simd_double4x4(flatValues: meta.partMotion) { body.partMotion = motion }
         return body.restoringComponent(meta.componentID, placement: meta.placement)
     }
 

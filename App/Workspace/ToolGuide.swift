@@ -194,9 +194,15 @@ struct ToolGuidePanel: View {
                     .lineLimit(1)
                 Canvas { ctx, size in
                     GuideDrawing(context: ctx, size: size, t: t).draw(guide.scene)
+                    GuideDrawing.progress(ctx, size: size, t: t)
                 }
                 .frame(height: 190)
-                .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                // Build 152 (Kai: „ein bisschen schicker“): Bühne mit weichem Verlauf und feinem Rand
+                .background(LinearGradient(colors: [Color.accentColor.opacity(0.07), Color.secondary.opacity(0.11)],
+                                           startPoint: .top, endPoint: .bottom),
+                            in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.14), lineWidth: 0.8))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("Animation: \(guide.steps.joined(separator: ", "))")
                 let active = t < 0.34 ? 0 : (t < 0.72 ? 1 : 2)
                 ForEach(guide.steps.indices, id: \.self) { k in
@@ -242,8 +248,84 @@ struct GuideDrawing {
         return x * x * (3 - 2 * x)
     }
 
-    /// Ein- und Ausblenden am Schleifenende
-    var fade: Double { 1 - e(0.9, 1.0) }
+    /// Ein- und Ausblenden an Schleifenanfang und -ende (Build 152: auch weich hinein, kein Sprung beim Neustart)
+    var fade: Double { e(0, 0.045) * (1 - e(0.9, 1.0)) }
+
+    /// Drei Abschnitte am unteren Rand der Bühne: zeigen, bei welchem Schritt die Schleife ist
+    static func progress(_ context: GraphicsContext, size: CGSize, t: Double) {
+        let bounds: [Double] = [0, 0.34, 0.72, 1]
+        let gap = 4.0, inset = 10.0
+        let width = (Double(size.width) - 2 * inset - 2 * gap) / 3
+        let y = Double(size.height) - 7
+        for k in 0..<3 {
+            let x = inset + Double(k) * (width + gap)
+            let rect = CGRect(x: x, y: y, width: width, height: 3)
+            context.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(Color.secondary.opacity(0.18)))
+            let part = min(max((t - bounds[k]) / (bounds[k + 1] - bounds[k]), 0), 1)
+            if part > 0 {
+                let filled = CGRect(x: x, y: y, width: width * part, height: 3)
+                context.fill(Path(roundedRect: filled, cornerRadius: 1.5), with: .color(Color.accentColor.opacity(0.85)))
+            }
+        }
+    }
+
+    /// Stift (Build 152: heller Schaft mit Schatten, dunkle Spitze – wie der Apple Pencil), Spitze bei tip
+    static func drawPen(_ context: GraphicsContext, tip: CGPoint, opacity: Double) {
+        guard opacity > 0.01 else { return }
+        let x = Double(tip.x), y = Double(tip.y)
+        func outline(_ dx: Double, _ dy: Double) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: x + dx, y: y + dy))
+            path.addLine(to: CGPoint(x: x + 5.5 + dx, y: y - 9.5 + dy))
+            path.addLine(to: CGPoint(x: x + 27 + dx, y: y - 39 + dy))
+            path.addQuadCurve(to: CGPoint(x: x + 36 + dx, y: y - 32.5 + dy), control: CGPoint(x: x + 34.5 + dx, y: y - 40.5 + dy))
+            path.addLine(to: CGPoint(x: x + 13.5 + dx, y: y - 3.5 + dy))
+            path.closeSubpath()
+            return path
+        }
+        var c = context
+        c.opacity = opacity
+        c.fill(outline(2.5, 3), with: .color(Color.black.opacity(0.16)))
+        let body = outline(0, 0)
+        c.fill(body, with: .color(Color(white: 0.97)))
+        c.stroke(body, with: .color(Color(white: 0.45)), lineWidth: 1)
+        // Spitze
+        var nib = Path()
+        nib.move(to: CGPoint(x: x, y: y))
+        nib.addLine(to: CGPoint(x: x + 5.5, y: y - 9.5))
+        nib.addLine(to: CGPoint(x: x + 13.5, y: y - 3.5))
+        nib.closeSubpath()
+        c.fill(nib, with: .color(Color(white: 0.3)))
+        // Glanzstreifen
+        var shine = Path()
+        shine.move(to: CGPoint(x: x + 11, y: y - 11))
+        shine.addLine(to: CGPoint(x: x + 29, y: y - 35.5))
+        c.stroke(shine, with: .color(Color.white.opacity(0.9)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+    }
+
+    /// Antippen: zwei Ringe laufen auseinander, in der Mitte blitzt ein Punkt (k = 0…1)
+    static func drawTap(_ context: GraphicsContext, at q: CGPoint, k: Double, color: Color) {
+        guard k > 0, k < 1 else { return }
+        let x = Double(q.x), y = Double(q.y)
+        var c = context
+        c.opacity = (1 - k) * 0.9
+        let r = 4 + k * 17
+        c.stroke(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: .color(color), lineWidth: 2.2)
+        let inner = 3 + k * 9
+        c.opacity = (1 - k) * 0.55
+        c.stroke(Path(ellipseIn: CGRect(x: x - inner, y: y - inner, width: 2 * inner, height: 2 * inner)),
+                 with: .color(color), lineWidth: 1.4)
+        c.opacity = (1 - k) * (1 - k) * 0.5
+        c.fill(Path(ellipseIn: CGRect(x: x - 5, y: y - 5, width: 10, height: 10)), with: .color(color))
+    }
+
+    /// Schild: Schatten, Farbfläche, heller Rand (alle Schilder und Kapseln sehen gleich aus)
+    static func drawTag(_ context: GraphicsContext, rect: CGRect, radius: Double, color: Color) {
+        context.fill(Path(roundedRect: rect.offsetBy(dx: 0, dy: 1.5), cornerRadius: radius), with: .color(Color.black.opacity(0.18)))
+        context.fill(Path(roundedRect: rect, cornerRadius: radius), with: .color(color))
+        context.stroke(Path(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: radius),
+                       with: .color(Color.white.opacity(0.28)), lineWidth: 0.8)
+    }
 
     func p(_ x: Double, _ y: Double, _ z: Double) -> CGPoint {
         let s = min(size.width, size.height) / 150
@@ -284,8 +366,17 @@ struct GuideDrawing {
     func box(_ o: SIMD3<Double>, _ s: SIMD3<Double>, top: Color? = nil, front: Color? = nil, side: Color? = nil,
              opacity: Double = 1) {
         let x0 = o.x, y0 = o.y, z0 = o.z, x1 = o.x + s.x, y1 = o.y + s.y, z1 = o.z + s.z
+        // Build 152: steht der Quader auf dem Boden, wirft er einen weichen Schatten (zwei versetzte Flächen)
+        if abs(z0) < 0.01, opacity > 0.3, s.z > 0.5 {
+            let reach = min(s.z * 0.22, 7)
+            for step in 1...2 {
+                let d = reach * Double(step) / 2
+                poly([[x0 + d, y0 + d, 0], [x1 + d, y0 + d, 0], [x1 + d, y1 + d, 0], [x0 + d, y1 + d, 0]],
+                     fill: Color.black.opacity(0.045), opacity: opacity)
+            }
+        }
         poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], fill: front ?? fill, stroke: line, opacity: opacity)
-        poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], fill: side ?? fill.opacity(0.6), stroke: line, opacity: opacity)
+        poly([[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]], fill: side ?? Color.secondary.opacity(0.17), stroke: line, opacity: opacity)
         poly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], fill: top ?? Color.secondary.opacity(0.05), stroke: line,
              opacity: opacity)
     }
@@ -297,26 +388,9 @@ struct GuideDrawing {
         guard alpha > 0.01 else { return }
         let q = p(a.x, a.y, a.z)
         let offset = (1 - appear) * 28 + leave * 18
-        let tip = CGPoint(x: q.x + offset, y: q.y - offset)
-        var body = Path()
-        body.move(to: tip)
-        body.addLine(to: CGPoint(x: tip.x + 6, y: tip.y - 9))
-        body.addLine(to: CGPoint(x: tip.x + 26, y: tip.y - 36))
-        body.addLine(to: CGPoint(x: tip.x + 34, y: tip.y - 30))
-        body.addLine(to: CGPoint(x: tip.x + 13, y: tip.y - 3))
-        body.closeSubpath()
-        var c = context
-        c.opacity = alpha
-        c.fill(body, with: .color(Color.primary.opacity(0.85)))
-        c.fill(Path(ellipseIn: CGRect(x: tip.x - 2, y: tip.y - 2, width: 4, height: 4)), with: .color(.orange))
-        // Antipp-Ring
-        let ring = e(tapAt, tapAt + 0.12)
-        if ring > 0, ring < 1 {
-            let r = 4 + ring * 16
-            var rc = context
-            rc.opacity = 1 - ring
-            rc.stroke(Path(ellipseIn: CGRect(x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r)), with: .color(blue), lineWidth: 2)
-        }
+        // Antippen zuerst, der Stift liegt darüber
+        GuideDrawing.drawTap(context, at: q, k: e(tapAt, tapAt + 0.14), color: blue)
+        GuideDrawing.drawPen(context, tip: CGPoint(x: q.x + offset, y: q.y - offset), opacity: alpha)
     }
 
     func label(_ text: String, at a: SIMD3<Double>, opacity: Double) {
@@ -327,7 +401,7 @@ struct GuideDrawing {
         let resolved = c.resolve(Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white))
         let s = resolved.measure(in: CGSize(width: 200, height: 40))
         let rect = CGRect(x: q.x - s.width / 2 - 6, y: q.y - s.height / 2 - 3, width: s.width + 12, height: s.height + 6)
-        c.fill(Path(roundedRect: rect, cornerRadius: 6), with: .color(blue))
+        GuideDrawing.drawTag(c, rect: rect, radius: 6, color: blue)
         c.draw(resolved, at: q)
     }
 
@@ -758,18 +832,7 @@ struct Sketch2D {
     /// Stift in der Draufsicht, Spitze bei (x, y)
     func pen(_ x: Double, _ y: Double, opacity: Double) {
         guard opacity > 0.01 else { return }
-        let tip = q(x, y)
-        var body = Path()
-        body.move(to: tip)
-        body.addLine(to: CGPoint(x: tip.x + 6, y: tip.y - 9))
-        body.addLine(to: CGPoint(x: tip.x + 26, y: tip.y - 36))
-        body.addLine(to: CGPoint(x: tip.x + 34, y: tip.y - 30))
-        body.addLine(to: CGPoint(x: tip.x + 13, y: tip.y - 3))
-        body.closeSubpath()
-        var c = context
-        c.opacity = opacity
-        c.fill(body, with: .color(Color.primary.opacity(0.85)))
-        c.fill(Path(ellipseIn: CGRect(x: tip.x - 2, y: tip.y - 2, width: 4, height: 4)), with: .color(.orange))
+        GuideDrawing.drawPen(context, tip: q(x, y), opacity: opacity)
     }
 
     func grid() {
@@ -788,8 +851,8 @@ struct Sketch2D {
         let resolved = c.resolve(Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white))
         let s = resolved.measure(in: CGSize(width: 200, height: 40))
         let p = q(x, y)
-        c.fill(Path(roundedRect: CGRect(x: p.x - s.width / 2 - 6, y: p.y - s.height / 2 - 3, width: s.width + 12,
-                                        height: s.height + 6), cornerRadius: 6), with: .color(drawing.blue))
+        GuideDrawing.drawTag(c, rect: CGRect(x: p.x - s.width / 2 - 6, y: p.y - s.height / 2 - 3, width: s.width + 12,
+                                             height: s.height + 6), radius: 6, color: drawing.blue)
         c.draw(resolved, at: p)
     }
 

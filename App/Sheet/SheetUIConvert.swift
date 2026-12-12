@@ -234,6 +234,23 @@ enum SheetConvertDriver: MainCommandDriver {
     static let plateTapMessage = "Hier wird nur umgewandelt. Erst OK – dann BLECH › „Kanten“ oder „Lasche“ und die "
         + "Kante antippen (oder unten „OK, weiter mit Kanten“)."
 
+    /// Build 152: Dicke einer ebenen Platte = Abstand der gewählten Grundfläche zur gegenüberliegenden Fläche
+    /// (kleinster Abstand einer parallelen, entgegengesetzt zeigenden ebenen Fläche).
+    @MainActor static func plateThickness(_ face: FaceRef, _ model: ModelStore) -> Double? {
+        guard model.bodies.indices.contains(face.body) else { return nil }
+        let shape = model.bodies[face.body].shape
+        guard let base = shape.plane(ofFace: face.face)?.map(\.doubleValue), base.count >= 6 else { return nil }
+        let origin = SIMD3<Double>(base[0], base[1], base[2]), normal = SIMD3<Double>(base[3], base[4], base[5])
+        var best: Double?
+        for other in 1...max(shape.faceCount, 1) where other != face.face {
+            guard let plane = shape.plane(ofFace: other)?.map(\.doubleValue), plane.count >= 6,
+                  simd_dot(SIMD3<Double>(plane[3], plane[4], plane[5]), normal) < -0.999 else { continue }
+            let distance = abs(simd_dot(SIMD3<Double>(plane[0], plane[1], plane[2]) - origin, normal))
+            if distance > 1e-6, distance < (best ?? .infinity) { best = distance }
+        }
+        return best
+    }
+
     /// Build 149: flache Platte umwandeln und gleich das Werkzeug „Kanten“ öffnen.
     @MainActor static func convertThenBend(_ ws: Workspace) {
         ws.confirmCommand()
@@ -451,6 +468,12 @@ private struct SheetConvertRows: View {
                 }))
                 if SheetConvertDriver.isPlate(cmd, model) {
                     CommandStatusRow(title: "Kanten", text: "Ebene Platte – keine Biegungen", isDone: true)
+                    // Build 152 (Kai: „ich kann die Stärke nicht eingeben“): die Platte behält ihre eigene Dicke
+                    if let face, let thickness = SheetConvertDriver.plateThickness(face, model) {
+                        SheetInfoRow(title: "Blechdicke", text: thickness.formatted(.number.precision(.fractionLength(0...2)))
+                            + " mm – wie der Körper. Andere Dicke: vorher die Extrusion ändern oder gleich "
+                            + "„Blechteil aus Skizze“ nehmen (dort gibt es das Feld Blechdicke).")
+                    }
                     if cmd.editing == nil {
                         // Build 149: der nächste Schritt direkt hier – umwandeln und mit „Kanten“ weitermachen
                         PrimaryWideButton(title: "OK, weiter mit Kanten", systemImage: "arrow.turn.right.up",

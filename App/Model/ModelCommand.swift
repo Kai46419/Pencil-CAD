@@ -66,6 +66,8 @@ enum ModelCommandID: String, CaseIterable {
     case motion
     // Build 151: Belastung prüfen (StressCommand.swift)
     case stress
+    // Build 152: Baugruppe – Gelenk anlegen, Baugruppe bewegen (AssemblyCommands.swift)
+    case joint, assembly
 }
 
 /// Offener Modellbefehl nach SolidCraft-Vorbild: gehört dem Workspace (`workspace.command`), nil = kein Panel.

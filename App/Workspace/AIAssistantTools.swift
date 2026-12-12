@@ -369,7 +369,8 @@ extension AIAgent {
             }
             return ok("\(model.bodies[index].name) \(unfold ? "entfaltet" : "gefaltet")", newAndChanged(since: previous))
         default:
-            return nil
+            // Build 152: Baugruppe (AIAssistantAssembly.swift)
+            return runAssembly(call)
         }
     }
 
@@ -498,6 +499,10 @@ extension AIAgent {
             let kind = surface.first.map { Int($0) } ?? 5
             var line = "face \(face): \(kinds[min(max(kind, 0), 5)]), \(fmt(shape.area(ofFace: face))) mm²"
             if kind == 1, surface.count > 1 { line += ", R \(fmt(surface[1]))" }
+            // Build 152: Achse runder Flächen – daraus nimmt die KI die Gelenkachse (add_joint)
+            if kind == 1, let round = model.cylinder(of: FaceRef(body: index, face: face)) {
+                line += ", Achse durch \(vec(round.origin)) Richtung \(vec(round.axis))"
+            }
             if let center = model.mesh.centroid(of: FaceRef(body: index, face: face)) {
                 line += ", Mitte \(vec(SIMD3<Double>(center)))"
             }

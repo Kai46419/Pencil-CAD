@@ -98,8 +98,19 @@ enum ModelRibbon {
         let model = ws.model
         switch group {
         case .sketch:
-            return [RibbonCommand(id: "sketch.new", title: "Neue Skizze", icon: "sc.sketch", featured: true,
-                                  isActive: ws.sketch.isActive) { ws.startSketch() }]
+            // Build 152 (Kai: „neue Baugruppe erstellen oder neue KI-Skizze … dass wir das ein bisschen teilen“):
+            // die erste Rubrik ist der Einstieg – selbst zeichnen, die KI bauen lassen oder Teile beweglich verbinden
+            return [
+                RibbonCommand(id: "sketch.new", title: "Neue Skizze", subtitle: "Selbst zeichnen", icon: "sc.sketch",
+                              heading: "TEIL", featured: true, isActive: ws.sketch.isActive) { ws.startSketch() },
+                RibbonCommand(id: "start.ai", title: "Mit KI bauen", subtitle: "Beschreiben, Foto oder Maße – die KI konstruiert",
+                              icon: "sparkles", heading: "TEIL", featured: true) { ws.showsAI = true },
+                command(.assembly, "Baugruppe bewegen", "Gelenke mit Regler, Kollisionen", "gearshape.2",
+                        heading: "BAUGRUPPE", featured: true, ws),
+                command(.joint, "Gelenk", "Zwei Teile drehbar oder verschiebbar verbinden", "link", heading: "BAUGRUPPE", ws),
+                RibbonCommand(id: "start.guide", title: "So geht's", subtitle: "Die fünf Wege in Kurzform",
+                              icon: "map", heading: "HILFE") { ws.helpTopic = .workflow },
+            ]
         case .create:
             let drilling = ws.tool == .hole
             let threaded = ws.holeSpec.thread != nil

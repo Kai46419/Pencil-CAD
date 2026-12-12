@@ -197,6 +197,8 @@ struct ProjectPickerSheet: View {
 
 /// Hilfeseiten im Menü „Hilfe“ der Titelleiste.
 enum HelpTopic: String, CaseIterable, Identifiable {
+    /// Build 152: die fünf Arbeitswege in Kurzform (auch START › So geht's)
+    case workflow = "So geht's"
     case gestures = "Gesten und Stift"
     case sketch = "Skizzieren"
     case model = "Modellieren"
@@ -207,6 +209,7 @@ enum HelpTopic: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
+        case .workflow: "map"
         case .gestures: "hand.draw"
         case .sketch: "pencil.and.outline"
         case .model: "cube"
@@ -217,6 +220,30 @@ enum HelpTopic: String, CaseIterable, Identifiable {
 
     var paragraphs: [String] {
         switch self {
+        case .workflow:
+            [
+                "① TEIL – START › Neue Skizze: Ebene oder ebene Fläche antippen, Umriss zeichnen, Maße antippen und "
+                    + "eintragen, grüner Haken. Dann ERSTELLEN › Extrudieren (Bereich antippen, am Pfeil ziehen). Danach "
+                    + "ÄNDERN: Abrunden, Fase, Schale, Bohrung. Jeder Schritt steht unten in der Zeitleiste und lässt "
+                    + "sich später ändern.",
+                "② BLECH – Skizze des Zuschnitts zeichnen, dann BLECH › Blechteil aus Skizze (Blechdicke eintragen). "
+                    + "Mit Lasche bzw. Kanten Kanten antippen und hochbiegen. Flachmuster zeigt den Zuschnitt, DXF geht "
+                    + "an den Laser. Abkürzungen: Kasten aus Maßen, Profil biegen, In Blech umwandeln (fertiger Körper).",
+                "③ BAUGRUPPE – Jedes bewegliche Teil ist ein eigener Körper (beim Extrudieren „Neuer Körper“). "
+                    + "START › Gelenk: Teil antippen, dann die Achse (Scharnierkante, Bolzen, Bohrung) – Drehen oder "
+                    + "Schieben, mit Anschlägen. START › Baugruppe bewegen: jedes Gelenk hat einen Regler; was an einem "
+                    + "Teil hängt, fährt mit. „Folgt“ koppelt Gelenke (Zahnrad, Gestänge). Rot = Kollision, „Bereich "
+                    + "abfahren“ zeigt, wo es klemmt. OK übernimmt die Stellung.",
+                "④ MIT KI – START › Mit KI bauen: beschreiben, was du brauchst, am besten mit Maßen („Halter 60 × 40 × 3, "
+                    + "zwei Löcher Ø 4,5, Abstand 40“), gern mit Foto oder Skizze. Die KI baut Schritt für Schritt mit "
+                    + "denselben Werkzeugen, misst nach und kann Blech, Gelenke und die Belastungsprüfung nutzen. "
+                    + "Ist ein Körper gewählt, arbeitet sie an diesem weiter. „Mach weiter“ setzt fort. Das Ergebnis "
+                    + "sind normale Körper – von Hand weiterbearbeiten geht immer.",
+                "⑤ PRÜFEN – Messen und Schnittansicht für Maße, Druckprüfung für Überhänge und dünne Wände, Belastung "
+                    + "prüfen für Schwachstellen (festhalten, Kraftstelle, Material), Baugruppe bewegen für Kollisionen.",
+                "Gut zu wissen: Zwei Finger tippen = rückgängig. Lange auf eine Kachel drücken zeigt die Erklärung mit "
+                    + "Animation. Die Lupe oben findet jedes Werkzeug per Name.",
+            ]
         case .gestures:
             [
                 "Ein Finger dreht die Ansicht, zwei Finger verschieben und zoomen. Der Stift zeichnet und wählt.",

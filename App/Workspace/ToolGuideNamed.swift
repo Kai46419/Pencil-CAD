@@ -223,6 +223,18 @@ extension ToolGuides {
                      "Berechnen – rot zeigt die Schwachstellen")
         case "motion":
             return n("motion", "Bewegten Körper und Achse wählen", "Bereich und Schritte eingeben", "Ergebnis: frei oder Kollision mit Winkel")
+        case "joint":
+            return n("joint", "Teil antippen, das sich bewegen soll", "Achse antippen: Scharnierkante, Bolzen oder Bohrung",
+                     "OK – das Gelenk hält beide Teile beweglich zusammen")
+        case "assembly":
+            return n("assembly", "Regler eines Gelenks ziehen", "Alles, was daran hängt, bewegt sich mit",
+                     "Rot = Kollision · OK übernimmt die Stellung")
+        case "start.ai":
+            return n("startAI", "Beschreiben, was du brauchst – gern mit Foto oder Maßen", "Die KI baut Schritt für Schritt und misst nach",
+                     "Es entsteht ein normaler Körper – weiterbearbeiten wie immer")
+        case "start.guide":
+            return n("startGuide", "Teil: Skizze → Extrudieren → Abrunden", "Blech, Baugruppe, KI und Belastung haben je einen eigenen Weg",
+                     "Antippen öffnet die Kurzanleitung mit allen fünf")
         case "isolate", "context.isolate":
             return n("isolate", "Körper wählen", "Isolieren – alle anderen verschwinden", "Nochmal antippen zeigt wieder alles")
         case "insert.standard":
@@ -464,7 +476,7 @@ extension GuideDrawing {
         let resolved = c.resolve(Text(s).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white))
         let m = resolved.measure(in: CGSize(width: 240, height: 40))
         let rect = CGRect(x: q.x - m.width / 2 - 7, y: q.y - m.height / 2 - 3, width: m.width + 14, height: m.height + 6)
-        c.fill(Path(roundedRect: rect, cornerRadius: 7), with: .color(color ?? blue))
+        GuideDrawing.drawTag(c, rect: rect, radius: 7, color: color ?? blue)
         c.draw(resolved, at: q)
     }
 
@@ -513,34 +525,15 @@ extension GuideDrawing {
     }
 
     func penShape(tip: CGPoint, opacity: Double) {
-        guard opacity > 0.01 else { return }
-        let x = Double(tip.x), y = Double(tip.y)
-        var body = Path()
-        body.move(to: CGPoint(x: x, y: y))
-        body.addLine(to: CGPoint(x: x + 6, y: y - 9))
-        body.addLine(to: CGPoint(x: x + 26, y: y - 36))
-        body.addLine(to: CGPoint(x: x + 34, y: y - 30))
-        body.addLine(to: CGPoint(x: x + 13, y: y - 3))
-        body.closeSubpath()
-        var c = context
-        c.opacity = opacity
-        c.fill(body, with: .color(Color.primary.opacity(0.85)))
-        c.fill(Path(ellipseIn: CGRect(x: x - 2, y: y - 2, width: 4, height: 4)), with: .color(.orange))
+        GuideDrawing.drawPen(context, tip: tip, opacity: opacity)
     }
 
     /// Stift an einer Bildschirmstelle: kommt, tippt bei tapAt, geht
     func penScreen(_ q: CGPoint, tapAt: Double) {
         let appear = e(tapAt - 0.16, tapAt - 0.03), leave = e(tapAt + 0.08, tapAt + 0.2)
         let offset = (1 - appear) * 28 + leave * 18
+        GuideDrawing.drawTap(context, at: q, k: e(tapAt, tapAt + 0.14), color: blue)
         penShape(tip: CGPoint(x: Double(q.x) + offset, y: Double(q.y) - offset), opacity: appear * (1 - leave))
-        let k = e(tapAt, tapAt + 0.12)
-        if k > 0, k < 1 {
-            let r = 4 + k * 16
-            var rc = context
-            rc.opacity = 1 - k
-            rc.stroke(Path(ellipseIn: CGRect(x: Double(q.x) - r, y: Double(q.y) - r, width: 2 * r, height: 2 * r)),
-                      with: .color(blue), lineWidth: 2)
-        }
     }
 
     /// Stift, der zwischen from und to an einer Stelle im Raum bleibt (Ziehen)
@@ -1466,6 +1459,67 @@ extension GuideDrawing {
             }
             sarrow(from: sp(0.67, 0.5), to: sp(0.76, 0.5), opacity: e(0.56, 0.64) * f)
             fileCard("CSV", at: sp(0.87, 0.5), opacity: e(0.62, 0.72) * f)
+        case "joint":
+            // Kasten mit Deckel: Deckel antippen, Scharnierkante antippen, der Deckel schwenkt auf
+            box(V(0, 0, 0), V(70, 50, 22))
+            let chosen = e(0.16, 0.22)
+            let axisOn = e(0.44, 0.5)
+            let swing = 1.15 * e(0.6, 0.84)
+            flap(V(0, 0, 22), V(70, 0, 22), out: V(0, 1, 0), len: 50, angle: swing, color: soft.opacity(0.3 + 0.4 * chosen))
+            seg(V(-10, 0, 22), V(80, 0, 22), color: orange, width: 2.5, dash: [6, 4], opacity: axisOn * f)
+            dot(V(35, 0, 22), radius: 4, color: orange, opacity: axisOn * f)
+            label("Drehgelenk", at: V(35, 0, 62), opacity: e(0.52, 0.58) * f)
+            pen(at: V(35, 30, 22), tapAt: 0.16)
+            pen(at: V(60, 0, 22), tapAt: 0.44)
+        case "assembly":
+            // Arm aus zwei Gliedern: erst hebt das erste Gelenk alles, dann knickt das zweite nur das Vorderteil
+            box(V(0, 14, 0), V(16, 22, 14))
+            let lift = 0.15 + 0.75 * e(0.2, 0.5)
+            let bend = -1.1 * e(0.52, 0.8)
+            let a: V = V(8, 25, 14)
+            let b: V = V(a.x + cos(lift) * 36, 25, a.z + sin(lift) * 36)
+            let c: V = V(b.x + cos(lift + bend) * 28, 25, b.z + sin(lift + bend) * 28)
+            seg(a, b, color: line, width: 9, opacity: f)
+            seg(b, c, color: soft, width: 8, opacity: f)
+            dot(a, radius: 5, color: orange, opacity: f)
+            dot(b, radius: 5, color: e(0.5, 0.54) > 0.5 ? orange : blue, opacity: f)
+            // Zwei Regler oben links
+            for k in 0..<2 {
+                let y = 0.13 + Double(k) * 0.12
+                let part = k == 0 ? e(0.2, 0.5) : e(0.52, 0.8)
+                sline(sp(0.07, y), sp(0.4, y), color: Color.secondary.opacity(0.35), width: 3, opacity: f)
+                sline(sp(0.07, y), sp(0.07 + 0.33 * part, y), color: blue, width: 3, opacity: f)
+                let knob = sp(0.07 + 0.33 * part, y)
+                srect(CGRect(x: Double(knob.x) - 6, y: Double(knob.y) - 6, width: 12, height: 12), fill: Color.white,
+                      stroke: blue, radius: 6, width: 2, opacity: f)
+            }
+            penScreen(sp(0.07 + 0.33 * e(0.2, 0.5), 0.13), tapAt: 0.2)
+            label("alles Dahinter fährt mit", at: V(46, 25, 70), opacity: e(0.3, 0.36) * (1 - e(0.5, 0.56)) * f)
+            label("nur das Vorderteil", at: V(46, 25, 70), opacity: e(0.6, 0.66) * f)
+        case "startAI":
+            // Sprechblase mit Auftrag, daraus wächst Schritt für Schritt ein Körper
+            let ask = e(0.06, 0.14)
+            srect(sr(0.06, 0.08, 0.5, 0.2), fill: Color.secondary.opacity(0.14), stroke: line, radius: 9, opacity: ask * f)
+            text("Halter 60 × 40, 2 Löcher", at: sp(0.1, 0.18), size: 11, weight: .semibold, anchor: .leading, opacity: ask * f)
+            let plate = e(0.3, 0.42), wall = e(0.44, 0.58), holes = e(0.6, 0.72)
+            if plate > 0.01 { box(V(0, 0, 0), V(60, 40, 6 * plate), opacity: f) }
+            if wall > 0.01 { box(V(0, 0, 6), V(8, 40, 30 * wall), opacity: f) }
+            path3(ring(V(26, 20, 6), 5, n: 20), closed: true, color: blue, width: 2, opacity: holes * f)
+            path3(ring(V(46, 20, 6), 5, n: 20), closed: true, color: blue, width: 2, opacity: holes * f)
+            pill("✦ baut …", at: sp(0.78, 0.18), opacity: e(0.24, 0.3) * (1 - e(0.74, 0.8)) * f)
+            pill("60 × 40 × 36 ✓", at: sp(0.76, 0.18), color: Color.green, opacity: e(0.78, 0.84) * f)
+        case "startGuide":
+            // Fünf Karten nebeneinander, eine nach der anderen leuchtet auf
+            let names = ["Teil", "Blech", "Bau-\ngruppe", "KI", "Last"]
+            for k in 0..<5 {
+                let start = 0.08 + Double(k) * 0.15
+                let on = e(start, start + 0.06) * (1 - e(start + 0.15, start + 0.2))
+                let rect = sr(0.05 + Double(k) * 0.185, 0.3 - 0.05 * on, 0.16, 0.36)
+                srect(rect, fill: blue.opacity(0.1 + 0.55 * on), stroke: on > 0.4 ? blue : line, radius: 8, opacity: f)
+                text(names[k], at: CGPoint(x: Double(rect.midX), y: Double(rect.midY)), size: 11, weight: .semibold,
+                     color: on > 0.5 ? Color.white : Color.primary, opacity: f)
+            }
+            pill("So geht's", at: sp(0.5, 0.84), opacity: f)
         default:
             box(V(0, 0, 0), V(60, 45, 30), top: soft.opacity(0.15 + 0.5 * e(0.24, 0.3) * f))
             pen(at: V(30, 22, 30), tapAt: 0.26)
