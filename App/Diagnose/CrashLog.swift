@@ -163,7 +163,7 @@ enum CrashLog {
     static var reports: [URL] {
         let files = (try? FileManager.default.contentsOfDirectory(at: reportsFolder,
                                                                   includingPropertiesForKeys: [.creationDateKey])) ?? []
-        // Build 169 (Kai): nach Uhrzeit, nicht nach Namen – vorher standen alle „Diagnose“ vor allen „Absturz“
+        // Build 171 (Kai): nach Uhrzeit, nicht nach Namen – vorher standen alle „Diagnose“ vor allen „Absturz“
         return files.filter { $0.pathExtension == "txt" }.sorted { reportDate($0) > reportDate($1) }
     }
 
