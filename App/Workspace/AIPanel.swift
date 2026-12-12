@@ -322,8 +322,8 @@ struct AIPanel: View {
                             .padding(.trailing, 5)
                         }
                     }
-                    TextField("z. B. „Quader 40 mal 20 mal 10, in die Mitte eine 6er Bohrung durch“ – oder Skizze anhängen "
-                              + "und „bau das nach“", text: $prompt, axis: .vertical)
+                    // Build 157: kurzer Platzhalter – der lange wurde in der schmalen Karte abgeschnitten
+                    TextField("Was soll entstehen? Mit Maßen, gern mit Foto oder Zeichnung", text: $prompt, axis: .vertical)
                         .lineLimit(1...5)
                 }
                 .padding(10)
