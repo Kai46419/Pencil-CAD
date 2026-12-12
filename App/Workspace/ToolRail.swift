@@ -1676,14 +1676,33 @@ struct TopMenuPanel: View {
     /// Build 138 (Kai): Werkzeug unter dem Stift – voller Name groß oben im Feld (Kachelnamen sind oft abgeschnitten;
     /// die normalen Schilder erreichen das Popover nicht)
     @State private var hovered: TopMenuItem?
+    /// Build 144 (Kai): Spalte „So geht's“ mit Animation rechts offen (bleibt beim nächsten Öffnen offen)
+    @AppStorage("toolGuide.open") private var showsGuide = false
+
+    private var guide: ToolGuide? { hovered.flatMap(ToolGuides.guide(for:)) }
 
     var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            toolColumn
+            if showsGuide, let hovered, let guide {
+                ToolGuidePanel(title: hovered.title, guide: guide) {
+                    withAnimation(.snappy) { showsGuide = false }
+                }
+                .padding([.top, .trailing, .bottom], 14)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: showsGuide)
+    }
+
+    private var toolColumn: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text(title)
                     .font(.system(size: 13, weight: .bold))
                     .tracking(0.6)
                     .foregroundStyle(color)
+                HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(hovered?.title ?? "Stift über ein Symbol halten")
                         .font(.system(size: 19, weight: .semibold))
@@ -1696,6 +1715,27 @@ struct TopMenuPanel: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                    // Build 144: Knopf „Anleitung“ – öffnet rechts die Animation zum Werkzeug
+                    if guide != nil {
+                        Button {
+                            withAnimation(.snappy) { showsGuide.toggle() }
+                        } label: {
+                            VStack(spacing: 2) {
+                                Image(systemName: showsGuide ? "play.rectangle.fill" : "play.rectangle")
+                                    .font(.system(size: 20, weight: .semibold))
+                                Text("Anleitung")
+                                    .font(.system(size: 10, weight: .semibold))
+                            }
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 64, height: 50)
+                            .background(Color.accentColor.opacity(showsGuide ? 0.16 : 0.08),
+                                        in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(showsGuide ? "Anleitung ausblenden" : "Anleitung als Animation zeigen")
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
@@ -1724,7 +1764,9 @@ struct TopMenuPanel: View {
                                 .opacity(item.isEnabled ? 1 : 0.4)
                                 .accessibilityLabel(item.title)
                                 .onHover { inside in
-                                    if inside { hovered = item } else if hovered?.id == item.id { hovered = nil }
+                                    // Build 144: zuletzt berührtes Werkzeug bleibt stehen, damit der Stift den
+                                    // Knopf „Anleitung“ erreicht
+                                    if inside { hovered = item }
                                 }
                             }
                         }
