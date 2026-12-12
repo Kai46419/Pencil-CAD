@@ -1981,7 +1981,18 @@ final class ModelStore: ObservableObject {
     var lastStepName: String? { previewBodies == nil ? history.last?.name : nil }
     var nextStepName: String? { future.last?.name }
 
+    /// Build 160: Die KI baut gerade (AIPanel). Drehen und Zoomen bleiben frei; Antippen im Modell und Rückgängig von
+    /// Hand sind solange gesperrt, damit ihr niemand die Körper unter den Händen wegzieht. aiActing: der Schritt
+    /// kommt von der KI selbst (ihr eigenes Rückgängig ist erlaubt).
+    var aiBusy = false
+    var aiActing = false
+    private static let aiBusyMessage = "Die KI baut gerade – erst anhalten (roter Stopp-Knopf im KI-Fenster)."
+
     func undo() {
+        if aiBusy, !aiActing {
+            message = Self.aiBusyMessage
+            return
+        }
         if previewBodies != nil {
             cancelPreview()
             return
@@ -1992,6 +2003,10 @@ final class ModelStore: ObservableObject {
     }
 
     func redo() {
+        if aiBusy, !aiActing {
+            message = Self.aiBusyMessage
+            return
+        }
         dropPreview()
         guard let entry = future.popLast() else { return }
         history.append(currentEntry(name: entry.name))

@@ -3411,6 +3411,8 @@ final class ViewportView: MTKView {
         if commandValueLabelTapped(at: location, label: valueLabel) { return }
         guard let renderer, let model, let sketch, let workspace,
               let ray = renderer.camera.ray(through: location, viewSize: bounds.size) else { return }
+        // Build 160: während die KI baut, wählt Antippen nichts (Drehen, Verschieben, Zoomen gehen weiter)
+        if model.aiBusy { return }
         // Bild kalibrieren: Punkte auf der Bildebene antippen (auch in der Skizze). Ein Stiftzug mit Lupe setzt den
         // Punkt schon in touchesEnded – dann hier nicht noch einmal.
         if workspace.canvasCalibration != nil {

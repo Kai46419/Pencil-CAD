@@ -167,6 +167,9 @@ enum ClaudeClient {
             (data, response) = try await session.data(for: request)
         } catch let error as URLError {
             switch error.code {
+            case .cancelled:
+                // Build 160: „Stopp“ im KI-Fenster
+                throw CancellationError()
             case .timedOut:
                 throw Failure(message: "Claude hat zu lange gebraucht (Zeitüberschreitung). Was schon gebaut ist, bleibt – "
                     + "einfach „mach weiter“ schreiben.")
@@ -547,6 +550,8 @@ final class AIAgent {
     // MARK: Werkzeug ausführen
 
     func execute(_ call: AIToolCall) -> String {
+        model.aiActing = true
+        defer { model.aiActing = false }
         let started = Date()
         let result = run(call)
         if let last = log.indices.last {

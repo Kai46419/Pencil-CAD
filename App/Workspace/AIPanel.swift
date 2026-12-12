@@ -394,24 +394,24 @@ struct AIPanel: View {
                 }
                 .padding(10)
                 .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                // Build 160: während die KI baut, ist der Sendeknopf ein Stopp-Knopf (Kosten im Griff behalten)
                 Button {
-                    send()
-                } label: {
-                    Group {
-                        if session.isSending {
-                            ProgressView()
-                        } else {
-                            Image(systemName: "arrow.up")
-                                .font(.system(size: 20, weight: .bold))
-                        }
+                    if session.isSending {
+                        session.stop()
+                    } else {
+                        send()
                     }
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(canSend ? Color.accentColor : Color.gray.opacity(0.5), in: Circle())
+                } label: {
+                    Image(systemName: session.isSending ? "stop.fill" : "arrow.up")
+                        .font(.system(size: session.isSending ? 16 : 20, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(session.isSending ? Color.red : (canSend ? Color.accentColor : Color.gray.opacity(0.5)),
+                                    in: Circle())
                 }
                 .buttonStyle(.plain)
-                .disabled(!canSend)
-                .accessibilityLabel("Senden")
+                .disabled(!canSend && !session.isSending)
+                .accessibilityLabel(session.isSending ? "Anhalten" : "Senden")
             }
         }
     }
@@ -527,8 +527,10 @@ struct AIPanel: View {
         let instruction = text.isEmpty ? fallback : text
         content.append(["type": "text", "text": "AKTUELLES MODELL:\n\(model.aiContext)\n\nANWEISUNG:\n\(instruction)"])
         let agent = AIAgent(model: model)
-        Task { @MainActor in
+        model.aiBusy = true
+        session.task = Task { @MainActor in
             defer {
+                model.aiBusy = false
                 session.isSending = false
                 session.entries[index].seconds = Date().timeIntervalSince(started)
                 session.entries[index].done = true
@@ -543,6 +545,7 @@ struct AIPanel: View {
             ClaudeClient.usage = ClaudeClient.Usage()
             do {
                 for round in 0..<ClaudeClient.maxRounds {
+                    try Task.checkCancellation()
                     session.entries[index].rounds = round
                     let reply = try await ClaudeClient.send(messages: messages, key: key)
                     if !reply.text.isEmpty { answer = reply.text }
@@ -590,6 +593,11 @@ struct AIPanel: View {
                     messages.append(["role": "user", "content": results])
                 }
                 session.entries[index].answer = answer.isEmpty && agent.log.isEmpty ? "Keine Antwort." : answer
+            } catch is CancellationError {
+                // Build 160: angehalten – kein Fehler; „Weitermachen“ setzt fort
+                session.entries[index].answer = (answer.isEmpty ? "" : answer + "\n")
+                    + "Angehalten. Was schon gebaut ist, bleibt – „Weitermachen“ setzt fort."
+                session.entries[index].interrupted = true
             } catch {
                 session.entries[index].answer = error.localizedDescription
                 session.entries[index].failed = true

@@ -1,5 +1,15 @@
 [
  {
+  "build": 160,
+  "date": "12.12.2026",
+  "title": "Stopp-Knopf für die KI, neues App-Icon",
+  "details": [
+   "Während die KI baut, wird der Sendeknopf zum roten Stopp-Knopf. Antippen hält die Anweisung an; was schon gebaut ist, bleibt, und „Weitermachen“ setzt fort.",
+   "Während die KI baut, darfst du das Modell drehen, verschieben und zoomen. Antippen im Modell und Rückgängig von Hand sind solange gesperrt, damit sich nichts in die Quere kommt.",
+   "Neues App-Icon: der Würfel auf dem Zeichenraster mit Stift."
+  ]
+ },
+ {
   "build": 159,
   "date": "12.12.2026",
   "title": "KI zeigt Bewegung, Raster aus, Erneut senden",
@@ -201,14 +211,6 @@
   "details": [
    "Zerfällt ein Körper beim Abziehen/Schneiden in getrennte Stücke, wird jedes ein eigener Körper.",
    "Gilt auch für „Fest anwenden“ am Negativteil."
-  ]
- },
- {
-  "build": 140,
-  "date": "11.12.2026",
-  "title": "Explosionsansicht",
-  "details": [
-   "Rechte Leiste › Explosion: Pfeil ziehen zieht die Körper auseinander (nur Ansicht)."
   ]
  }
 ]

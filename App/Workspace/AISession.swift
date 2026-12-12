@@ -35,6 +35,12 @@ final class AISession: ObservableObject {
     var retryImages: (id: UUID, images: [UIImage])?
     /// Je Anweisung ihre Nachrichten; gesendet werden die letzten drei ohne ihre Bilder
     var pastTurns: [[[String: Any]]] = []
+    /// Build 160: laufende Anweisung – „Stopp“ bricht sie ab (die laufende Anfrage und alle weiteren Runden)
+    var task: Task<Void, Never>?
+
+    func stop() {
+        task?.cancel()
+    }
 
     private let url: URL?
 
