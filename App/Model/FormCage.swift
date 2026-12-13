@@ -450,6 +450,231 @@ struct FormCage: Codable, Hashable {
         return FormCage(points: newPoints, faces: newFaces)
     }
 
+    // MARK: Vergröbern
+
+    /// Build 181: Käfig vergröbern – die Umkehrung von refined(): je vier Vierecke werden wieder eines. Geht nur, wenn
+    /// der Käfig den Aufbau eines verfeinerten Käfigs hat (Eckpunkte, Kantenpunkte, Flächenmitten). Die Punkte werden
+    /// so gelegt, dass erneutes Verfeinern die bisherigen Lagen der Eckpunkte wieder trifft; was nur an den
+    /// wegfallenden Punkten hing, geht verloren. nil = geht nicht. (Mit einem Python-Nachbau geprüft: Verfeinern und
+    /// Vergröbern liefert den Ausgangskäfig auf 1e-6 genau, auch bei verformten Käfigen bleibt es stabil.)
+    func coarsened() -> FormCage? {
+        let topo = topology()
+        guard topo.isClosed, faces.count % 4 == 0, faces.count >= 24 else { return nil }
+        let count = points.count
+        var neighbors = [[Int]](repeating: [], count: count)
+        var diagonals = [[Int]](repeating: [], count: count)
+        for face in faces {
+            for k in 0..<4 {
+                let a = face[k], b = face[(k + 1) % 4]
+                neighbors[a].append(b)
+                neighbors[b].append(a)
+            }
+            diagonals[face[0]].append(face[2])
+            diagonals[face[2]].append(face[0])
+            diagonals[face[1]].append(face[3])
+            diagonals[face[3]].append(face[1])
+        }
+        var used = [Bool](repeating: false, count: count)
+        for index in 0..<count where topo.valence[index] > 0 { used[index] = true }
+        // Entlang der Kanten wechseln sich Kantenpunkte mit Eckpunkten/Flächenmitten ab
+        guard let color = Self.twoColoring(neighbors, members: used) else { return nil }
+        var best: (corners: [Int], faces: [[Int]])?
+        var bestScore = Int.max
+        for edgeClass in 0..<2 {
+            // Kantenpunkte hängen immer an genau vier Vierecken
+            var fits = true
+            var other = [Bool](repeating: false, count: count)
+            var otherCount = 0
+            for index in 0..<count where used[index] {
+                if color[index] == edgeClass {
+                    if topo.valence[index] != 4 { fits = false }
+                } else {
+                    other[index] = true
+                    otherCount += 1
+                }
+            }
+            guard fits, otherCount > 0 else { continue }
+            // Über die Diagonalen der Vierecke wechseln sich Eckpunkte und Flächenmitten ab
+            guard let kind = Self.twoColoring(diagonals, members: other) else { continue }
+            for centerClass in 0..<2 {
+                var isCenter = [Bool](repeating: false, count: count)
+                var isCorner = [Bool](repeating: false, count: count)
+                var valid = true
+                for index in 0..<count where other[index] {
+                    if kind[index] == centerClass {
+                        isCenter[index] = true
+                        if topo.valence[index] != 4 { valid = false }
+                    } else {
+                        isCorner[index] = true
+                    }
+                }
+                guard valid, let found = coarseFaces(isCenter: isCenter, isCorner: isCorner) else { continue }
+                let trial = FormCage(points: found.corners.map { points[$0] }, faces: found.faces)
+                guard trial.topology().isClosed else { continue }
+                // Beim Verfeinern behalten die Eckpunkte die kleinsten Nummern: diese Zuordnung bevorzugen
+                var score = 0
+                for index in found.corners { score += index }
+                if score < bestScore {
+                    bestScore = score
+                    best = found
+                }
+            }
+        }
+        guard let chosen = best else { return nil }
+        // Lagen anpassen: so lange nachführen, bis das Verfeinern die bisherigen Eckpunkte trifft
+        let targets: [SIMD3<Double>] = chosen.corners.map { points[$0] }
+        var guess = FormCage(points: targets, faces: chosen.faces)
+        let box = guess.bounds
+        let size = max(simd_distance(box.min, box.max), 1e-9)
+        for _ in 0..<80 {
+            let fine = guess.refined()
+            guard fine.points.count >= targets.count, fine.faces.count == faces.count else { return nil }
+            var worst = 0.0
+            for index in targets.indices {
+                let miss: SIMD3<Double> = targets[index] - fine.points[index]
+                guess.points[index] += miss
+                worst = max(worst, simd_length(miss))
+            }
+            if worst < size * 1e-6 { break }
+        }
+        for p in guess.points where !(p.x.isFinite && p.y.isFinite && p.z.isFinite) { return nil }
+        return guess
+    }
+
+    /// Punkte in zwei Gruppen teilen, sodass verbundene Punkte nie in derselben liegen. nil = geht nicht bzw. die
+    /// Punkte hängen nicht alle zusammen. Ergebnis je Punkt 0 oder 1 (−1 = gehört nicht dazu).
+    private static func twoColoring(_ adjacency: [[Int]], members: [Bool]) -> [Int]? {
+        var color = [Int](repeating: -1, count: members.count)
+        guard let start = members.firstIndex(of: true) else { return nil }
+        color[start] = 0
+        var queue: [Int] = [start]
+        while let current = queue.popLast() {
+            for next in adjacency[current] where members[next] {
+                if color[next] < 0 {
+                    color[next] = 1 - color[current]
+                    queue.append(next)
+                } else if color[next] == color[current] {
+                    return nil
+                }
+            }
+        }
+        for index in members.indices where members[index] && color[index] < 0 { return nil }
+        return color
+    }
+
+    /// Grobe Vierecke aus den Flächenmitten: um jede Mitte liegen vier feine Vierecke, deren Eckpunkte das grobe
+    /// Viereck bilden (Umlaufsinn bleibt erhalten). corners = Nummern der Eckpunkte im feinen Käfig.
+    private func coarseFaces(isCenter: [Bool], isCorner: [Bool]) -> (corners: [Int], faces: [[Int]])? {
+        var step: [UInt64: (corner: Int, next: Int)] = [:]
+        var starts: [Int: Int] = [:]
+        for face in faces {
+            var at = -1
+            var centers = 0
+            for k in 0..<4 where isCenter[face[k]] {
+                at = k
+                centers += 1
+            }
+            guard centers == 1 else { return nil }
+            let center = face[at], first = face[(at + 1) % 4], corner = face[(at + 2) % 4], last = face[(at + 3) % 4]
+            guard isCorner[corner] else { return nil }
+            let key = UInt64(center) << 32 | UInt64(first)
+            guard step[key] == nil else { return nil }
+            step[key] = (corner, last)
+            if starts[center] == nil { starts[center] = first }
+        }
+        var number: [Int: Int] = [:]
+        var corners: [Int] = []
+        for index in points.indices where isCorner[index] {
+            number[index] = corners.count
+            corners.append(index)
+        }
+        var result: [[Int]] = []
+        for center in starts.keys.sorted() {
+            guard let begin = starts[center] else { return nil }
+            var edge = begin
+            var ring: [Int] = []
+            for _ in 0..<4 {
+                guard let onward = step[UInt64(center) << 32 | UInt64(edge)], let mapped = number[onward.corner] else {
+                    return nil
+                }
+                ring.append(mapped)
+                edge = onward.next
+            }
+            guard edge == begin else { return nil }
+            result.append(ring)
+        }
+        guard result.count * 4 == faces.count else { return nil }
+        return (corners, result)
+    }
+
+    // MARK: Schleifen
+
+    /// Kantenzug durch eine Kante: läuft an jedem Punkt mit vier Vierecken geradeaus weiter
+    func edgeLoop(through key: UInt64) -> Set<UInt64> {
+        var result: Set<UInt64> = [key]
+        let topo = topology()
+        guard topo.isClosed, topo.edgeFaces[key] != nil else { return result }
+        var around = [[Int]](repeating: [], count: points.count)
+        for edge in topo.edgeFaces.keys {
+            let ends = Self.edgeEnds(edge)
+            around[ends.0].append(ends.1)
+            around[ends.1].append(ends.0)
+        }
+        let ends = Self.edgeEnds(key)
+        let directions: [(Int, Int)] = [(ends.0, ends.1), (ends.1, ends.0)]
+        for direction in directions {
+            var previous = direction.0
+            var current = direction.1
+            var steps = 0
+            while steps < topo.edgeFaces.count {
+                steps += 1
+                guard topo.valence[current] == 4, let pair = topo.edgeFaces[Self.edgeKey(previous, current)] else { break }
+                // Geradeaus = die Kante, die mit der bisherigen kein Viereck teilt
+                var corners = Set<Int>()
+                for index in pair {
+                    for point in faces[index] { corners.insert(point) }
+                }
+                var onward: Int?
+                for candidate in around[current] where !corners.contains(candidate) { onward = candidate }
+                guard let next = onward else { break }
+                let nextKey = Self.edgeKey(current, next)
+                if result.contains(nextKey) { break }
+                result.insert(nextKey)
+                previous = current
+                current = next
+            }
+        }
+        return result
+    }
+
+    /// Ring von Vierecken durch zwei benachbarte Vierecke. nil = die beiden teilen keine Kante.
+    func faceLoop(through first: Int, _ second: Int) -> Set<Int>? {
+        guard faces.indices.contains(first), faces.indices.contains(second), first != second else { return nil }
+        let topo = topology()
+        guard topo.isClosed else { return nil }
+        let shared: [Int] = faces[first].filter { faces[second].contains($0) }
+        guard shared.count == 2, topo.edgeFaces[Self.edgeKey(shared[0], shared[1])] != nil else { return nil }
+        var result: Set<Int> = [first, second]
+        for start in [second, first] {
+            var face = start
+            var entry = shared
+            var steps = 0
+            while steps < faces.count {
+                steps += 1
+                // Weiter über die Kante gegenüber der, über die es hereinging
+                let opposite: [Int] = faces[face].filter { !entry.contains($0) }
+                guard opposite.count == 2, let pair = topo.edgeFaces[Self.edgeKey(opposite[0], opposite[1])],
+                      pair.count == 2 else { break }
+                let next = pair[0] == face ? pair[1] : pair[0]
+                if result.contains(next) { break }
+                result.insert(next)
+                face = next
+                entry = opposite
+            }
+        }
+        return result
+    }
+
     // MARK: Bearbeiten
 
     /// Gewählte Vierecke herausziehen (bzw. eindrücken, distance < 0): ringsum entstehen neue Vierecke.

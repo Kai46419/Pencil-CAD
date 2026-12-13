@@ -1,5 +1,16 @@
 [
  {
+  "build": 181,
+  "date": "13.12.2026",
+  "title": "Freiform: Gröber, mehrere Felder wählen, Erweitern und Schleife",
+  "details": [
+   "Gröber: macht „Feiner“ wieder rückgängig – je vier Vierecke des Käfigs werden eines. Feine Details gehen dabei verloren; „Schritt zurück“ holt sie wieder.",
+   "Mehrere Felder wählen: Antippen sammelt jetzt immer – jedes weitere Feld kommt dazu, erneutes Antippen nimmt es heraus, neben den Körper tippen hebt alles auf. Der Schalter „Mehrere sammeln“ entfällt.",
+   "Ziehen: Ein gewähltes Feld nimmt die ganze Auswahl mit, ein nicht gewähltes wird allein gezogen.",
+   "Erweitern nimmt alles dazu, was an die Auswahl grenzt. Schleife wählt den ganzen Kantenzug bzw. – bei zwei benachbarten Vierecken – den Ring um den Körper."
+  ]
+ },
+ {
   "build": 180,
   "date": "13.12.2026",
   "title": "Freiform neu: glatte Körper am Käfig formen – exakte Flächen statt Dreiecke",
@@ -199,18 +210,6 @@
    "Während die KI baut, wird der Sendeknopf zum roten Stopp-Knopf. Antippen hält die Anweisung an; was schon gebaut ist, bleibt, und „Weitermachen“ setzt fort.",
    "Während die KI baut, darfst du das Modell drehen, verschieben und zoomen. Antippen im Modell und Rückgängig von Hand sind solange gesperrt, damit sich nichts in die Quere kommt.",
    "Neues App-Icon: der Würfel auf dem Zeichenraster mit Stift."
-  ]
- },
- {
-  "build": 159,
-  "date": "12.12.2026",
-  "title": "KI zeigt Bewegung, Raster aus, Erneut senden",
-  "details": [
-   "„Turbine, dreh dich mal“: Die KI erkennt, was sich bewegen soll, legt das Gelenk an und lässt es flüssig laufen – Rotor drehen, Scharnier öffnen, Tor zufahren. Es ist nur eine Darstellung, das Modell bleibt, wie es ist.",
-   "Baugruppe bewegen: Gelenke ohne Anschlag (Von = Bis) haben den Knopf „Drehen lassen“.",
-   "Solange das KI-Fenster offen ist, ist das Raster ausgeblendet. Der Raster-Knopf im Fenster blendet es wieder ein; die Wahl bleibt gespeichert.",
-   "Schlägt eine Anweisung fehl (z. B. kein Internet), gibt es „Erneut senden“ – mit denselben Bildern. Ist schon etwas gebaut, heißt der Knopf „Weitermachen“.",
-   "Unter jeder fertigen Anweisung stehen die Kennzahlen: Schritte, Fehlversuche, Dauer und geschätzte Kosten."
   ]
  }
 ]

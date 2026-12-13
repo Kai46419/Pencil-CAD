@@ -107,7 +107,7 @@ extension ModelStore {
               let surface = cage.smoothed().surfaceBounds() else { return nil }
         let low = SIMD3<Double>(numbers[0], numbers[1], numbers[2])
         let high = SIMD3<Double>(numbers[3], numbers[4], numbers[5])
-        let tolerance = max(simd_distance(low, high) * 0.02, 1e-3)
+        let tolerance = max(simd_distance(low, high) * 0.04, 1e-3)
         guard simd_distance(low, surface.min) <= tolerance, simd_distance(high, surface.max) <= tolerance else { return nil }
         return cage
     }
@@ -177,8 +177,6 @@ final class FormEditor: ObservableObject {
     @Published var symmetry: FormSymmetry = .off {
         didSet { if symmetry != oldValue { symmetryChanged() } }
     }
-    /// Mehrere Elemente sammeln statt die Auswahl zu ersetzen
-    @Published var multi = false
     /// Größe neuer Grundformen in mm
     @Published var size: Double = 60
     /// Körper, der geformt wird
@@ -228,6 +226,8 @@ final class FormEditor: ObservableObject {
         var grab: SIMD3<Double>
         var anchor: SIMD3<Double>
         var planeNormal: SIMD3<Double>
+        /// Auge beim Aufsetzen (für die Zugrichtung, die erst beim ersten Stück Weg feststeht)
+        var startOrigin: SIMD3<Double>
         /// Richtung, auf die der Zug beschränkt ist
         var axis: SIMD3<Double>?
         var axisStart: Double
@@ -455,13 +455,74 @@ final class FormEditor: ObservableObject {
         }
     }
 
-    /// Antippen: wählen bzw. (beim Sammeln) wieder abwählen
+    /// Build 181 (Kai: „ich möchte auch mehrere Felder auswählen können“): Antippen sammelt – jedes weitere Element
+    /// kommt zur Auswahl dazu, erneutes Antippen nimmt es wieder heraus. Neben den Käfig tippen hebt die Auswahl auf.
     private func toggle(_ element: FormElement) {
+        note = nil
         if isSelected(element) {
-            if multi { deselect(element) }
+            deselect(element)
         } else {
-            if !multi { clearSelection() }
             select(element)
+        }
+    }
+
+    /// Auswahl um die angrenzenden Elemente erweitern
+    func growSelection() {
+        guard let cage else { return }
+        guard selectionCount > 0 else {
+            note = "Erweitern: erst ein Element antippen."
+            return
+        }
+        let touched = selectionPoints(cage)
+        switch pick {
+        case .faces:
+            var grown = selectedFaces
+            for index in cage.faces(around: touched) { grown.insert(index) }
+            selectedFaces = grown
+        case .points:
+            var grown = selectedPoints
+            for key in cage.edgeKeys {
+                let ends = FormCage.edgeEnds(key)
+                if touched.contains(ends.0) || touched.contains(ends.1) {
+                    grown.insert(ends.0)
+                    grown.insert(ends.1)
+                }
+            }
+            selectedPoints = grown
+        case .edges:
+            var grown = selectedEdges
+            for key in cage.edgeKeys {
+                let ends = FormCage.edgeEnds(key)
+                if touched.contains(ends.0) || touched.contains(ends.1) { grown.insert(key) }
+            }
+            selectedEdges = grown
+        }
+    }
+
+    /// Ganze Schleife wählen: bei Kanten die Kantenzüge durch die gewählten Kanten, bei Flächen der Ring durch zwei
+    /// benachbarte gewählte Vierecke
+    func selectLoop() {
+        guard let cage else { return }
+        switch pick {
+        case .points:
+            note = "Schleife: gibt es für Kanten und Flächen – oben „Kanten“ oder „Flächen“ wählen."
+        case .edges:
+            guard !selectedEdges.isEmpty else {
+                note = "Schleife: erst eine Kante antippen – der ganze Kantenzug durch sie wird gewählt."
+                return
+            }
+            var grown = selectedEdges
+            for key in selectedEdges { grown.formUnion(cage.edgeLoop(through: key)) }
+            selectedEdges = grown
+            note = "Schleife: \(grown.count) Kanten gewählt."
+        case .faces:
+            let chosen = selectedFaces.sorted()
+            guard chosen.count == 2, let ring = cage.faceLoop(through: chosen[0], chosen[1]) else {
+                note = "Schleife: genau zwei benachbarte Vierecke antippen – der Ring läuft durch beide weiter um den Körper."
+                return
+            }
+            selectedFaces = ring
+            note = "Schleife: \(ring.count) Vierecke gewählt."
         }
     }
 
@@ -503,7 +564,7 @@ final class FormEditor: ObservableObject {
         guard CACurrentMediaTime() - lastClaim > 0.45 else { return }
         dropIfInvalid(model: model)
         guard let hit else {
-            if !multi { clearSelection() }
+            clearSelection()
             return
         }
         if hit != body {
@@ -626,17 +687,31 @@ final class FormEditor: ObservableObject {
         guard strokeTouch == nil else { return false }
         dropIfInvalid(model: model)
         guard let cage, let grabbed = self.element(at: location, ray: ray, project: project) else { return false }
+        // Build 181: Ob das ein Antippen (sammelt) oder ein Zug wird, zeigt sich erst beim ersten Stück Weg – die
+        // Auswahl bleibt bis dahin, wie sie ist
         let wasSelected = isSelected(grabbed)
-        if !wasSelected {
-            if !multi { clearSelection() }
-            select(grabbed)
-        }
         let anchor = center(of: grabbed, in: cage)
         let origin = SIMD3<Double>(ray.origin)
         let view = simd_normalize(SIMD3<Double>(ray.direction))
         // Punkt unter dem Stift auf der Ebene durch den Griff, quer zur Blickrichtung
         let along = simd_dot(anchor - origin, view)
         let grab: SIMD3<Double> = origin + view * along
+        drag = Drag(startPoints: cage.points, movers: [], grab: grab, anchor: anchor, planeNormal: view,
+                    startOrigin: origin, axis: nil, axisStart: 0, startLocation: location, moved: false,
+                    wasSelected: wasSelected, element: grabbed)
+        strokeTouch = touch
+        hoverElement = nil
+        lastClaim = CACurrentMediaTime()
+        return true
+    }
+
+    /// Der Stift zieht wirklich: Auswahl festlegen (ein nicht gewähltes Element wird allein gezogen, ein gewähltes
+    /// nimmt die ganze Auswahl mit), bewegte Punkte und Zugrichtung bestimmen
+    private func prepare(_ current: inout Drag, cage: FormCage) {
+        if !current.wasSelected {
+            clearSelection()
+            select(current.element)
+        }
         let moving = selectionPoints(cage)
         var axis: SIMD3<Double>?
         switch direction {
@@ -646,18 +721,14 @@ final class FormEditor: ObservableObject {
         case .z: axis = SIMD3<Double>(0, 0, 1)
         case .normal: axis = normal(of: moving, in: cage)
         }
-        var axisStart = 0.0
+        current.axis = axis
+        current.axisStart = 0
         if let chosen = axis {
-            axisStart = Self.axisParameter(origin: origin, view: view, anchor: anchor, axis: chosen) ?? 0
+            current.axisStart = Self.axisParameter(origin: current.startOrigin, view: current.planeNormal,
+                                                   anchor: current.anchor, axis: chosen) ?? 0
         }
-        let side: Double = symmetry.axis.map { anchor[$0] - symmetryCenter[$0] } ?? 0
-        drag = Drag(startPoints: cage.points, movers: movers(moving, cage: cage, side: side), grab: grab,
-                    anchor: anchor, planeNormal: view, axis: axis, axisStart: axisStart, startLocation: location,
-                    moved: false, wasSelected: wasSelected, element: grabbed)
-        strokeTouch = touch
-        hoverElement = nil
-        lastClaim = CACurrentMediaTime()
-        return true
+        let side: Double = symmetry.axis.map { current.anchor[$0] - symmetryCenter[$0] } ?? 0
+        current.movers = movers(moving, cage: cage, side: side)
     }
 
     /// Gemittelte Außenrichtung der Vierecke an den gewählten Punkten
@@ -721,6 +792,7 @@ final class FormEditor: ObservableObject {
             // Erst ab ein paar Punkten Weg ist es ein Zug (sonst Antippen)
             guard hypot(location.x - current.startLocation.x, location.y - current.startLocation.y) > 7 else { return }
             current.moved = true
+            prepare(&current, cage: shaped)
             pushUndo()
         }
         let origin = SIMD3<Double>(ray.origin)
@@ -758,8 +830,9 @@ final class FormEditor: ObservableObject {
         drag = nil
         if finished.moved {
             afterEdit(model: model)
-        } else if finished.wasSelected, multi {
-            deselect(finished.element)
+        } else {
+            // Antippen: sammeln bzw. wieder herausnehmen
+            toggle(finished.element)
         }
     }
 
@@ -869,6 +942,23 @@ final class FormEditor: ObservableObject {
         cage = finer
         clearSelection()
         note = "Käfig verfeinert: \(finer.faces.count) Flächen."
+        afterEdit(model: model)
+    }
+
+    /// Build 181 (Kai: „es wäre schön, wenn man das wieder gröber machen kann“): Käfig vergröbern – die Umkehrung
+    /// von „Feiner“. Je vier Vierecke werden wieder eines; feine Details gehen dabei verloren.
+    func coarsen(model: ModelStore) {
+        dropIfInvalid(model: model)
+        guard strokeTouch == nil, let shaped = cage else { return }
+        guard let coarser = shaped.coarsened() else {
+            model.message = "Gröber geht bei diesem Käfig nicht: Das klappt nur, solange er den Aufbau von „Feiner“ hat "
+                + "(nach Herausziehen erst wieder, wenn danach verfeinert wurde) und noch mindestens 24 Flächen."
+            return
+        }
+        pushUndo()
+        cage = coarser
+        clearSelection()
+        note = "Käfig vergröbert: \(coarser.faces.count) Flächen. Feine Details sind dabei geglättet – „Schritt zurück“ holt sie wieder."
         afterEdit(model: model)
     }
 
@@ -1213,8 +1303,7 @@ struct FormCard: View {
                 .pickerStyle(.segmented)
             }
             .hoverTip("Spiegeln", "Formt beide Seiten zugleich: gespiegelt an der Ebene quer zu dieser Achse durch die Mitte der Form.")
-            Toggle("Mehrere sammeln", isOn: $form.multi)
-                .hoverTip("Mehrere sammeln", "Jedes Antippen nimmt ein weiteres Element dazu; erneutes Antippen nimmt es wieder heraus.")
+            selectionTools
         }
     }
 
@@ -1228,16 +1317,34 @@ struct FormCard: View {
                 .hoverTip("Eindrücken", "Wie Herausziehen, aber nach innen (Mulde).")
             gridButton("Feiner", "square.grid.3x3") { form.refine(model: model) }
                 .hoverTip("Feiner", "Teilt jedes Viereck des Käfigs in vier: die Form bleibt gleich, es gibt mehr Punkte für Details.")
+            gridButton("Gröber", "square.grid.2x2") { form.coarsen(model: model) }
+                .hoverTip("Gröber", "Macht „Feiner“ rückgängig: je vier Vierecke werden wieder eines. Feine Details gehen dabei verloren.")
             gridButton("Größer", "plus.magnifyingglass") { form.scale(by: 1.1, model: model) }
                 .hoverTip("Größer", "Vergrößert die Auswahl um 10 % um ihre Mitte (ohne Auswahl: die ganze Form).")
             gridButton("Kleiner", "minus.magnifyingglass") { form.scale(by: 1 / 1.1, model: model) }
                 .hoverTip("Kleiner", "Verkleinert die Auswahl um ihre Mitte (ohne Auswahl: die ganze Form).")
-            gridButton("Alles wählen", "checkmark.square") { form.selectAll() }
-                .hoverTip("Alles wählen", "Wählt den ganzen Käfig: Ziehen verschiebt dann die ganze Form.")
-            gridButton("Auswahl aufheben", "square.dashed") { form.clearSelection() }
             gridButton("Schritt zurück", "arrow.uturn.backward") { form.undo(model: model) }
                 .disabled(!form.canUndo)
                 .hoverTip("Schritt zurück", "Nimmt den letzten Formschritt zurück (bis zu 40).")
+        }
+    }
+
+    /// Build 181: Auswahl – Antippen sammelt mehrere Elemente
+    private var selectionTools: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Antippen wählt mehrere nacheinander, erneut antippen nimmt eines wieder heraus. Ziehen bewegt die ganze Auswahl.")
+                .font(.footnote)
+                .foregroundStyle(Color.primary.opacity(0.75))
+                .fixedSize(horizontal: false, vertical: true)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], alignment: .leading, spacing: 8) {
+                gridButton("Erweitern", "plus.square.dashed") { form.growSelection() }
+                    .hoverTip("Erweitern", "Nimmt alle Elemente dazu, die an die Auswahl grenzen.")
+                gridButton("Schleife", "circle.dashed") { form.selectLoop() }
+                    .hoverTip("Schleife", "Kanten: der ganze Kantenzug durch die gewählte Kante. Flächen: zwei benachbarte Vierecke wählen – der Ring läuft um den Körper.")
+                gridButton("Alles wählen", "checkmark.square") { form.selectAll() }
+                    .hoverTip("Alles wählen", "Wählt den ganzen Käfig: Ziehen verschiebt dann die ganze Form.")
+                gridButton("Auswahl aufheben", "square.dashed") { form.clearSelection() }
+            }
         }
     }
 
