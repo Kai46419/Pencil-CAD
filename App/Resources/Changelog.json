@@ -1,5 +1,15 @@
 [
  {
+  "build": 182,
+  "date": "13.12.2026",
+  "title": "Freiform wieder öffnen: Knopf „Freiform weiterformen“",
+  "details": [
+   "Eine fertige Freiform antippen: unten erscheint der Knopf „Freiform weiterformen“, er öffnet sie wieder im Werkzeug.",
+   "START › Neue Freiform zeigt jetzt auch die vorhandenen Freiformen als Liste zum Weiterformen. In den Ebenen steht bei diesen Körpern „Freiform“.",
+   "Lässt sich eine Freiform nicht mehr öffnen, nennt die Meldung jetzt den Grund (z. B. gebohrt, gerundet, skaliert). Verschobene Kopien werden wieder erkannt."
+  ]
+ },
+ {
   "build": 181,
   "date": "13.12.2026",
   "title": "Freiform: Gröber, mehrere Felder wählen, Erweitern und Schleife",
@@ -200,16 +210,6 @@
   "details": [
    "Sehr große Körper (ab etwa 30 cm, z. B. eine Turbine mit 2 × 3 m) wurden für die Anzeige unnötig fein vernetzt – das machte das Öffnen sehr langsam und konnte die App zum Absturz bringen. Die Feinheit richtet sich jetzt nach der Größe; am Bildschirm sieht es gleich aus.",
    "Kleine Teile bleiben so fein wie bisher. Export (STL, STEP) ist nicht betroffen."
-  ]
- },
- {
-  "build": 160,
-  "date": "12.12.2026",
-  "title": "Stopp-Knopf für die KI, neues App-Icon",
-  "details": [
-   "Während die KI baut, wird der Sendeknopf zum roten Stopp-Knopf. Antippen hält die Anweisung an; was schon gebaut ist, bleibt, und „Weitermachen“ setzt fort.",
-   "Während die KI baut, darfst du das Modell drehen, verschieben und zoomen. Antippen im Modell und Rückgängig von Hand sind solange gesperrt, damit sich nichts in die Quere kommt.",
-   "Neues App-Icon: der Würfel auf dem Zeichenraster mit Stift."
   ]
  }
 ]

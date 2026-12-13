@@ -665,6 +665,12 @@ final class Workspace: ObservableObject {
         startCommand(.form)
     }
 
+    /// Build 182: vorhandene Freiform wieder im Werkzeug öffnen (Knopf „Freiform weiterformen“)
+    func editForm(_ index: Int) {
+        form.pendingBody = index
+        startCommand(.form)
+    }
+
     func startOutlineSketch(_ side: BasePlane, bodies: Set<Int>? = nil) {
         startSketch(on: .base(side))
         let mesh = model.mesh, plane = sketch.plane

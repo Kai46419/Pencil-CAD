@@ -2330,8 +2330,9 @@ struct LayersPanel: View {
                             .foregroundStyle(.orange)
                     }
                 }
-                if item.isNegative || item.sheetMetal != nil {
-                    Text(item.isNegative ? "Negativteil" : "Blechteil")
+                if item.isNegative || item.sheetMetal != nil || item.form != nil {
+                    // Build 182: Freiformen kenntlich machen
+                    Text(item.isNegative ? "Negativteil" : (item.sheetMetal != nil ? "Blechteil" : "Freiform"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

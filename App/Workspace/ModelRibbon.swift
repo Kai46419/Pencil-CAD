@@ -106,7 +106,7 @@ enum ModelRibbon {
                 RibbonCommand(id: "start.ai", title: "Mit KI bauen", subtitle: "Beschreiben, Foto oder Maße – die KI konstruiert",
                               icon: "sparkles", heading: "TEIL", featured: true) { ws.showsAI = true },
                 // Build 177 (Kai: „oben neben der neuen Skizze, Konstruieren mit KI … Neue Freiform“), Build 180: mit Käfig
-                RibbonCommand(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
+                RibbonCommand(id: "start.freeform", title: "Neue Freiform", subtitle: "Neu anlegen oder vorhandene weiterformen – exakte Flächen",
                               icon: "hand.draw", heading: "TEIL", featured: true,
                               isActive: ws.form.isActive) { ws.startFreeform() },
                 command(.assembly, "Baugruppe bewegen", "Gelenke mit Regler, Kollisionen", "gearshape.2",

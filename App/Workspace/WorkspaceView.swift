@@ -163,9 +163,13 @@ private struct WorkspaceContent: View {
                 }
                 .overlay(alignment: .bottom) {
                     // Build 128: Anzahl und Gesamtmaß der Auswahl (nach Shapr3D)
-                    SelectionInfoBar(model: model, sketch: sketch)
-                        .padding(.bottom, 98)
-                        .allowsHitTesting(false)
+                    // Build 182: darüber der Knopf „Freiform weiterformen“, wenn eine Freiform gewählt ist
+                    VStack(spacing: 8) {
+                        FormEditPill(workspace: workspace, model: model)
+                        SelectionInfoBar(model: model, sketch: sketch)
+                            .allowsHitTesting(false)
+                    }
+                    .padding(.bottom, 98)
                 }
                 .overlay(alignment: .topTrailing) {
                     HStack(alignment: .top, spacing: 12) {

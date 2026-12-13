@@ -97,19 +97,48 @@ extension ModelStore {
     /// Käfig eines Körpers – nur, wenn der Körper noch genau die Freiform dieses Käfigs ist (nicht gebohrt,
     /// gerundet, gespiegelt …)
     func formCage(of index: Int) -> FormCage? {
-        guard bodies.indices.contains(index), let cage = bodies[index].form, let volume = cage.volume else { return nil }
+        formCheck(of: index).cage
+    }
+
+    /// Build 182: wie formCage, aber mit dem Grund, falls der Körper nicht mehr als Freiform gilt. Wurde der Körper
+    /// nur verschoben, ohne dass der Käfig mitkam (Kopie, Muster), wandert der Käfig hier nach.
+    func formCheck(of index: Int) -> (cage: FormCage?, reason: String) {
+        guard bodies.indices.contains(index), let cage = bodies[index].form else { return (nil, "kein Käfig gespeichert") }
         let shape = bodies[index].shape
-        guard cage.faceCount == shape.faceCount else { return nil }
-        let now = shape.volume
-        guard abs(now - volume) <= max(abs(volume) * 1e-4, 1e-6) else { return nil }
-        // Lage: Hüllquader des Körpers gegen den der Käfigfläche
+        if let count = cage.faceCount, count != shape.faceCount {
+            return (nil, "Flächenzahl \(shape.faceCount) statt \(count) – gebohrt, gerundet oder verschmolzen")
+        }
+        if let volume = cage.volume {
+            let now = shape.volume
+            if abs(now - volume) > max(abs(volume) * 2e-3, 1e-6) {
+                return (nil, "Volumen geändert – skaliert oder beschnitten")
+            }
+        }
+        // Lage: Hüllquader des Körpers gegen den der Käfigfläche. Lässt sich das nicht prüfen, gilt der Käfig.
         guard let numbers = shape.boundingBox?.map(\.doubleValue), numbers.count == 6,
-              let surface = cage.smoothed().surfaceBounds() else { return nil }
+              let surface = cage.smoothed().surfaceBounds() else { return (cage, "") }
         let low = SIMD3<Double>(numbers[0], numbers[1], numbers[2])
         let high = SIMD3<Double>(numbers[3], numbers[4], numbers[5])
         let tolerance = max(simd_distance(low, high) * 0.04, 1e-3)
-        guard simd_distance(low, surface.min) <= tolerance, simd_distance(high, surface.max) <= tolerance else { return nil }
-        return cage
+        let sizeNow: SIMD3<Double> = high - low
+        let sizeCage: SIMD3<Double> = surface.max - surface.min
+        guard simd_distance(sizeNow, sizeCage) <= tolerance * 2 else {
+            return (nil, "Größe oder Ausrichtung passt nicht mehr – gedreht kopiert, gespiegelt oder skaliert")
+        }
+        let centerNow: SIMD3<Double> = (low + high) / 2
+        let centerCage: SIMD3<Double> = (surface.min + surface.max) / 2
+        let shift: SIMD3<Double> = centerNow - centerCage
+        if simd_length(shift) > tolerance {
+            var moved = cage
+            moved.translate(by: shift)
+            return (moved, "")
+        }
+        return (cage, "")
+    }
+
+    /// Körper, die einen Käfig tragen (für die Liste „Vorhandene Freiformen“)
+    var formBodies: [Int] {
+        bodies.indices.filter { bodies[$0].form != nil }
     }
 
     /// Mitte für eine neue Freiform der Größe size: rechts neben dem Modell, leere Szene: über dem Ursprung
@@ -212,6 +241,8 @@ final class FormEditor: ObservableObject {
     private var lastPush: CFTimeInterval = 0
     private var symmetryCenter = SIMD3<Double>(repeating: 0)
     private var stash: (body: Int, shape: PCKShape, cage: FormCage)?
+    /// Build 182: Körper, mit dem das Werkzeug gleich öffnen soll („Freiform weiterformen“)
+    var pendingBody: Int?
 
     private struct Mover {
         var index: Int
@@ -248,7 +279,10 @@ final class FormEditor: ObservableObject {
         isActive = true
         reset()
         note = nil
-        if let chosen, model.formCage(of: chosen) != nil { _ = load(chosen, model: model) }
+        // Build 182: eine gewählte Freiform gleich übernehmen – geht das nicht, sagt load den Grund
+        if let chosen, model.bodies.indices.contains(chosen), model.bodies[chosen].form != nil {
+            _ = load(chosen, model: model)
+        }
     }
 
     private func reset() {
@@ -284,10 +318,10 @@ final class FormEditor: ObservableObject {
     /// Freiform zum Formen übernehmen. false = dieser Körper ist keine (unveränderte) Freiform.
     @discardableResult
     func load(_ index: Int, model: ModelStore) -> Bool {
-        guard let found = model.formCage(of: index) else {
+        let check = model.formCheck(of: index)
+        guard let found = check.cage else {
             if model.bodies.indices.contains(index), model.bodies[index].form != nil {
-                model.message = "\(model.bodies[index].name) wurde seit dem Formen verändert (Bohrung, Rundung, Spiegeln …) "
-                    + "und lässt sich nicht mehr als Freiform bearbeiten."
+                model.message = "\(model.bodies[index].name) lässt sich nicht mehr als Freiform bearbeiten: \(check.reason)."
             } else {
                 model.message = "Das ist keine Freiform – in der Karte eine Grundform wählen oder eine Freiform antippen."
             }
@@ -1186,7 +1220,8 @@ enum FormDriver: LegacyTapDriver {
     static let legacyTool = ModelTool.meshSculpt
 
     @MainActor static func build(_ ws: Workspace) -> ModelCommand {
-        let chosen = ws.model.selectedBody
+        let chosen = ws.form.pendingBody ?? ws.model.selectedBody
+        ws.form.pendingBody = nil
         ws.activate(legacyTool)
         ws.toolExplanation = nil
         ws.form.start(model: ws.model, body: chosen)
@@ -1246,9 +1281,7 @@ struct FormCard: View {
             NumberField(title: "Größe", value: form.size) { value in
                 if value >= 1 { form.size = value }
             }
-            Text("Oder eine vorhandene Freiform antippen, um sie weiterzuformen.")
-                .font(.footnote)
-                .foregroundStyle(Color.primary.opacity(0.75))
+            existingSection
             if form.hasStash {
                 Button {
                     form.restoreStash(model: model)
@@ -1258,6 +1291,32 @@ struct FormCard: View {
                 }
                 .buttonStyle(.bordered)
                 .hoverTip("Letzte Form zurückholen", "Holt die zuletzt verworfene bzw. nicht umrechenbare Form wieder in den Käfig.")
+            }
+        }
+    }
+
+    /// Build 182 (Kai: „wenn ich das Teil auswähle, kann ich es nicht mehr weiter bearbeiten“): vorhandene
+    /// Freiformen als Liste zum Weiterformen
+    @ViewBuilder
+    private var existingSection: some View {
+        let existing = model.formBodies
+        if existing.isEmpty {
+            Text("Eine fertige Freiform lässt sich später hier oder durch Antippen wieder öffnen.")
+                .font(.footnote)
+                .foregroundStyle(Color.primary.opacity(0.75))
+        } else {
+            Text("Vorhandene Freiform weiterformen")
+                .font(.subheadline.weight(.semibold))
+            ForEach(existing, id: \.self) { index in
+                Button {
+                    form.load(index, model: model)
+                } label: {
+                    Label(model.bodies[index].name, systemImage: "hand.draw")
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.bordered)
+                .tint(Color.primary)
             }
         }
     }
@@ -1427,5 +1486,38 @@ struct FormCard: View {
         let chosenText = chosen == 0 ? "mit dem Stift ein Element greifen und ziehen" : "\(chosen) gewählt"
         let open = form.changed ? " · noch nicht übernommen" : ""
         return "\(model.bodies[index].name): Käfig mit \(cage.faces.count) Flächen, \(chosenText)\(open)"
+    }
+}
+
+// MARK: - Wiedereinstieg
+
+/// Build 182 (Kai: „wenn ich das Teil auswähle, kann ich es nicht mehr weiter bearbeiten“): Ist im Auswählen-Modus
+/// eine Freiform gewählt, erscheint unten ein Knopf, der sie wieder im Freiform-Werkzeug öffnet.
+struct FormEditPill: View {
+    @ObservedObject var workspace: Workspace
+    @ObservedObject var model: ModelStore
+
+    private var candidate: Int? {
+        guard workspace.command == nil, workspace.tool == .select, !workspace.sketch.isActive,
+              let index = model.selectedBody, model.bodies.indices.contains(index),
+              model.bodies[index].form != nil else { return nil }
+        return index
+    }
+
+    var body: some View {
+        if let index = candidate {
+            Button {
+                workspace.editForm(index)
+            } label: {
+                Label("Freiform weiterformen", systemImage: "hand.draw")
+                    .font(.headline)
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(Color.accentColor, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .transition(.opacity)
+        }
     }
 }
