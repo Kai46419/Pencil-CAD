@@ -229,6 +229,10 @@ extension ToolGuides {
         case "assembly":
             return n("assembly", "Regler eines Gelenks ziehen", "Alles, was daran hängt, bewegt sich mit",
                      "Rot = Kollision · OK übernimmt die Stellung")
+        case "start.freeform":
+            return n("startFreeform", "Grundform einfügen: Kugel, Mandel, Scheibe, Quader …",
+                     "Mit dem Stift ziehen, drücken, glätten – mit Symmetrie auf beiden Seiten zugleich",
+                     "Platzieren als eigenes Teil oder mit einem Körper verschmelzen")
         case "start.ai":
             return n("startAI", "Beschreiben, was du brauchst – gern mit Foto oder Maßen", "Die KI baut Schritt für Schritt und misst nach",
                      "Es entsteht ein normaler Körper – weiterbearbeiten wie immer")
@@ -260,7 +264,8 @@ extension ToolGuides {
         case "insert.variable":
             return n("insVariable", "Namen und Wert eingeben (b = 40)", "In Maßen „b“ statt der Zahl eintippen", "Wert ändern – alles passt sich an")
         case "meshSculpt":
-            return n("meshSculpt", "Netzkörper wählen", "Mit dem Stift über die Fläche streichen", "Auftragen, abtragen, glätten")
+            return n("meshSculpt", "Körper wählen", "Mit dem Stift über die Fläche streichen",
+                     "Ziehen, anheben, absenken, aufblasen, kneifen, glätten")
         case "mesh.round":
             return n("meshRound", "Streifen der Rundung antippen", "Die Facetten werden als Zylinder erkannt", "Echte runde Fläche statt Dreiecke")
         case "visualize.Schattiert":
@@ -1508,6 +1513,40 @@ extension GuideDrawing {
             path3(ring(V(46, 20, 6), 5, n: 20), closed: true, color: blue, width: 2, opacity: holes * f)
             pill("✦ baut …", at: sp(0.78, 0.18), opacity: e(0.24, 0.3) * (1 - e(0.74, 0.8)) * f)
             pill("60 × 40 × 36 ✓", at: sp(0.76, 0.18), color: Color.green, opacity: e(0.78, 0.84) * f)
+        case "startFreeform":
+            // Kugel aus Ringen: der Stift zieht eine Beule heraus, die Symmetrie formt sie gespiegelt mit
+            let pull = e(0.22, 0.56)
+            let twin = e(0.3, 0.62)
+            let radius = 22.0
+            let c = V(34, 24, 26)
+            for j in 1...6 {
+                let theta = Double(j) / 7 * Double.pi
+                let z = c.z - radius * cos(theta)
+                let r = radius * sin(theta)
+                let height = (z - c.z) / 9
+                let level = exp(-height * height)
+                var pts: [V] = []
+                for s in 0..<36 {
+                    let a = Double(s) / 36 * 2 * Double.pi
+                    let half = a / 2
+                    let right = exp(-sin(half) * sin(half) / 0.05)
+                    let left = exp(-cos(half) * cos(half) / 0.05)
+                    let bump = pull * right + twin * left
+                    let grow = 1 + 0.55 * level * bump
+                    pts.append(V(c.x + r * grow * cos(a), c.y + r * grow * sin(a), z))
+                }
+                path3(pts, closed: true, color: line, width: 1.2)
+            }
+            // Spiegelebene
+            let plane: [V] = [V(c.x, c.y - 30, c.z - 26), V(c.x, c.y + 30, c.z - 26), V(c.x, c.y + 30, c.z + 28),
+                              V(c.x, c.y - 30, c.z + 28)]
+            path3(plane, closed: true, color: blue, width: 1, opacity: e(0.12, 0.18) * f * 0.7)
+            let tip = V(c.x + radius * (1 + 0.55 * pull), c.y, c.z)
+            dot(tip, radius: 9, color: blue.opacity(0.22), opacity: f)
+            penHold(at: tip, from: 0.18, to: 0.6)
+            label("Ziehen", at: V(c.x + 34, c.y, c.z + 30), opacity: e(0.24, 0.3) * (1 - e(0.62, 0.68)) * f)
+            pill("Symmetrie", at: sp(0.5, 0.1), opacity: e(0.12, 0.18) * f)
+            pill("Freiform ✓", at: sp(0.76, 0.86), color: Color.green, opacity: e(0.72, 0.8) * f)
         case "startGuide":
             // Fünf Karten nebeneinander, eine nach der anderen leuchtet auf
             let names = ["Teil", "Blech", "Bau-\ngruppe", "KI", "Last"]

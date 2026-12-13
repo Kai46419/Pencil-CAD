@@ -654,6 +654,13 @@ final class Workspace: ObservableObject {
 
     /// Build 79 (Kai): neue Skizze auf einer Standardebene, gleich mit dem Umriss der Körper (bodies = nur diese,
     /// nil = alle sichtbaren) – z. B. aus einer STL (SketchSilhouette.swift).
+    /// Build 177 (START › Neue Freiform): Formwerkzeug öffnen, Grundformen aufgeklappt
+    func startFreeform() {
+        startCommand(.meshSculpt)
+        if sculpt.mode == .recognize { sculpt.mode = .grab }
+        sculpt.showsShapes = true
+    }
+
     func startOutlineSketch(_ side: BasePlane, bodies: Set<Int>? = nil) {
         startSketch(on: .base(side))
         let mesh = model.mesh, plane = sketch.plane

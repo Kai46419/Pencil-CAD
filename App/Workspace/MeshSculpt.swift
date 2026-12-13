@@ -14,8 +14,63 @@ enum SculptMode: String, CaseIterable, Identifiable {
     case flatten = "Abflachen"
     /// Build 73: Rundung bzw. Bohrung antippen und als echte Fläche nachbauen (MeshRounds.swift)
     case recognize = "Rundung/Loch"
+    // Build 177 (Kai: „ziehen, drücken, glätten – das wirkliche Modellieren“), Freiform:
+    /// Bereich unter dem Stift greifen und mitziehen
+    case grab = "Ziehen"
+    /// Jeden Punkt entlang seiner eigenen Normale hinausschieben (bläht Rundungen auf)
+    case inflate = "Aufblasen"
+    /// Punkte zur Pinselmitte zusammenziehen (Grate und Falten)
+    case pinch = "Kneifen"
 
     var id: Self { self }
+
+    var systemImage: String {
+        switch self {
+        case .raise: return "arrow.up.circle"
+        case .lower: return "arrow.down.circle"
+        case .smooth: return "wand.and.rays"
+        case .flatten: return "rectangle.compress.vertical"
+        case .recognize: return "circle.dashed"
+        case .grab: return "hand.draw"
+        case .inflate: return "circle.circle"
+        case .pinch: return "arrow.down.right.and.arrow.up.left"
+        }
+    }
+}
+
+/// Build 177: Spiegelsymmetrie beim Formen – was auf einer Seite geformt wird, entsteht gespiegelt auch auf der
+/// anderen. Die Spiegelebene geht durch die Mitte des Körpers.
+enum SculptSymmetry: String, CaseIterable, Identifiable {
+    case off = "Aus"
+    case x = "Links / Rechts"
+    case y = "Vorne / Hinten"
+    case z = "Oben / Unten"
+
+    var id: Self { self }
+
+    /// Achse, quer zu der gespiegelt wird (0 = X, 1 = Y, 2 = Z)
+    var axis: Int? {
+        switch self {
+        case .off: return nil
+        case .x: return 0
+        case .y: return 1
+        case .z: return 2
+        }
+    }
+
+    func mirrored(_ point: SIMD3<Float>, about center: SIMD3<Float>) -> SIMD3<Float>? {
+        guard let axis else { return nil }
+        var result = point
+        result[axis] = 2 * center[axis] - point[axis]
+        return result
+    }
+
+    func mirroredVector(_ vector: SIMD3<Float>) -> SIMD3<Float> {
+        guard let axis else { return vector }
+        var result = vector
+        result[axis] = -vector[axis]
+        return result
+    }
 }
 
 /// Kapsel für Ergebnisse aus Hintergrundaufgaben (Kernelkörper sind nicht als Sendable markiert).
@@ -159,6 +214,57 @@ struct SculptMesh {
 
     // MARK: Pinsel
 
+    /// Mitte des Hüllquaders (Spiegelebene der Symmetrie) und halbe Ausdehnung
+    var boundsCenter: SIMD3<Float> {
+        guard var low = positions.first else { return SIMD3<Float>(repeating: 0) }
+        var high = low
+        for p in positions {
+            low = simd_min(low, p)
+            high = simd_max(high, p)
+        }
+        return (low + high) / 2
+    }
+
+    var boundsExtent: SIMD3<Float> {
+        guard var low = positions.first else { return SIMD3<Float>(repeating: 0) }
+        var high = low
+        for p in positions {
+            low = simd_min(low, p)
+            high = simd_max(high, p)
+        }
+        return (high - low) / 2
+    }
+
+    /// Netzpunkt, der einem Raumpunkt am nächsten liegt (legt Pinselwege der KI auf die Oberfläche)
+    func nearestPoint(to target: SIMD3<Float>) -> SIMD3<Float> {
+        var best = target
+        var bestDistance = Float.infinity
+        for p in positions {
+            let d2 = simd_distance_squared(p, target)
+            if d2 < bestDistance {
+                bestDistance = d2
+                best = p
+            }
+        }
+        return best
+    }
+
+    /// Punkte im Pinselbereich mit ihrem Gewicht (weicher Abfall bis radius)
+    func region(at center: SIMD3<Float>, radius: Float) -> (indices: [Int], weights: [Float]) {
+        guard radius > 0 else { return ([], []) }
+        let radiusSquared = radius * radius
+        var indices: [Int] = []
+        var weights: [Float] = []
+        for (index, p) in positions.enumerated() {
+            let d2 = simd_distance_squared(p, center)
+            guard d2 < radiusSquared else { continue }
+            let x: Float = 1 - d2 / radiusSquared
+            indices.append(index)
+            weights.append(x * x)
+        }
+        return (indices, weights)
+    }
+
     /// Flächengewichtete Normale eines Punkts.
     private func normal(at index: Int) -> SIMD3<Float> {
         var sum = SIMD3<Float>(repeating: 0)
@@ -226,7 +332,28 @@ struct SculptMesh {
                 let share: Float = min(1, amount * weights[k] * 0.5)
                 positions[index] -= n * (distance * share)
             }
-        case .recognize:
+        case .inflate:
+            // Erst alle Normalen lesen, dann schieben (sonst hängt das Ergebnis von der Reihenfolge ab)
+            var directions: [SIMD3<Float>] = []
+            directions.reserveCapacity(affected.count)
+            for index in affected {
+                let own = normal(at: index)
+                let length = simd_length(own)
+                directions.append(length > 0 ? own / length : n)
+            }
+            let step: Float = amount * radius * 0.06
+            for (k, index) in affected.enumerated() {
+                positions[index] += directions[k] * (step * weights[k])
+            }
+        case .pinch:
+            // In der Fläche zur Pinselmitte ziehen, nicht in die Tiefe
+            for (k, index) in affected.enumerated() {
+                var toCenter: SIMD3<Float> = center - positions[index]
+                toCenter -= n * simd_dot(toCenter, n)
+                let share: Float = min(0.9, amount * weights[k] * 0.35)
+                positions[index] += toCenter * share
+            }
+        case .grab, .recognize:
             break
         }
     }
@@ -302,6 +429,25 @@ final class MeshSculpt: ObservableObject {
     @Published private(set) var maxRadius: Double = 50
     /// Build 70: offene Kanten (Ränder, an denen nur ein Dreieck hängt) rot im Viewport zeigen
     @Published var showsOpenEdges = true
+    /// Build 177: Spiegelsymmetrie beim Formen
+    @Published var symmetry: SculptSymmetry = .off
+    /// Build 177: Bereich „Grundform einfügen“ aufgeklappt (START › Neue Freiform öffnet ihn)
+    @Published var showsShapes = false
+    /// Mitte und halbe Ausdehnung des gewählten Körpers (Spiegelebene)
+    private var symmetryCenter = SIMD3<Float>(repeating: 0)
+    private var symmetryExtent = SIMD3<Float>(repeating: 0)
+    /// „Ziehen“: beim Aufsetzen gegriffener Bereich
+    private struct Grab {
+        var anchor: SIMD3<Float>
+        var view: SIMD3<Float>
+        var indices: [Int]
+        var weights: [Float]
+        var twinIndices: [Int]
+        var twinWeights: [Float]
+        /// Ausgangslage aller beteiligten Punkte
+        var originals: [Int: SIMD3<Float>]
+    }
+    private var grab: Grab?
     /// Build 73: angetippte Rundung bzw. Bohrung und gewünschter Radius
     @Published private(set) var round: MeshRound?
     @Published var roundRadius: Double = 1
@@ -382,6 +528,8 @@ final class MeshSculpt: ObservableObject {
             }
         }
         working = mesh
+        symmetryCenter = mesh.boundsCenter
+        symmetryExtent = mesh.boundsExtent
         base = nil
         body = index
         generation = 0
@@ -425,10 +573,55 @@ final class MeshSculpt: ObservableObject {
         lastDab = hit.point
         strokeChanged = false
         brushCircle = Self.circle(center: hit.point, normal: hit.normal, radius: Float(radius))
+        grab = nil
+        if mode == .grab, let mesh = working {
+            // Ziehen: den Bereich unter dem Stift (und sein Spiegelbild) einmal greifen
+            let own = mesh.region(at: hit.point, radius: Float(radius))
+            var twin: (indices: [Int], weights: [Float]) = ([], [])
+            if let mirror = symmetry.mirrored(hit.point, about: symmetryCenter) {
+                twin = mesh.region(at: mirror, radius: Float(radius))
+            }
+            var originals: [Int: SIMD3<Float>] = [:]
+            for index in own.indices { originals[index] = mesh.positions[index] }
+            for index in twin.indices { originals[index] = mesh.positions[index] }
+            grab = Grab(anchor: hit.point, view: simd_normalize(direction), indices: own.indices, weights: own.weights,
+                        twinIndices: twin.indices, twinWeights: twin.weights, originals: originals)
+        }
         return true
     }
 
+    /// „Ziehen“: der gegriffene Bereich folgt dem Stift quer zur Blickrichtung, weich auslaufend zum Rand
+    private func moveGrab(_ samples: [SculptSample], model: ModelStore) {
+        guard let grab, let sample = samples.last, var mesh = working else { return }
+        let denominator = simd_dot(sample.direction, grab.view)
+        guard abs(denominator) > 1e-6 else { return }
+        let t = simd_dot(grab.anchor - sample.origin, grab.view) / denominator
+        let target: SIMD3<Float> = sample.origin + sample.direction * t
+        let delta: SIMD3<Float> = target - grab.anchor
+        // Ohne zweiten Verweis kopiert das Ändern der Punkte nicht das ganze Feld
+        working = nil
+        for (index, original) in grab.originals { mesh.positions[index] = original }
+        for (k, index) in grab.indices.enumerated() {
+            mesh.positions[index] += delta * grab.weights[k]
+        }
+        if !grab.twinIndices.isEmpty {
+            let twinDelta = symmetry.mirroredVector(delta)
+            for (k, index) in grab.twinIndices.enumerated() {
+                mesh.positions[index] += twinDelta * grab.twinWeights[k]
+            }
+        }
+        working = mesh
+        if simd_length(delta) > 1e-4 { strokeChanged = true }
+        brushCircle = Self.circle(center: grab.anchor + delta, normal: -grab.view, radius: Float(radius))
+        pushPreview(model: model, force: false)
+    }
+
     func moveStroke(_ samples: [SculptSample], model: ModelStore) {
+        if mode == .grab {
+            guard strokeTouch != nil else { return }
+            moveGrab(samples, model: model)
+            return
+        }
         guard strokeTouch != nil, var mesh = working else { return }
         // Ohne zweiten Verweis kopiert das Ändern der Punkte nicht jedes Mal das ganze Feld
         working = nil
@@ -446,6 +639,11 @@ final class MeshSculpt: ObservableObject {
                     let t = Float(step) / Float(steps)
                     let center: SIMD3<Float> = from + (hit.point - from) * t
                     mesh.dab(at: center, radius: brush, amount: amount, mode: mode)
+                    // Symmetrie: derselbe Tupfer gespiegelt (nicht doppelt, wenn er auf der Spiegelebene liegt)
+                    if let twin = symmetry.mirrored(center, about: symmetryCenter),
+                       simd_distance(twin, center) > brush * 0.05 {
+                        mesh.dab(at: twin, radius: brush, amount: amount, mode: mode)
+                    }
                 }
                 lastDab = hit.point
                 strokeChanged = true
@@ -461,6 +659,7 @@ final class MeshSculpt: ObservableObject {
         guard strokeTouch != nil else { return }
         strokeTouch = nil
         lastDab = nil
+        grab = nil
         guard strokeChanged else { return }
         strokeChanged = false
         generation += 1
@@ -498,6 +697,29 @@ final class MeshSculpt: ObservableObject {
         let rest = base ?? SculptMesh.mesh(model.mesh, without: working.body)
         base = rest
         model.showSculptMesh(working.display(base: rest))
+    }
+
+    /// Umriss der Spiegelebene (Rechteck um den Körper); leer ohne Symmetrie bzw. ohne Körper
+    var symmetryOutline: [SIMD3<Float>] {
+        guard let axis = symmetry.axis, body != nil, working != nil else { return [] }
+        let u = (axis + 1) % 3, v = (axis + 2) % 3
+        let c = symmetryCenter
+        let hu: Float = symmetryExtent[u] * 1.2 + 1
+        let hv: Float = symmetryExtent[v] * 1.2 + 1
+        var corners: [SIMD3<Float>] = []
+        for (su, sv) in [(-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1)] as [(Float, Float)] {
+            var p = c
+            p[u] += su * hu
+            p[v] += sv * hv
+            corners.append(p)
+        }
+        return corners
+    }
+
+    /// Pinselkreis auf der Spiegelseite
+    var mirroredBrushCircle: [SIMD3<Float>] {
+        guard symmetry != .off, !brushCircle.isEmpty else { return [] }
+        return brushCircle.compactMap { symmetry.mirrored($0, about: symmetryCenter) }
     }
 
     static func circle(center: SIMD3<Float>, normal: SIMD3<Float>, radius: Float) -> [SIMD3<Float>] {
@@ -567,7 +789,9 @@ final class MeshSculpt: ObservableObject {
         }
         var list = model.bodies
         list[index] = list[index].with(shape)
-        model.commit(list, name: "Netz bearbeiten")
+        // Build 177: was geformt wird, liegt in den Ebenen im Ordner „Freiformen“ (nur wenn es in keinem Ordner ist)
+        if list[index].folder == nil { list[index].folder = ModelStore.freeformFolder }
+        model.commit(list, name: "Freiform formen")
         savedGeneration = target
         base = nil
         if var current = working, current.body == index {
@@ -895,9 +1119,18 @@ extension ViewportView {
                 groups.append(LineGroup(polylines: open, color: SIMD3<Float>(0.92, 0.12, 0.12), width: 3, onTop: true))
             }
         }
+        let mirror = workspace.sculpt.symmetryOutline
+        if !mirror.isEmpty {
+            groups.append(LineGroup(polylines: [mirror], color: SIMD3<Float>(0.2, 0.55, 0.95), width: 1.5, onTop: false))
+        }
         guard !workspace.sculpt.brushCircle.isEmpty else { return }
         groups.append(LineGroup(polylines: [workspace.sculpt.brushCircle], color: SIMD3<Float>(0.98, 0.45, 0.05),
                                 width: 2, onTop: true))
+        // Symmetrie: zweiter Pinselkreis auf der Spiegelseite
+        let twin = workspace.sculpt.mirroredBrushCircle
+        if !twin.isEmpty {
+            groups.append(LineGroup(polylines: [twin], color: SIMD3<Float>(0.2, 0.55, 0.95), width: 2, onTop: true))
+        }
     }
 
     /// Stiftdruck: 1 = normaler Druck; fester drücken verstärkt (Finger ohne Druck: 1).
@@ -921,7 +1154,11 @@ struct MeshSculptCard: View {
     /// Build 79: Ebene für „Skizze aus dem Umriss“
     @State private var outlineSide: BasePlane = .top
 
-    private static let brushModes: [SculptMode] = [.raise, .lower, .smooth, .flatten]
+    private static let brushModes: [SculptMode] = [.grab, .raise, .lower, .inflate, .pinch, .smooth, .flatten]
+    /// Build 177: Größe der nächsten Grundform (größte Ausdehnung in mm)
+    @State private var shapeSize: Double = 60
+    /// Build 177: selten gebrauchte Netz-Werkzeuge eingeklappt, damit die Karte nicht zu lang wird
+    @State private var showsNetTools = false
 
     /// Oberste Wahl: malen oder Rundung/Loch antippen
     private var isRecognizing: Binding<Bool> {
@@ -941,28 +1178,56 @@ struct MeshSculptCard: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 8) {
-                    Label("Netz bearbeiten", systemImage: "paintbrush.pointed")
+                    Label("Freiform · Netz", systemImage: "paintbrush.pointed")
                         .font(.headline)
                     Spacer(minLength: 8)
                     if sculpt.isBusy {
                         ProgressView()
                     }
                 }
-                Picker("Modus", selection: isRecognizing) {
-                    Text("Pinsel").tag(false)
-                    Text("Rundung/Loch").tag(true)
+                Group {
+                    DisclosureGroup(isExpanded: $sculpt.showsShapes) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            shapesSection
+                        }
+                        .padding(.top, 6)
+                    } label: {
+                        Text("Grundform einfügen")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.primary)
+                    }
+                    Divider()
                 }
-                .pickerStyle(.segmented)
-                if sculpt.mode == .recognize {
-                    recognizeSection
-                } else {
-                    brushSection
+                Group {
+                    Picker("Modus", selection: isRecognizing) {
+                        Text("Pinsel").tag(false)
+                        Text("Rundung/Loch").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    if sculpt.mode == .recognize {
+                        recognizeSection
+                    } else {
+                        brushSection
+                    }
                 }
-                Divider()
-                outlineSection
-                Divider()
-                netSection
-                infoBox(status)
+                Group {
+                    Divider()
+                    insertSection
+                    Divider()
+                    DisclosureGroup(isExpanded: $showsNetTools) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            outlineSection
+                            Divider()
+                            netSection
+                        }
+                        .padding(.top, 6)
+                    } label: {
+                        Text("Netz-Werkzeuge")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.primary)
+                    }
+                    infoBox(status)
+                }
             }
             .frame(minWidth: 280, idealWidth: 380, maxWidth: 440, alignment: .leading)
         }
@@ -1027,14 +1292,124 @@ struct MeshSculptCard: View {
 
     // MARK: Pinsel
 
-    @ViewBuilder private var brushSection: some View {
-        Picker("Pinsel", selection: $sculpt.mode) {
-            ForEach(Self.brushModes) { mode in
-                Text(mode.rawValue).tag(mode)
+    // MARK: Grundformen und Einsetzen (Build 177, Freiform)
+
+    @ViewBuilder private var shapesSection: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], alignment: .leading, spacing: 8) {
+            ForEach(FreeformPrimitive.allCases) { primitive in
+                Button {
+                    insert(primitive)
+                } label: {
+                    Label(primitive.rawValue, systemImage: primitive.systemImage)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.bordered)
+                .tint(Color.primary)
             }
         }
-        .pickerStyle(.segmented)
-        .hoverTip("Pinsel", "Anheben und Absenken schieben das Netz entlang der gemittelten Normale, Glätten mittelt mit den Nachbarpunkten, Abflachen zieht zur Ebene unter dem Pinsel.")
+        .disabled(sculpt.isBusy)
+        NumberField(title: "Größe", value: shapeSize) { value in
+            if value >= 1 { shapeSize = value }
+        }
+        Text("Eigene Form: Skizze zeichnen, extrudieren, dann hier mit dem Stift auf den Körper malen.")
+            .font(.footnote)
+            .foregroundStyle(Color.primary.opacity(0.75))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Grundform einfügen und gleich zum Formen wählen
+    private func insert(_ primitive: FreeformPrimitive) {
+        guard let index = model.addFreeform(primitive, size: shapeSize) else { return }
+        if sculpt.mode == .recognize { sculpt.mode = lastBrush }
+        sculpt.choose(index, model: model)
+        sculpt.showsShapes = false
+    }
+
+    /// Einsetzen in die Konstruktion: verschieben (bleibt ein eigenes Teil) oder mit einem Körper verschmelzen
+    @ViewBuilder private var insertSection: some View {
+        let chosen = sculpt.body.flatMap { model.bodies.indices.contains($0) ? $0 : nil }
+        Text("In die Konstruktion einsetzen")
+            .font(.subheadline.weight(.semibold))
+        HStack(spacing: 8) {
+            Button {
+                if let chosen {
+                    model.selectBodies([chosen])
+                    workspace.startCommand(.move)
+                }
+            } label: {
+                Label("Platzieren", systemImage: "arrow.up.and.down.and.arrow.left.and.right")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .tint(Color.primary)
+            .hoverTip("Platzieren", "Verschiebt und dreht die Freiform an ihren Platz. Sie bleibt ein eigenes Teil und lässt sich weiter formen.")
+            Menu {
+                if let chosen {
+                    ForEach(Array(model.bodies.indices), id: \.self) { other in
+                        if other != chosen, !model.bodies[other].isHidden {
+                            Button(model.bodies[other].name) { merge(chosen, into: other) }
+                        }
+                    }
+                }
+            } label: {
+                Label("Verschmelzen", systemImage: "square.on.square.dashed")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .tint(Color.primary)
+            .hoverTip("Verschmelzen", "Vereinigt die Freiform fest mit dem gewählten Körper. Erst an den Platz schieben; bei feinen Netzen dauert das.")
+        }
+        .disabled(chosen == nil || sculpt.isBusy || model.bodies.count < 1)
+        Text("Platzieren: eigenes Teil, weiter formbar. Verschmelzen: fest mit einem Körper vereinen.")
+            .font(.footnote)
+            .foregroundStyle(Color.primary.opacity(0.75))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func merge(_ index: Int, into target: Int) {
+        let name = model.bodies[index].name
+        let targetName = model.bodies[target].name
+        if model.mergeFreeform(index, into: target) {
+            model.message = "„\(name)“ ist mit „\(targetName)“ verschmolzen."
+        } else if model.message == nil {
+            model.message = "Verschmelzen ging nicht – berühren sich die beiden Körper?"
+        }
+    }
+
+    @ViewBuilder private var brushSection: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], alignment: .leading, spacing: 8) {
+            ForEach(Self.brushModes) { mode in
+                Button {
+                    sculpt.mode = mode
+                } label: {
+                    Label(mode.rawValue, systemImage: mode.systemImage)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.bordered)
+                .tint(sculpt.mode == mode ? Color.accentColor : Color.primary)
+            }
+        }
+        .hoverTip("Pinsel", "Ziehen greift den Bereich unter dem Stift und zieht ihn mit. Anheben und Absenken schieben entlang der gemittelten Normale, Aufblasen entlang jeder einzelnen. Kneifen zieht zur Pinselmitte, Glätten mittelt mit den Nachbarpunkten, Abflachen zieht zur Ebene unter dem Pinsel.")
+        HStack(spacing: 10) {
+            Text("Symmetrie")
+                .frame(width: 84, alignment: .leading)
+            Picker("Symmetrie", selection: $sculpt.symmetry) {
+                ForEach(SculptSymmetry.allCases) { symmetry in
+                    Text(symmetry.rawValue).tag(symmetry)
+                }
+            }
+            .pickerStyle(.menu)
+            .hoverTip("Symmetrie", "Was auf einer Seite geformt wird, entsteht gespiegelt auch auf der anderen. Die blaue Linie zeigt die Spiegelebene durch die Körpermitte.")
+            Spacer(minLength: 0)
+        }
         HStack(spacing: 10) {
             Text("Radius")
                 .frame(width: 56, alignment: .leading)

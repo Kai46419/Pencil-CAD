@@ -175,6 +175,11 @@ extension Workspace {
                         systemImage: "scalemass", keywords: "stress belastung festigkeit kraft simulation fem last") { [weak self] in
                 self?.startCommand(.stress)
             },
+            CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Grundform einfügen und mit dem Stift formen",
+                        systemImage: "hand.draw", keywords: "freiform formen modellieren sculpt ton kneten ziehen drücken glätten skulptur") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startFreeform()
+            },
             CommandItem(id: "start.ai", title: "Mit KI bauen", subtitle: "Beschreiben, Foto oder Maße – die KI konstruiert",
                         systemImage: "sparkles", keywords: "ki ai claude assistent") { [weak self] in
                 self?.showsCommandSearch = false

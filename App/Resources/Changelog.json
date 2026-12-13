@@ -1,5 +1,19 @@
 [
  {
+  "build": 177,
+  "date": "13.12.2026",
+  "title": "Freiform: ziehen, drücken, glätten",
+  "details": [
+   "START › „Neue Freiform“: Grundform einfügen (Kugel, Mandel, Scheibe, Quader, Zylinder, Ring) und mit dem Stift formen. Eigene Form: Skizze zeichnen, extrudieren, dann darauf malen.",
+   "Neue Pinsel: Ziehen (Bereich greifen und mitziehen), Aufblasen, Kneifen – zusätzlich zu Anheben, Absenken, Glätten, Abflachen. Fester drücken verstärkt.",
+   "Symmetrie: Links/Rechts, Vorne/Hinten oder Oben/Unten – was auf einer Seite geformt wird, entsteht gespiegelt auf der anderen. Die blaue Linie zeigt die Spiegelebene.",
+   "Geformte Körper liegen in den Ebenen im Ordner „Freiformen“.",
+   "Einsetzen: „Platzieren“ lässt die Freiform ein eigenes Teil (weiter formbar), „Verschmelzen“ vereinigt sie fest mit einem Körper.",
+   "Die KI hat dieselben Werkzeuge (Grundform anlegen, Pinsel, Bereich ziehen).",
+   "Wichtig: Beim ersten Pinselstrich wird der Körper zum Netzkörper und verliert exakte Flächen. In der Leiste steht „Neue Freiform“ als dritte Kachel unter START; „Baugruppe bewegen“ ist je nach Platz im Menü START."
+  ]
+ },
+ {
   "build": 176,
   "date": "12.12.2026",
   "title": "Fang mit dem Finger aussetzen, „Was ist neu“ unten",
@@ -190,14 +204,6 @@
   "details": [
    "KI: bis zu sechs Bilder je Anweisung – mehrere Fotos aus der Mediathek auf einmal wählen, mehrere Dateien oder nacheinander fotografieren. Jedes Bild lässt sich einzeln wieder entfernen.",
    "Neues App-Icon: Stift mit unrundem Kreis, passend zum Symbol auf der Startseite."
-  ]
- },
- {
-  "build": 155,
-  "date": "12.12.2026",
-  "title": "Obere Leiste passt wieder in eine Zeile",
-  "details": [
-   "ÄNDERN zeigt in der Leiste nur noch Abrunden; Fase steht im Menü ÄNDERN. Dadurch ist die letzte Rubrik ANSICHT wieder ganz sichtbar."
   ]
  }
 ]

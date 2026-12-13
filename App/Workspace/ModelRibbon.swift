@@ -105,6 +105,10 @@ enum ModelRibbon {
                               heading: "TEIL", featured: true, isActive: ws.sketch.isActive) { ws.startSketch() },
                 RibbonCommand(id: "start.ai", title: "Mit KI bauen", subtitle: "Beschreiben, Foto oder Maße – die KI konstruiert",
                               icon: "sparkles", heading: "TEIL", featured: true) { ws.showsAI = true },
+                // Build 177 (Kai: „oben neben der neuen Skizze, Konstruieren mit KI … Neue Freiform“)
+                RibbonCommand(id: "start.freeform", title: "Neue Freiform", subtitle: "Grundform einfügen und mit dem Stift formen",
+                              icon: "hand.draw", heading: "TEIL", featured: true,
+                              isActive: ws.tool == .meshSculpt) { ws.startFreeform() },
                 command(.assembly, "Baugruppe bewegen", "Gelenke mit Regler, Kollisionen", "gearshape.2",
                         heading: "BAUGRUPPE", featured: true, ws),
                 command(.joint, "Gelenk", "Zwei Teile drehbar oder verschiebbar verbinden", "link", heading: "BAUGRUPPE", ws),
