@@ -282,6 +282,8 @@ final class Workspace: ObservableObject {
     let mold = MoldSettings()
     /// Ändern › Netz bearbeiten (Pinsel, MeshSculpt.swift)
     let sculpt = MeshSculpt()
+    /// Build 180: Freiform mit Käfig (FormEditor.swift)
+    let form = FormEditor()
 
     @Published var tool: ModelTool = .select
     /// Schraube an eine ebene Zielfläche setzen; der nächste Flächentipp gehört der Platzierung.
@@ -305,6 +307,8 @@ final class Workspace: ObservableObject {
     @Published var displayMode: DisplayMode = .shaded {
         didSet {
             guard oldValue != displayMode else { return }
+            // Build 180: Nähte einer Freiform nur dort ausblenden, wo die Flächen deckend gezeichnet werden
+            model.hidesFormSeams = displayMode.isSolid
             // Build 167: „Drahtmodell leicht“ vernetzt keine Flächen
             model.edgesOnlyDisplay = displayMode == .lightWire
             if displayMode == .lightWire {
@@ -656,11 +660,9 @@ final class Workspace: ObservableObject {
 
     /// Build 79 (Kai): neue Skizze auf einer Standardebene, gleich mit dem Umriss der Körper (bodies = nur diese,
     /// nil = alle sichtbaren) – z. B. aus einer STL (SketchSilhouette.swift).
-    /// Build 177 (START › Neue Freiform): Formwerkzeug öffnen, Grundformen aufgeklappt
+    /// Build 180 (START › Neue Freiform): Freiform mit Käfig öffnen (FormEditor.swift)
     func startFreeform() {
-        startCommand(.meshSculpt)
-        if sculpt.mode == .recognize { sculpt.mode = .grab }
-        sculpt.showsShapes = true
+        startCommand(.form)
     }
 
     func startOutlineSketch(_ side: BasePlane, bodies: Set<Int>? = nil) {
@@ -1595,6 +1597,9 @@ final class Workspace: ObservableObject {
             constructTapped(kind, face: face, edge: edge, point: point)
         case .hole:
             holeTapped(face: face, point: point)
+        case .meshSculpt where form.isActive:
+            // Build 180: Freiform – Element des Käfigs wählen bzw. andere Freiform übernehmen
+            form.tapped(body: face?.body ?? edge?.body, point: point.map { SIMD3<Double>($0) }, model: model)
         case .meshSculpt:
             if sculpt.mode == .recognize {
                 // Build 73: Rundung bzw. Bohrung antippen (MeshRounds.swift)
@@ -2688,6 +2693,9 @@ final class Workspace: ObservableObject {
                 : "Weitere Stellen antippen · Bohrung erneut antippen entfernt sie"
         case .printCheck:
             return printBody == nil ? "Körper antippen, der gedruckt werden soll" : "Rot = Überhang, Orange = zu dünne Wand"
+        case .meshSculpt where form.isActive:
+            return form.body == nil ? "Grundform wählen oder eine Freiform antippen"
+                : "Mit dem Stift einen Punkt, eine Kante oder ein Viereck des Käfigs greifen und ziehen · ein Finger dreht die Ansicht"
         case .meshSculpt:
             return sculpt.body == nil ? "Körper antippen oder mit dem Stift darauf malen"
                 : "Stift ziehen formt das Netz, fester drücken verstärkt · ein Finger dreht die Ansicht"
@@ -2938,6 +2946,8 @@ extension Workspace {
     /// nächste Werkzeug (activate, Neue Skizze).
     func cancelCommand(keepSelection: Bool = false) {
         guard let cmd = command else { return }
+        // Build 180: Ein anderes Werkzeug schließt die Freiform – ihre Änderungen übernehmen statt verwerfen
+        if keepSelection, cmd.id == .form, form.isActive { form.finish(model: model) }
         commandDriver?.cancel(cmd, self)
         model.cancelPreview()
         if !keepSelection { model.resetSelection() }

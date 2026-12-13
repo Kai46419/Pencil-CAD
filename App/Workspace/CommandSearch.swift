@@ -175,8 +175,8 @@ extension Workspace {
                         systemImage: "scalemass", keywords: "stress belastung festigkeit kraft simulation fem last") { [weak self] in
                 self?.startCommand(.stress)
             },
-            CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Grundform einfügen und mit dem Stift formen",
-                        systemImage: "hand.draw", keywords: "freiform formen modellieren sculpt ton kneten ziehen drücken glätten skulptur") { [weak self] in
+            CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
+                        systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false
                 self?.startFreeform()
             },

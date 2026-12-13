@@ -15,10 +15,12 @@ extension ModelCommands {
             // KONSTRUIEREN / PRÜFEN (ConstructInspectCommands.swift)
             ConstructPlaneDriver.self, ConstructAxisDriver.self, ConstructPointDriver.self,
             MeasureDriver.self, SectionDriver.self, PrintCheckDriver.self, MeshSculptDriver.self,
+            // Build 180: Freiform (FormEditor.swift)
+            FormDriver.self,
         ]
         for driver in list { register(driver) }
         // Antippen über den bisherigen Weg (eigene Regeln je Werkzeug)
         legacyTapIDs.formUnion([.wrap, .imprint, .mold, .translate, .constructPlane, .constructAxis, .constructPoint,
-                                .measure, .printCheck, .meshSculpt])
+                                .measure, .printCheck, .meshSculpt, .form])
     }
 }

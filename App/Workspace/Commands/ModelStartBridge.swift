@@ -80,6 +80,7 @@ extension Workspace {
         case .mold: return .mold
         case .printCheck: return .printCheck
         case .meshSculpt: return .meshSculpt
+        case .form: return .meshSculpt
         case .extrude, .fillet, .chamfer, .pressPull, .deleteFace: return nil
         case .sheetFlange, .sheetPathFlange, .sheetHem, .sheetFold, .sheetPerforate, .sheetConvert, .sheetUnfold,
              .sheetRefold, .sheetFlatPattern, .sheetRules, .sheetRuleList, .sheetBaseFlange, .sheetEdgeFlange,

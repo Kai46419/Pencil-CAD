@@ -161,6 +161,8 @@ struct SnapshotBodyMeta: Codable, Hashable {
     /// Build 152: Teil-Kennung für Gelenke und Bewegung seither
     var partID: UUID? = nil
     var partMotion: [Double]? = nil
+    /// Build 180: Käfig der Freiform (FormCage.swift)
+    var form: FormCage? = nil
 }
 
 /// Fester Stand: full = alle Körper, sonst nur die geänderten (changed, in dieser Reihenfolge) und die neuen.
@@ -1897,7 +1899,7 @@ extension ModelStore {
                          negative: body.isNegative ? true : nil,
                          negativeGhostHidden: body.negativeGhostHidden ? true : nil,
                          negativeSettings: body.isNegative ? body.negativeSettings : nil, partID: body.partID,
-                         partMotion: body.partID == nil ? nil : body.partMotion.flatValues)
+                         partMotion: body.partID == nil ? nil : body.partMotion.flatValues, form: body.form)
     }
 
     private static func snapshotBody(_ shape: PCKShape, meta: SnapshotBodyMeta, number: Int) -> SceneBody {
@@ -1919,6 +1921,7 @@ extension ModelStore {
         body.negativeSettings = meta.negativeSettings
         body.partID = meta.partID
         if let motion = simd_double4x4(flatValues: meta.partMotion) { body.partMotion = motion }
+        body.form = meta.form
         return body.restoringComponent(meta.componentID, placement: meta.placement)
     }
 

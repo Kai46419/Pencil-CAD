@@ -132,6 +132,9 @@ struct SceneBody {
     var partID: UUID? = nil
     /// Starre Bewegung des Teils seit Vergabe der Kennung (Verschieben, Drehen, Gelenke)
     var partMotion: simd_double4x4 = matrix_identity_double4x4
+    /// Build 180: Käfig der Freiform, aus dem dieser Körper entstand (FormCage.swift) – damit lässt er sich
+    /// weiterformen. nil = kein Formkörper.
+    var form: FormCage? = nil
 
     var effectiveStandardPart: StandardPartSpec? {
         standardPart ?? StandardPartSpec.recognizedLegacyName(name)
@@ -326,6 +329,16 @@ final class ModelStore: ObservableObject {
         }
         guard diagonal.isFinite, diagonal > 300 else { return base }
         return base * diagonal / 300
+    }
+
+    /// Build 180: Nähte zwischen den Flächenstücken einer Freiform ausblenden (in schattierten Darstellungen; im
+    /// Drahtgitter und im Röntgenbild bleiben sie, sonst wäre der Körper dort unsichtbar)
+    var hidesFormSeams = true {
+        didSet {
+            guard oldValue != hidesFormSeams, bodies.contains(where: { $0.form != nil }) else { return }
+            remesh()
+            refreshHighlight()
+        }
     }
 
     /// Build 167: Darstellung „Drahtmodell leicht“ – nur Kanten, die Flächen werden nicht vernetzt
@@ -2583,7 +2596,7 @@ final class ModelStore: ObservableObject {
         for entry in entries {
             let index = entry.index
             let body = shown[index]
-            let bodyMesh = entry.mesh
+            var bodyMesh = entry.mesh
             let bytes = bodyMesh.vertices.count * MemoryLayout<Vertex>.stride
                 + bodyMesh.indices.count * MemoryLayout<UInt32>.stride
                 + bodyMesh.triangleFaces.count * MemoryLayout<FaceRef>.stride
@@ -2594,6 +2607,12 @@ final class ModelStore: ObservableObject {
                                                color: override ?? body.renderColor,
                                                placement: body.placementValues, level: entry.level, mesh: bodyMesh)
                 cacheBytes += bytes
+            }
+            // Build 180: Freiform – die Nähte zwischen ihren Flächenstücken nicht als Kanten zeichnen (glatter Körper);
+            // im Zwischenspeicher bleibt das Netz vollständig (Drahtgitter zeigt die Nähte)
+            if hidesFormSeams, let cage = body.form, cage.faceCount == body.shape.faceCount, bodyMesh.triangleCount > 0 {
+                bodyMesh.edges = []
+                bodyMesh.edgeRefs = []
             }
             if let motion = displayMotions[index] {
                 combined.append(bodyMesh.transformed(by: motion))
@@ -3211,6 +3230,8 @@ final class ModelStore: ObservableObject {
         /// Build 152: Teil-Kennung für Gelenke und Bewegung seither (16 Werte)
         var partID: UUID? = nil
         var partMotion: [Double]? = nil
+        /// Build 180: Käfig der Freiform; fehlt in älteren Projekten
+        var form: FormCage? = nil
     }
 
     private var jointsURL: URL? { folder?.appending(path: "joints.json") }
@@ -3267,6 +3288,7 @@ final class ModelStore: ObservableObject {
                 body.negativeSettings = meta.negativeSettings
                 body.partID = meta.partID
                 if let motion = simd_double4x4(flatValues: meta.partMotion) { body.partMotion = motion }
+                body.form = meta.form
                 return body
             }
             return SceneBody(shape: shape, name: "Körper \(index + 1)", color: SceneBody.defaultColor)
@@ -3374,7 +3396,7 @@ final class ModelStore: ObservableObject {
                          sheetMetal: $0.sheetMetal, standardPart: $0.standardPart, negative: $0.isNegative ? true : nil,
                          negativeGhostHidden: $0.negativeGhostHidden ? true : nil,
                          negativeSettings: $0.isNegative ? $0.negativeSettings : nil, partID: $0.partID,
-                         partMotion: $0.partID == nil ? nil : $0.partMotion.flatValues)
+                         partMotion: $0.partID == nil ? nil : $0.partMotion.flatValues, form: $0.form)
             }
             let metaData = try encoder.encode(metas)
             let stepFiles = PCKShape.stepAvailable && modelURL != nil && metaURL != nil

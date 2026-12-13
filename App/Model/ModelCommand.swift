@@ -51,6 +51,8 @@ enum ModelCommandID: String, CaseIterable {
     case constructPlane, constructAxis, constructPoint, measure, section
     // PencilCAD-eigene (M2)
     case wrap, imprint, offsetEdges, mold, printCheck, meshSculpt
+    // Build 180: Freiform mit Käfig (FormEditor.swift)
+    case form
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList

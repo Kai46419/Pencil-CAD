@@ -54,6 +54,8 @@
 #include <GeomAPI_ProjectPointOnCurve.hxx>
 #include <GeomAPI_ProjectPointOnSurf.hxx>
 #include <Geom_BezierCurve.hxx>
+#include <Geom_BezierSurface.hxx>
+#include <TColgp_Array2OfPnt.hxx>
 #include <BRepGProp_Face.hxx>
 #include <BRepLib_ToolTriangulatedShape.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
@@ -4512,6 +4514,43 @@ static NSArray<PCKShape *> *pckSewnLooseFaces(const TopoDS_Shape &shape) {
     return out;
 }
 
+// Build 180: Freiform – bikubische Bézierflächen zu einem Körper vernähen
++ (nullable PCKShape *)solidFromBezierPatches:(NSData *)points {
+    const size_t patchCount = points.length / (48 * sizeof(double));
+    if (patchCount < 1 || patchCount > 20000) return nil;
+    const double *xyz = static_cast<const double *>(points.bytes);
+    try {
+        BRep_Builder builder;
+        TopoDS_Compound compound;
+        builder.MakeCompound(compound);
+        size_t made = 0;
+        for (size_t k = 0; k < patchCount; ++k) {
+            try {
+                TColgp_Array2OfPnt poles(1, 4, 1, 4);
+                for (int v = 0; v < 4; ++v) {
+                    for (int u = 0; u < 4; ++u) {
+                        const double *p = xyz + 3 * (16 * k + 4 * v + u);
+                        poles.SetValue(u + 1, v + 1, gp_Pnt(p[0], p[1], p[2]));
+                    }
+                }
+                Handle(Geom_BezierSurface) surface = new Geom_BezierSurface(poles);
+                BRepBuilderAPI_MakeFace makeFace(surface, 1e-7);
+                if (!makeFace.IsDone()) continue;
+                builder.Add(compound, makeFace.Face());
+                ++made;
+            } catch (...) {
+                continue;
+            }
+        }
+        if (made != patchCount) return nil;
+        NSArray<PCKShape *> *parts = pckSewnLooseFaces(compound);
+        if (parts.count != 1) return nil;
+        return parts.firstObject;
+    } catch (...) {
+        return nil;
+    }
+}
+
 + (nullable NSArray<PCKShape *> *)shapesFromSTEPFile:(NSString *)path {
 #if PCK_HAS_STEP
     std::unique_lock<std::recursive_timed_mutex> stepLock(pckSTEPMutex(), std::defer_lock);
@@ -5065,6 +5104,10 @@ static NSArray<PCKShape *> *pckSewnLooseFaces(const TopoDS_Shape &shape) {
 
 
 + (nullable PCKShape *)solidFromMeshPoints:(NSData *)points triangles:(NSData *)triangles tolerance:(double)tolerance {
+    return nil;
+}
+
++ (nullable PCKShape *)solidFromBezierPatches:(NSData *)points {
     return nil;
 }
 

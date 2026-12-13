@@ -1,5 +1,20 @@
 [
  {
+  "build": 180,
+  "date": "13.12.2026",
+  "title": "Freiform neu: glatte Körper am Käfig formen – exakte Flächen statt Dreiecke",
+  "details": [
+   "Das Kneten mit Pinseln aus Build 177 ist wieder entfernt (es erzeugte Dreiecke). „Netz bearbeiten“ für STL/3MF ist wieder wie vorher.",
+   "START › Neue Freiform: Grundform wählen (Kugel, Mandel, Scheibe, Quader, Zylinder, Ring). Um den glatten Körper liegt ein Käfig aus Vierecken – wie in der Form-Umgebung von Fusion.",
+   "Mit dem Stift einen Punkt, eine Kante oder ein Viereck des Käfigs greifen und ziehen, der Körper folgt weich. Richtung: Frei, X, Y, Z oder Senkrecht. Ein Finger dreht die Ansicht, Antippen wählt.",
+   "Werkzeuge: Herausziehen und Eindrücken (neuer Abschnitt aus einem Viereck), Feiner (mehr Punkte für Details), Größer/Kleiner, Spiegeln (beide Seiten zugleich), Schritt zurück.",
+   "OK rechnet daraus einen normalen Körper aus exakten Flächen. Er liegt in den Ebenen unter „Freiformen“ und lässt sich später wieder antippen und weiterformen – solange er nicht gebohrt, gerundet oder verschmolzen wurde.",
+   "Einsetzen: als eigenes Teil lassen oder in der Karte „Mit Körper verschmelzen“.",
+   "Die KI kann Freiformen ebenfalls anlegen und verformen.",
+   "Noch nicht dabei: eigener Umriss aus einer Skizze als Startform, zusätzliche Kanten in den Käfig einfügen, scharfe Kanten, Auswahl drehen."
+  ]
+ },
+ {
   "build": 179,
   "date": "13.12.2026",
   "title": "Text: mehr Werkzeuge wie in Illustrator",
@@ -196,18 +211,6 @@
    "Solange das KI-Fenster offen ist, ist das Raster ausgeblendet. Der Raster-Knopf im Fenster blendet es wieder ein; die Wahl bleibt gespeichert.",
    "Schlägt eine Anweisung fehl (z. B. kein Internet), gibt es „Erneut senden“ – mit denselben Bildern. Ist schon etwas gebaut, heißt der Knopf „Weitermachen“.",
    "Unter jeder fertigen Anweisung stehen die Kennzahlen: Schritte, Fehlversuche, Dauer und geschätzte Kosten."
-  ]
- },
- {
-  "build": 158,
-  "date": "12.12.2026",
-  "title": "KI: Modell wählen mit Kostenvergleich, Gespräch bleibt erhalten",
-  "details": [
-   "Oben im KI-Fenster steht jetzt das Modell (z. B. „Sonnet“). Antippen wechselt zwischen Haiku, Sonnet, Opus und – neu – Fable 5.2, dem stärksten Modell.",
-   "Jede Zeile nennt die ungefähren Mehrkosten gegenüber Sonnet: Haiku ein Bruchteil, Opus etwa das Doppelte, Fable etwa das Vierfache.",
-   "Die Kostenanzeige rechnet mit dem Preis des gewählten Modells. Ist ein Modell mit deinem Schlüssel nicht verfügbar, sagt die App das und du wählst ein anderes.",
-   "Das Gespräch mit der KI gehört jetzt zum Projekt: Es bleibt stehen, wenn du das KI-Fenster schließt (eine laufende Anweisung baut weiter), und wird mit dem Projekt gespeichert.",
-   "App mitten im Bauen beendet? Nach dem Neustart steht der Verlauf wieder da, die Anweisung ist als unterbrochen markiert, und „Weitermachen“ setzt sie fort. Von selbst läuft nichts weiter, damit keine Kosten ohne dein Zutun entstehen."
   ]
  }
 ]

@@ -407,6 +407,11 @@ typedef NS_ENUM(NSInteger, PCKBlendOverflow)   { PCKBlendOverflowAutomatic = 0, 
 /// nil bei Fehler oder ohne Kernel.
 + (nullable PCKShape *)solidFromMeshPoints:(NSData *)points triangles:(NSData *)triangles tolerance:(double)tolerance
     NS_SWIFT_NAME(solid(meshPoints:triangles:tolerance:));
+/// Build 180 (Freiform mit exakten Flächen, FormCage.swift): Körper aus bikubischen Bézierflächen. points = Float64,
+/// je Fläche 16 Kontrollpunkte × (x, y, z), Reihenfolge u + 4·v. Die Flächen müssen lückenlos aneinanderstoßen;
+/// sie werden vernäht, eine geschlossene Schale wird ein Volumenkörper. nil bei Fehler, ohne Kernel oder wenn
+/// dabei nicht genau ein Körper entsteht.
++ (nullable PCKShape *)solidFromBezierPatches:(NSData *)points NS_SWIFT_NAME(solid(bezierPatches:));
 /// YES, wenn der Körper nur aus geschlossenen Volumen besteht (z. B. nach einem Netzimport).
 @property (nonatomic, readonly) BOOL isClosedSolid;
 

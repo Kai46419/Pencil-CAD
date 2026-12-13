@@ -172,8 +172,8 @@ extension AIAgent {
             model.removeJoint(model.joints[index].id)
             return ok("Gelenk „\(name)“ gelöscht", "noch \(model.joints.count) Gelenke")
         default:
-            // Build 177: Freiform (AIAssistantFreeform.swift)
-            return runFreeform(call)
+            // Build 180: Freiform mit Käfig (AIAssistantForm.swift)
+            return runForm(call)
         }
     }
 }

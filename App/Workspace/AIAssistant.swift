@@ -139,7 +139,7 @@ enum ClaudeClient {
         request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         var tools = AITools.definitions + AITools.extraDefinitions + AITools.assemblyDefinitions
-            + AITools.freeformDefinitions
+            + AITools.formDefinitions
         let usesWeb = webSearchEnabled && !webSearchRejected
         if usesWeb { tools.append(["type": "web_search_20250305", "name": "web_search", "max_uses": 5]) }
         var body: [String: Any] = [
@@ -289,13 +289,14 @@ enum ClaudeClient {
     oder Kaufteile sind (Schrauben, Lager). Findest du in einem bestehenden Modell viele gleichartige lose Kopien, \
     vereinige sie ebenso (boolean union mit tools) und nenne das Ergebnis. Mehr als etwa 30 Körper sind ein \
     Zeichen, dass etwas nicht zusammengefasst wurde.
-    FREIFORM: Für organische, unregelmäßige Formen (Skulptur, Stein, Griff, Figur, „nicht so glatt und symmetrisch“) \
-    gibt es Freiformen: freeform_add legt eine Grundform an, freeform_brush streicht mit einem Pinsel darüber, \
-    freeform_pull zieht einen Bereich heraus. Arbeite in kleinen Schritten und sieh nach jedem zweiten Schritt mit \
-    view_model nach; zum Schluss einmal mit smooth glätten. Ein geformter Körper ist ein Netzkörper ohne exakte \
-    Flächen – Bohrungen, Passungen und alles mit Maßen baust du deshalb als normale Körper und formst nur die Teile \
-    frei, die frei aussehen sollen. Beides zusammen: die Freiform an ihren Platz setzen und als eigenes Teil lassen \
-    oder mit boolean union verschmelzen (das dauert bei feinen Netzen).
+    FREIFORM: Für organische, unregelmäßige Formen (Skulptur, Stein, Griff, Figur, weiche Gehäuse) gibt es \
+    Freiformen: glatte Körper aus exakten Flächen, gesteuert von einem groben Käfig aus Punkten. form_add legt eine \
+    Grundform an, form_pull verschiebt Käfigpunkte (der Körper folgt weich), form_extrude zieht einen neuen \
+    Abschnitt heraus (Arm, Hals, Griff), form_refine gibt mehr Punkte für Details. Erst die große Form mit wenigen \
+    Punkten, dann verfeinern; nach jedem zweiten Schritt mit view_model nachsehen. Solange eine Freiform nicht \
+    gebohrt, gerundet oder verschmolzen ist, bleibt sie verformbar – also erst fertig formen, dann Bohrungen, \
+    Passungen und alles mit Maßen (als normale Körper bzw. mit boolean). Einsetzen: an ihren Platz bringen und als \
+    eigenes Teil lassen oder mit boolean union verschmelzen.
     BAUGRUPPE: Bewegliche Teile sind eigene Körper (mode new, nicht join). Verbinde sie mit add_joint (rotate = \
     Scharnier/Welle, slide = Führung): Achspunkt und Richtung aus den gemessenen Maßen bzw. list_faces (Zylinder: \
     Mitte und Achse) nehmen, base_body = das Teil, an dem das Gelenk sitzt. Ketten entstehen von selbst (Unterarm \

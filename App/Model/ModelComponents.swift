@@ -52,6 +52,11 @@ extension SceneBody {
         if partID != nil { body.partMotion = motion * partMotion }
         // Gewinde (ThreadNotes.swift) bewegen sich mit
         if let threads { body.threads = threads.map { $0.moved(by: motion) } }
+        // Build 180: der Käfig einer Freiform wandert mit (FormCage.swift)
+        if var cage = form {
+            cage.move(by: motion)
+            body.form = cage
+        }
         return body
     }
 
