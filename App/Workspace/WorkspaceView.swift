@@ -324,6 +324,10 @@ private struct WorkspaceContent: View {
             importsImages = true
             isImporting = true
         }
+        .fullScreenCover(isPresented: $workspace.showsFontSites) {
+            FontSitesView(close: { workspace.showsFontSites = false })
+                .appTheme()
+        }
         .fullScreenCover(isPresented: $workspace.showsPartCatalog) {
             PartCatalogView(model: model) { workspace.showsPartCatalog = false }
         }

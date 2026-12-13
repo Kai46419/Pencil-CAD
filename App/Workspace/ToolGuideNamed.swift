@@ -259,6 +259,9 @@ extension ToolGuides {
             return n("insImageFile", "Bild oder PDF aus Dateien wählen", "Kalibrieren: zwei Punkte, echtes Maß", "Darauf nachkonstruieren")
         case "insert.camera":
             return n("insCamera", "Teil oder Skizze fotografieren", "Kalibrieren: zwei Punkte, echtes Maß", "Das Foto liegt als Vorlage im Modell")
+        case "insert.fonts":
+            return n("insFonts", "Schriftseite wählen, z. B. DaFont", "Schrift antippen und herunterladen",
+                     "Sie steht im Textwerkzeug unter „Eigene Schriften“")
         case "insert.project":
             return n("insProject", "Anderes Projekt wählen", "Seine Körper werden kopiert", "Hier verschieben und weiterbauen")
         case "insert.variable":
@@ -1513,6 +1516,20 @@ extension GuideDrawing {
             path3(ring(V(46, 20, 6), 5, n: 20), closed: true, color: blue, width: 2, opacity: holes * f)
             pill("✦ baut …", at: sp(0.78, 0.18), opacity: e(0.24, 0.3) * (1 - e(0.74, 0.8)) * f)
             pill("60 × 40 × 36 ✓", at: sp(0.76, 0.18), color: Color.green, opacity: e(0.78, 0.84) * f)
+        case "insFonts":
+            // Seite mit Schriften: eine antippen, sie landet in der Schriftliste
+            srect(sr(0.08, 0.14, 0.84, 0.6), fill: Color.secondary.opacity(0.08), stroke: line, radius: 10, opacity: f)
+            let samples = ["Aa", "Bb", "Cc"]
+            for k in 0..<3 {
+                let rect = sr(0.14 + Double(k) * 0.26, 0.26, 0.2, 0.28)
+                let on = k == 1 ? e(0.3, 0.38) : 0
+                srect(rect, fill: blue.opacity(0.08 + 0.5 * on), stroke: on > 0.4 ? blue : line, radius: 8, opacity: f)
+                text(samples[k], at: CGPoint(x: Double(rect.midX), y: Double(rect.midY)), size: 20, weight: .bold,
+                     color: on > 0.5 ? Color.white : Color.primary, opacity: f)
+            }
+            penScreen(sp(0.5, 0.4), tapAt: 0.3)
+            pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
+            pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
         case "startFreeform":
             // Kugel aus Ringen: der Stift zieht eine Beule heraus, die Symmetrie formt sie gespiegelt mit
             let pull = e(0.22, 0.56)

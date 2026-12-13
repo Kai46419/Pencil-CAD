@@ -485,6 +485,8 @@ final class Workspace: ObservableObject {
     @Published var explodeActive = false
     /// Build 123: Teilekatalog (McMaster-Carr, TraceParts, PARTcommunity) – PartCatalog.swift
     @Published var showsPartCatalog = false
+    /// Build 178: Schriften von Schriftseiten bzw. aus „Dateien“ hinzufügen (FontLibrary.swift)
+    @Published var showsFontSites = false
     /// Build 128: Kamera schaut schräg auf die offene Skizze (zeigt „Normal zu Skizze“)
     @Published var sketchViewTilted = false
     /// Build 149 (Kai): 3D-Ansicht im Skizzenmodus wie in Fusion/Shapr3D – ein Finger dreht die Ansicht, der

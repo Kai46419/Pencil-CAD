@@ -1,5 +1,16 @@
 [
  {
+  "build": 178,
+  "date": "13.12.2026",
+  "title": "Eigene Schriften von Schriftseiten",
+  "details": [
+   "Einfügen › „Schriften“ und im Textwerkzeug „Schriften hinzufügen …“: Schriftseiten öffnen sich in der App (DaFont, Google Fonts, Font Squirrel, 1001 Fonts). Eine heruntergeladene Schrift (TTF, OTF, auch in einer ZIP) landet automatisch in der Schriftliste unter „Eigene Schriften“.",
+   "Eigene Seiten lassen sich mit „Seite hinzufügen“ ergänzen und wieder entfernen.",
+   "„Aus Dateien“ übernimmt Schriftdateien, die schon auf dem iPad liegen. Unter „Eigene“ lassen sich Schriften wieder entfernen.",
+   "Die Schriften bleiben in der App gespeichert; Texte in Projekten finden sie beim nächsten Öffnen wieder."
+  ]
+ },
+ {
   "build": 177,
   "date": "13.12.2026",
   "title": "Freiform: ziehen, drücken, glätten",
@@ -195,15 +206,6 @@
    "Hinter dem Token-Verbrauch im Protokoll steht jetzt der geschätzte Betrag in Dollar.",
    "Oben im KI-Fenster läuft die Summe mit („bisher ≈ …“). In den KI-Einstellungen lässt sich der Zähler zurücksetzen.",
    "Es ist eine Schätzung nach Listenpreis, ohne Websuche – maßgeblich ist die Abrechnung in der Claude Console."
-  ]
- },
- {
-  "build": 156,
-  "date": "12.12.2026",
-  "title": "Mehrere Bilder für die KI, neues App-Icon",
-  "details": [
-   "KI: bis zu sechs Bilder je Anweisung – mehrere Fotos aus der Mediathek auf einmal wählen, mehrere Dateien oder nacheinander fotografieren. Jedes Bild lässt sich einzeln wieder entfernen.",
-   "Neues App-Icon: Stift mit unrundem Kreis, passend zum Symbol auf der Startseite."
   ]
  }
 ]

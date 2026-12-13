@@ -15,6 +15,8 @@ struct PencilCADApp: App {
         SecItemDelete(query as CFDictionary)
         // Build 162: Absturz-Diagnose (Diagnose/CrashLog.swift)
         CrashLog.start()
+        // Build 178: eigene Schriften anmelden, bevor ein Projekt seine Texte lädt
+        FontLibrary.registerAll()
     }
 
     var body: some Scene {

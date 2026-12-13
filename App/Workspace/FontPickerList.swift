@@ -30,6 +30,8 @@ enum FontCatalog {
     /// Anzeigename: für die bewährten Schriften der deutsche Titel, sonst der Name der Schrift selbst.
     static func title(for name: String) -> String {
         if let font = SketchText.fonts.first(where: { $0.name == name }) { return font.title }
+        // Build 178: eigene Schriften (FontLibrary.swift)
+        if let font = FontLibrary.fonts.first(where: { $0.name == name }) { return font.title }
         if let font = installed.first(where: { $0.name == name }) { return font.title }
         return name
     }
@@ -126,11 +128,34 @@ struct FontPickerList: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var recent: [String] = FontCatalog.recentNames()
+    /// Build 178: eigene Schriften (von Schriftseiten oder aus „Dateien“) und das Fenster zum Hinzufügen
+    @State private var own: [SketchText.Font] = FontLibrary.fonts
+    @State private var showsSites = false
 
     var body: some View {
         VStack(spacing: 0) {
             searchField
                 .padding(10)
+            Button {
+                showsSites = true
+            } label: {
+                Label("Schriften hinzufügen …", systemImage: "plus.circle")
+                    .font(.callout.weight(.semibold))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Color.accentColor)
+            .fullScreenCover(isPresented: $showsSites, onDismiss: { own = FontLibrary.fonts }) {
+                FontSitesView(onAdded: { name in
+                    own = FontLibrary.fonts
+                    selection = name
+                    recent = FontCatalog.recentNames()
+                }, close: { showsSites = false })
+                .appTheme()
+            }
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {
@@ -174,10 +199,13 @@ struct FontPickerList: View {
             if !recentFonts.isEmpty {
                 section("Zuletzt benutzt", recentFonts, idPrefix: "recent:")
             }
+            if !own.isEmpty {
+                section("Eigene Schriften", own, idPrefix: "own:")
+            }
             section("Bewährt", SketchText.fonts, idPrefix: "")
-            section("Alle Schriften", FontCatalog.installed, idPrefix: "")
+            section("Alle Schriften", systemFonts, idPrefix: "")
         } else {
-            let hits = matches(SketchText.fonts) + matches(FontCatalog.installed)
+            let hits = matches(own) + matches(SketchText.fonts) + matches(systemFonts)
             if hits.isEmpty {
                 Text("Keine Schrift gefunden")
                     .font(.footnote)
@@ -187,6 +215,13 @@ struct FontPickerList: View {
                 section("Treffer", hits, idPrefix: "")
             }
         }
+    }
+
+    /// Schriften des iPads ohne die eigenen (die stehen in ihrem eigenen Abschnitt)
+    private var systemFonts: [SketchText.Font] {
+        guard !own.isEmpty else { return FontCatalog.installed }
+        let names = Set(own.map(\.name))
+        return FontCatalog.installed.filter { !names.contains($0.name) }
     }
 
     private func matches(_ fonts: [SketchText.Font]) -> [SketchText.Font] {

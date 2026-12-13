@@ -268,6 +268,9 @@ enum ModelRibbon {
                           isActive: ws.tool == .part(.standard)) { ws.activate(.part(.standard)) },
             RibbonCommand(id: "insert.catalog", title: "Teilekatalog", subtitle: "McMaster-Carr, TraceParts …",
                           icon: "books.vertical", heading: "TEILE", featured: true) { ws.showsPartCatalog = true },
+            // Build 178 (Kai): Schriften von DaFont und anderen Seiten für das Textwerkzeug
+            RibbonCommand(id: "insert.fonts", title: "Schriften", subtitle: "DaFont, Google Fonts, eigene Seiten",
+                          icon: "textformat", heading: "TEILE") { ws.showsFontSites = true },
             RibbonCommand(id: "insert.template", title: "Vorlagen", subtitle: "Gehäuse, Stirnrad",
                           icon: PartTool.template.systemImage, heading: "TEILE",
                           isActive: ws.tool == .part(.template)) { ws.activate(.part(.template)) },
