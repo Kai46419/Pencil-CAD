@@ -996,6 +996,181 @@ final class FormEditor: ObservableObject {
         afterEdit(model: model)
     }
 
+    // MARK: Build 183 – weitere Werkzeuge (nach Fusion Form, Rhino SubD, Alias)
+
+    /// Kantenschleife einfügen: quer durch die gewählte Kante und alle Kanten des Rings daneben
+    func insertLoop(model: ModelStore) {
+        dropIfInvalid(model: model)
+        guard strokeTouch == nil, var shaped = cage else { return }
+        guard pick == .edges, selectedEdges.count == 1, let key = selectedEdges.first else {
+            model.message = "Schleife einfügen: oben „Kanten“ wählen und genau eine Kante antippen – quer durch sie und "
+                + "alle Kanten daneben läuft dann eine neue Kantenschleife um den Körper."
+            return
+        }
+        let before = shaped
+        guard var loop = shaped.insertLoop(across: key) else {
+            model.message = "Schleife einfügen ging an dieser Kante nicht."
+            return
+        }
+        if let axis = symmetry.axis {
+            // Spiegelbild der Kante: liegt es in einem anderen Ring, bekommt auch der eine Schleife
+            let tolerance = max(before.averageEdge * 0.02, 1e-6)
+            let ends = FormCage.edgeEnds(key)
+            if let a = before.mirrorTwin(of: ends.0, axis: axis, center: symmetryCenter, tolerance: tolerance),
+               let b = before.mirrorTwin(of: ends.1, axis: axis, center: symmetryCenter, tolerance: tolerance), a != b {
+                let twinKey = FormCage.edgeKey(a, b)
+                if twinKey != key, shaped.topology().edgeFaces[twinKey] != nil,
+                   let second = shaped.insertLoop(across: twinKey) {
+                    loop.formUnion(second)
+                }
+            }
+        }
+        guard shaped.faces.count <= Self.maxFaces else {
+            model.message = "Schleife einfügen: Der Käfig würde mit \(shaped.faces.count) Flächen zu schwer."
+            return
+        }
+        undoStack.append(before)
+        canUndo = true
+        cage = shaped
+        selectedEdges = loop
+        note = "Kantenschleife eingefügt und gewählt – jetzt ziehen oder mit Größer/Kleiner verändern."
+        afterEdit(model: model)
+    }
+
+    /// Spiegelbilder der Vierecke (nil = nicht alle haben eines)
+    private func mirrorFaces(_ chosen: Set<Int>, in shaped: FormCage, axis: Int) -> Set<Int>? {
+        let tolerance = max(shaped.averageEdge * 0.02, 1e-6)
+        var result = Set<Int>()
+        for index in chosen {
+            var corners = Set<Int>()
+            for point in shaped.faces[index] {
+                if let twin = shaped.mirrorTwin(of: point, axis: axis, center: symmetryCenter, tolerance: tolerance) {
+                    corners.insert(twin)
+                }
+            }
+            guard corners.count == 4, let partner = shaped.face(with: corners) else { return nil }
+            result.insert(partner)
+        }
+        return result
+    }
+
+    /// Gewählte Vierecke einrücken: in jedem entsteht ein kleineres, das gewählt bleibt
+    func inset(model: ModelStore) {
+        dropIfInvalid(model: model)
+        guard strokeTouch == nil, var shaped = cage else { return }
+        var chosen = selectedFaces.filter { shaped.faces.indices.contains($0) }
+        guard pick == .faces, !chosen.isEmpty else {
+            model.message = "Einrücken: oben „Flächen“ wählen und ein oder mehrere Vierecke antippen."
+            return
+        }
+        if let axis = symmetry.axis, let mirrored = mirrorFaces(chosen, in: shaped, axis: axis) {
+            chosen.formUnion(mirrored)
+        }
+        guard shaped.faces.count + chosen.count * 4 <= Self.maxFaces else {
+            model.message = "Einrücken: Der Käfig hat schon \(shaped.faces.count) Flächen – mehr werden zu schwer."
+            return
+        }
+        let before = shaped
+        guard shaped.inset(chosen, factor: 0.6) else { return }
+        undoStack.append(before)
+        canUndo = true
+        cage = shaped
+        note = "Eingerückt – die kleinen Vierecke sind gewählt: jetzt herausziehen, eindrücken oder ziehen."
+        afterEdit(model: model)
+    }
+
+    /// Auswahl (ohne Auswahl: alles) Punkt für Punkt neu legen; mit Spiegeln folgt die andere Seite.
+    /// target liefert zu (Punktnummer, Mitte der Auswahl, bisherige Lagen) die neue Lage.
+    private func reshape(model: ModelStore,
+                         _ target: (_ index: Int, _ middle: SIMD3<Double>, _ start: [SIMD3<Double>]) -> SIMD3<Double>) {
+        dropIfInvalid(model: model)
+        guard strokeTouch == nil, var shaped = cage else { return }
+        var chosen = selectionPoints(shaped)
+        if chosen.isEmpty { chosen = Set(shaped.points.indices) }
+        guard !chosen.isEmpty else { return }
+        var sum = SIMD3<Double>(repeating: 0)
+        for index in chosen { sum += shaped.points[index] }
+        let middle: SIMD3<Double> = sum / Double(chosen.count)
+        let side: Double = symmetry.axis.map { middle[$0] - symmetryCenter[$0] } ?? 0
+        let list = movers(chosen, cage: shaped, side: side)
+        let start = shaped.points
+        pushUndo()
+        let axis = symmetry.axis
+        for mover in list {
+            var moved = target(mover.index, middle, start)
+            if let axis, mover.twin == mover.index { moved[axis] = start[mover.index][axis] }
+            shaped.points[mover.index] = moved
+            if let axis, let twin = mover.twin, twin != mover.index {
+                var mirrored = moved
+                mirrored[axis] = 2 * symmetryCenter[axis] - moved[axis]
+                shaped.points[twin] = mirrored
+            }
+        }
+        cage = shaped
+        afterEdit(model: model)
+    }
+
+    /// Achse aus der Einstellung „Richtung“ (Frei = Z, Senkrecht = quer zur Auswahl)
+    private func settingAxis(_ shaped: FormCage) -> SIMD3<Double> {
+        switch direction {
+        case .x: return SIMD3<Double>(1, 0, 0)
+        case .y: return SIMD3<Double>(0, 1, 0)
+        case .z, .free: return SIMD3<Double>(0, 0, 1)
+        case .normal: return normal(of: selectionPoints(shaped), in: shaped) ?? SIMD3<Double>(0, 0, 1)
+        }
+    }
+
+    /// Auswahl (ohne Auswahl: alles) um ihre Mitte drehen; die Achse folgt der Einstellung „Richtung“
+    func rotate(by degrees: Double, model: ModelStore) {
+        guard let shaped = cage else { return }
+        let axis = settingAxis(shaped)
+        let rotation = simd_quatd(angle: degrees * Double.pi / 180, axis: axis)
+        reshape(model: model) { index, middle, start in
+            let arm: SIMD3<Double> = start[index] - middle
+            return middle + rotation.act(arm)
+        }
+        let name = direction == .free ? "Z" : direction.rawValue
+        note = "Gedreht um \(Int(abs(degrees)))° um die Achse „\(name)“ – die Achse stellst du unter „Richtung“ ein."
+    }
+
+    /// Auswahl in eine Ebene drücken: quer zur Achse aus „Richtung“ (Frei/Senkrecht = quer zur Auswahl)
+    func flatten(model: ModelStore) {
+        guard let shaped = cage else { return }
+        let chosen = selectionPoints(shaped)
+        guard chosen.count >= 3 else {
+            model.message = "Abflachen: mindestens drei Punkte wählen (z. B. mehrere Vierecke)."
+            return
+        }
+        var across = settingAxis(shaped)
+        if direction == .free, let own = normal(of: chosen, in: shaped) { across = own }
+        reshape(model: model) { index, middle, start in
+            let arm: SIMD3<Double> = start[index] - middle
+            return start[index] - across * simd_dot(arm, across)
+        }
+        note = "Abgeflacht: die Auswahl liegt jetzt in einer Ebene."
+    }
+
+    /// Auswahl (ohne Auswahl: alles) glätten: jeder Punkt rückt halb zur Mitte seiner Nachbarn
+    func smooth(model: ModelStore) {
+        guard let shaped = cage else { return }
+        var around = [[Int]](repeating: [], count: shaped.points.count)
+        for key in shaped.edgeKeys {
+            let ends = FormCage.edgeEnds(key)
+            around[ends.0].append(ends.1)
+            around[ends.1].append(ends.0)
+        }
+        reshape(model: model) { index, _, start in
+            let list = around[index]
+            guard !list.isEmpty else { return start[index] }
+            var sum = SIMD3<Double>(repeating: 0)
+            for neighbor in list { sum += start[neighbor] }
+            let average: SIMD3<Double> = sum / Double(list.count)
+            let step: SIMD3<Double> = average - start[index]
+            return start[index] + step * 0.5
+        }
+        note = "Geglättet."
+    }
+
     /// Auswahl (ohne Auswahl: alles) um ihre Mitte vergrößern bzw. verkleinern
     func scale(by factor: Double, model: ModelStore) {
         dropIfInvalid(model: model)
@@ -1369,22 +1544,61 @@ struct FormCard: View {
     // MARK: Werkzeuge
 
     private var toolSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            toolHeading("Käfig")
+            cageTools
+            toolHeading("Flächen")
+            faceTools
+            toolHeading("Auswahl verändern")
+            changeTools
+        }
+    }
+
+    private func toolHeading(_ title: String) -> some View {
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Color.secondary)
+    }
+
+    private var cageTools: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], alignment: .leading, spacing: 8) {
+            gridButton("Feiner", "square.grid.3x3") { form.refine(model: model) }
+                .hoverTip("Feiner", "Teilt jedes Viereck des Käfigs in vier: die Form bleibt gleich, es gibt mehr Punkte für Details.")
+            gridButton("Gröber", "square.grid.2x2") { form.coarsen(model: model) }
+                .hoverTip("Gröber", "Macht „Feiner“ rückgängig: je vier Vierecke werden wieder eines. Feine Details gehen dabei verloren.")
+            gridButton("Schleife einfügen", "rectangle.split.2x1") { form.insertLoop(model: model) }
+                .hoverTip("Schleife einfügen", "Kanten wählen, eine Kante antippen: quer durch sie läuft eine neue Kantenschleife um den Körper – mehr Punkte nur an dieser Stelle.")
+            gridButton("Schritt zurück", "arrow.uturn.backward") { form.undo(model: model) }
+                .disabled(!form.canUndo)
+                .hoverTip("Schritt zurück", "Nimmt den letzten Formschritt zurück (bis zu 40).")
+        }
+    }
+
+    private var faceTools: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], alignment: .leading, spacing: 8) {
             gridButton("Herausziehen", "arrow.up.square") { form.extrude(sign: 1, model: model) }
                 .hoverTip("Herausziehen", "Die gewählten Vierecke wachsen als neuer Abschnitt heraus (Arm, Beule, Griff) – danach weiterziehen.")
             gridButton("Eindrücken", "arrow.down.square") { form.extrude(sign: -1, model: model) }
                 .hoverTip("Eindrücken", "Wie Herausziehen, aber nach innen (Mulde).")
-            gridButton("Feiner", "square.grid.3x3") { form.refine(model: model) }
-                .hoverTip("Feiner", "Teilt jedes Viereck des Käfigs in vier: die Form bleibt gleich, es gibt mehr Punkte für Details.")
-            gridButton("Gröber", "square.grid.2x2") { form.coarsen(model: model) }
-                .hoverTip("Gröber", "Macht „Feiner“ rückgängig: je vier Vierecke werden wieder eines. Feine Details gehen dabei verloren.")
+            gridButton("Einrücken", "square.on.square.dashed") { form.inset(model: model) }
+                .hoverTip("Einrücken", "In jedem gewählten Viereck entsteht ein kleineres – z. B. als Ansatz für einen Zapfen oder eine Mulde.")
+        }
+    }
+
+    private var changeTools: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], alignment: .leading, spacing: 8) {
             gridButton("Größer", "plus.magnifyingglass") { form.scale(by: 1.1, model: model) }
                 .hoverTip("Größer", "Vergrößert die Auswahl um 10 % um ihre Mitte (ohne Auswahl: die ganze Form).")
             gridButton("Kleiner", "minus.magnifyingglass") { form.scale(by: 1 / 1.1, model: model) }
                 .hoverTip("Kleiner", "Verkleinert die Auswahl um ihre Mitte (ohne Auswahl: die ganze Form).")
-            gridButton("Schritt zurück", "arrow.uturn.backward") { form.undo(model: model) }
-                .disabled(!form.canUndo)
-                .hoverTip("Schritt zurück", "Nimmt den letzten Formschritt zurück (bis zu 40).")
+            gridButton("Drehen +15°", "arrow.counterclockwise") { form.rotate(by: 15, model: model) }
+                .hoverTip("Drehen", "Dreht die Auswahl um ihre Mitte. Die Achse folgt der Einstellung „Richtung“ (Frei = Z).")
+            gridButton("Drehen −15°", "arrow.clockwise") { form.rotate(by: -15, model: model) }
+                .hoverTip("Drehen", "Dreht die Auswahl um ihre Mitte in die andere Richtung.")
+            gridButton("Abflachen", "square.3.layers.3d.down.right") { form.flatten(model: model) }
+                .hoverTip("Abflachen", "Drückt die Auswahl in eine Ebene – quer zur Achse aus „Richtung“ (Frei/Senkrecht = quer zur Auswahl).")
+            gridButton("Glätten", "wand.and.stars") { form.smooth(model: model) }
+                .hoverTip("Glätten", "Beruhigt die Auswahl: jeder Punkt rückt halb zur Mitte seiner Nachbarn (ohne Auswahl: die ganze Form).")
         }
     }
 

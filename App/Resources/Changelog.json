@@ -1,5 +1,17 @@
 [
  {
+  "build": 183,
+  "date": "13.12.2026",
+  "title": "Freiform: Schleife einfügen, Einrücken, Drehen, Abflachen, Glätten",
+  "details": [
+   "Schleife einfügen: „Kanten“ wählen, eine Kante antippen – quer durch sie läuft eine neue Kantenschleife um den Körper. Mehr Punkte nur an dieser Stelle, ohne alles feiner zu machen.",
+   "Einrücken: in jedem gewählten Viereck entsteht ein kleineres – als Ansatz für Zapfen oder Mulden.",
+   "Drehen ±15°, Abflachen und Glätten für die Auswahl (ohne Auswahl: die ganze Form). Die Achse folgt der Einstellung „Richtung“.",
+   "Ist eine Freiform gewählt, steht oben in der Rubrik AUSWAHL als erste Kachel „Freiform weiterformen“.",
+   "Die Werkzeuge der Karte sind jetzt nach Käfig, Flächen und Auswahl gruppiert."
+  ]
+ },
+ {
   "build": 182,
   "date": "13.12.2026",
   "title": "Freiform wieder öffnen: Knopf „Freiform weiterformen“",
@@ -201,15 +213,6 @@
    "Startseite › „Diagnose“ unter der Versionszeile: Berichte ansehen und teilen. Mit einem hinterlegten GitHub-Zugang gehen sie von selbst als Issue ins Projekt, wo Claude sie lesen kann.",
    "In den Berichten stehen keine Projektnamen, keine Texte an die KI und keine Bilder.",
    "Die KI-Anfrage wird vor dem Senden geprüft – ungültige Werte führen zu einer Meldung statt zu einem Absturz."
-  ]
- },
- {
-  "build": 161,
-  "date": "12.12.2026",
-  "title": "Große Modelle: schneller öffnen, weniger Speicher",
-  "details": [
-   "Sehr große Körper (ab etwa 30 cm, z. B. eine Turbine mit 2 × 3 m) wurden für die Anzeige unnötig fein vernetzt – das machte das Öffnen sehr langsam und konnte die App zum Absturz bringen. Die Feinheit richtet sich jetzt nach der Größe; am Bildschirm sieht es gleich aus.",
-   "Kleine Teile bleiben so fein wie bisher. Export (STL, STEP) ist nicht betroffen."
   ]
  }
 ]

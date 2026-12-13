@@ -371,6 +371,14 @@ enum ModelRibbon {
         let face = model.selection
         let planarFace = face != nil && model.faceHandle != nil
         var list: [RibbonCommand] = []
+        // Build 183 (Kai: „wenn ich das Teil auswähle, kann ich es nicht mehr weiter bearbeiten“): gewählte Freiform –
+        // Weiterformen als erste Kachel der Rubrik AUSWAHL
+        if let index = model.selectedBody, model.bodies.indices.contains(index), model.bodies[index].form != nil {
+            list.append(RibbonCommand(id: "context.editForm", title: "Freiform weiterformen",
+                                      subtitle: model.bodies[index].name, icon: "hand.draw") {
+                ws.editForm(index)
+            })
+        }
         if hasRegions || planarFace {
             list.append(command(.extrude, "Extrudieren", "Pfeil ziehen", "sc.extrude", ws))
         }

@@ -724,6 +724,83 @@ struct FormCage: Codable, Hashable {
         return true
     }
 
+    /// Build 183: Kantenschleife einfügen. Alle Kanten des Rings quer durch die Kante key werden in der Mitte
+    /// geteilt, jedes Viereck des Rings wird zu zweien (mit einem Python-Nachbau geprüft: der Käfig bleibt
+    /// geschlossen und einheitlich orientiert). Liefert die Kanten der neuen Schleife; nil = geht hier nicht.
+    mutating func insertLoop(across key: UInt64) -> Set<UInt64>? {
+        let topo = topology()
+        guard topo.isClosed, let first = topo.edgeFaces[key]?.first else { return nil }
+        var ring: [(face: Int, a: Int, b: Int, c: Int, d: Int)] = []
+        var seen = Set<Int>()
+        var current = key
+        var face = first
+        var closed = false
+        for _ in 0...faces.count {
+            // Läuft der Ring zweimal durch dasselbe Viereck, lässt er sich so nicht teilen
+            guard !seen.contains(face) else { return nil }
+            seen.insert(face)
+            let corners = faces[face]
+            var at = -1
+            for k in 0..<4 where Self.edgeKey(corners[k], corners[(k + 1) % 4]) == current { at = k }
+            guard at >= 0 else { return nil }
+            let a = corners[at], b = corners[(at + 1) % 4], c = corners[(at + 2) % 4], d = corners[(at + 3) % 4]
+            ring.append((face, a, b, c, d))
+            current = Self.edgeKey(d, c)
+            guard let pair = topo.edgeFaces[current], pair.count == 2 else { return nil }
+            face = pair[0] == face ? pair[1] : pair[0]
+            if current == key {
+                closed = true
+                break
+            }
+        }
+        guard closed else { return nil }
+        var newPoints = points
+        var middle: [UInt64: Int] = [:]
+        func split(_ a: Int, _ b: Int) -> Int {
+            let edge = Self.edgeKey(a, b)
+            if let found = middle[edge] { return found }
+            let sum: SIMD3<Double> = newPoints[a] + newPoints[b]
+            middle[edge] = newPoints.count
+            newPoints.append(sum / 2)
+            return newPoints.count - 1
+        }
+        var newFaces = faces
+        var loop = Set<UInt64>()
+        for part in ring {
+            let front = split(part.a, part.b)
+            let back = split(part.d, part.c)
+            newFaces[part.face] = [part.a, front, back, part.d]
+            newFaces.append([front, part.b, part.c, back])
+            loop.insert(Self.edgeKey(front, back))
+        }
+        points = newPoints
+        faces = newFaces
+        return loop
+    }
+
+    /// Build 183: Vierecke einrücken. In jedem gewählten Viereck entsteht ein kleineres (factor < 1), ringsum vier
+    /// neue. Die gewählten Vierecke behalten ihre Nummern (sie sind danach die kleinen).
+    @discardableResult
+    mutating func inset(_ chosen: Set<Int>, factor: Double) -> Bool {
+        let selected = chosen.filter { faces.indices.contains($0) && faces[$0].count == 4 }
+        guard !selected.isEmpty, factor > 0.05, factor < 0.95 else { return false }
+        for index in selected.sorted() {
+            let corners = faces[index]
+            let center = faceCenter(index)
+            var fresh: [Int] = []
+            for point in corners {
+                let arm: SIMD3<Double> = points[point] - center
+                fresh.append(points.count)
+                points.append(center + arm * factor)
+            }
+            for k in 0..<4 {
+                faces.append([corners[k], corners[(k + 1) % 4], fresh[(k + 1) % 4], fresh[k]])
+            }
+            faces[index] = fresh
+        }
+        return true
+    }
+
     /// Spiegelpartner eines Punkts an der Ebene quer zu axis durch center (nil = keiner, der Punkt selbst = auf der Ebene)
     func mirrorTwin(of index: Int, axis: Int, center: SIMD3<Double>, tolerance: Double) -> Int? {
         var target = points[index]
