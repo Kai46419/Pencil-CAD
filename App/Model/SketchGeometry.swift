@@ -307,6 +307,23 @@ enum TextAlignmentOption: String, CaseIterable, Identifiable, Codable {
     var id: Self { self }
 }
 
+/// Build 179 (Kai: Buchstaben einer Schreibschrift laufen ineinander – „nicht beschneiden, vereinen, lösen oder
+/// auseinanderziehen“; Vorbild Illustrator, Zeichen-Bedienfeld): Zeicheneinstellungen eines Texts.
+struct SketchTextStyle: Codable, Equatable {
+    /// Laufweite: zusätzlicher Abstand zwischen allen Zeichen in Prozent der Texthöhe (negativ = enger)
+    var tracking: Double = 0
+    /// Zeichendrehung: jedes Zeichen einzeln um seine Mitte gedreht (Grad, gegen den Uhrzeigersinn)
+    var charRotation: Double = 0
+    /// Alles in Großbuchstaben setzen
+    var allCaps = false
+    /// Überlappende Buchstaben zu einem Umriss vereinen (Illustrator „Pathfinder › Vereinen“)
+    var unite = false
+
+    var isDefault: Bool {
+        abs(tracking) < 1e-9 && abs(charRotation) < 1e-9 && !allCaps && !unite
+    }
+}
+
 /// Text als Skizzenprofil: Umrisse der Buchstaben aus der Schrift.
 struct SketchText: Codable {
     var string: String
@@ -322,6 +339,8 @@ struct SketchText: Codable {
     /// Verschieben, Skalieren, Drehen über die Auswahlgriffe (SketchTextTransform.swift); nil = unverändert.
     /// Wirkt nach Anker und Drehung, Drehpunkt ist transformPivot.
     var transform: SketchTextTransform?
+    /// Build 179: Laufweite, Zeichendrehung, Großbuchstaben, Vereinen; nil = Standard (fehlt in älteren Projekten)
+    var style: SketchTextStyle?
     /// Mitte des Schriftsatzes in der Skizze (vor transform): Drehpunkt der Griffe
     private(set) var transformPivot: Point2
     var loops: [SketchLoop]
@@ -340,7 +359,7 @@ struct SketchText: Codable {
     ]
 
     private enum CodingKeys: String, CodingKey {
-        case string, anchor, height, fontName, alignment, rotation, deform, transform
+        case string, anchor, height, fontName, alignment, rotation, deform, transform, style
     }
 
     /// Die Umrisse werden nicht gespeichert, sondern beim Laden aus der Schrift neu erzeugt.
@@ -353,7 +372,8 @@ struct SketchText: Codable {
                   alignment: try container.decode(TextAlignmentOption.self, forKey: .alignment),
                   rotation: (try? container.decodeIfPresent(Double.self, forKey: .rotation)) ?? 0,
                   deform: try? container.decodeIfPresent(SketchTextDeform.self, forKey: .deform),
-                  transform: try? container.decodeIfPresent(SketchTextTransform.self, forKey: .transform))
+                  transform: try? container.decodeIfPresent(SketchTextTransform.self, forKey: .transform),
+                  style: try? container.decodeIfPresent(SketchTextStyle.self, forKey: .style))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -368,10 +388,15 @@ struct SketchText: Codable {
         // Nur verformten Text mit Verformung speichern
         if let deform { try container.encode(deform, forKey: .deform) }
         if let transform { try container.encode(transform, forKey: .transform) }
+        if let style { try container.encode(style, forKey: .style) }
     }
 
     init(string: String, anchor: Point2, height: Double, fontName: String, alignment: TextAlignmentOption,
-         rotation: Double = 0, deform: SketchTextDeform? = nil, transform: SketchTextTransform? = nil) {
+         rotation: Double = 0, deform: SketchTextDeform? = nil, transform: SketchTextTransform? = nil,
+         style: SketchTextStyle? = nil) {
+        // Standard-Einstellungen werden nicht gespeichert
+        let kept: SketchTextStyle? = style.flatMap { $0.isDefault ? nil : $0 }
+        self.style = kept
         self.string = string
         self.anchor = anchor
         self.height = height
@@ -382,7 +407,8 @@ struct SketchText: Codable {
         self.deform = deform?.isIdentity == true ? nil : deform
         // Unveränderte Lage wird nicht gespeichert („Zurücksetzen“ übergibt .identity)
         let shaped: SketchTextTransform? = transform.flatMap { $0.isIdentity ? nil : $0 }
-        let center = Self.layoutCenter(string: string, height: height, fontName: fontName, alignment: alignment)
+        let center = Self.layoutCenter(string: string, height: height, fontName: fontName, alignment: alignment,
+                                       style: kept ?? SketchTextStyle())
         transformPivot = Self.placedBase(center, anchor: anchor, rotation: rotation)
         self.transform = shaped
         loops = []
@@ -393,29 +419,88 @@ struct SketchText: Codable {
     /// verformt (Hülle bzw. Pfad, SketchTextDeform.swift), zuletzt in die Skizze gelegt (placed: Anker, Drehung,
     /// Lage aus den Griffen, SketchTextTransform.swift).
     private func makeOutlines() -> [SketchLoop] {
-        let glyphs = Self.localGlyphs(string: string, height: height, fontName: fontName, alignment: alignment)
+        let glyphs = Self.localGlyphs(string: string, height: height, fontName: fontName, alignment: alignment,
+                                      style: style ?? SketchTextStyle())
         guard !glyphs.isEmpty else { return [] }
-        let shaped: [SketchLoop]
+        var shaped: [SketchLoop]
         if let deform {
             shaped = deform.shaped(glyphs, height: height, toLocal: { q in local(q) })
         } else {
             shaped = glyphs.flatMap(\.loops)
         }
+        // Build 179: überlappende Buchstaben zu einem Umriss vereinen (nach dem Verformen, vor dem Platzieren)
+        if style?.unite == true { shaped = Self.united(shaped) }
         return shaped.map { loop in loop.mapped { p in placed(p) } }
+    }
+
+    /// Umrisse vereinen: wo sich Buchstaben überlappen, bleibt nur der gemeinsame Außenumriss (die Löcher der
+    /// Buchstaben bleiben). Rechnet CoreGraphics (CGPath.normalized), in 100-facher Vergrößerung, weil dessen
+    /// Genauigkeit auf Bildschirmmaße ausgelegt ist. Gelingt es nicht, bleiben die Umrisse unverändert.
+    private static func united(_ loops: [SketchLoop]) -> [SketchLoop] {
+        guard loops.count > 1 else { return loops }
+        let factor = 100.0
+        func cg(_ p: Point2) -> CGPoint { CGPoint(x: p.x * factor, y: p.y * factor) }
+        let path = CGMutablePath()
+        for loop in loops {
+            var drawn = false
+            if case .chain(let segments) = loop, let first = segments.first {
+                var simple = true
+                for segment in segments {
+                    switch segment {
+                    case .line, .bezier: break
+                    default: simple = false
+                    }
+                }
+                if simple {
+                    path.move(to: cg(first.start))
+                    for segment in segments {
+                        switch segment {
+                        case .line(_, let b):
+                            path.addLine(to: cg(b))
+                        case .bezier(let poles):
+                            var k = 0
+                            while k + 3 < poles.count {
+                                path.addCurve(to: cg(poles[k + 3]), control1: cg(poles[k + 1]), control2: cg(poles[k + 2]))
+                                k += 3
+                            }
+                        default:
+                            break
+                        }
+                    }
+                    path.closeSubpath()
+                    drawn = true
+                }
+            }
+            if !drawn {
+                // Andere Umrisse (Bögen, Splines) als Vieleck
+                let polygon = loop.polygon
+                guard polygon.count >= 3 else { continue }
+                path.move(to: cg(polygon[0]))
+                for p in polygon.dropFirst() { path.addLine(to: cg(p)) }
+                path.closeSubpath()
+            }
+        }
+        let merged = path.normalized(using: .winding)
+        let result = Self.loops(of: merged, map: { p in Point2(Double(p.x) / factor, Double(p.y) / factor) })
+        return result.isEmpty ? loops : result
     }
 
     /// Buchstabenumrisse je Zeichen im System des Texts (Grundlinie = x-Achse, mm, Ausrichtung berücksichtigt).
     /// height = Höhe der Großbuchstaben. Zeichen ohne Umriss (Leerzeichen) fehlen.
     static func localGlyphs(string: String, height: Double, fontName: String,
-                            alignment: TextAlignmentOption) -> [SketchTextGlyph] {
-        let text = string.replacingOccurrences(of: "\n", with: " ")
+                            alignment: TextAlignmentOption,
+                            style: SketchTextStyle = SketchTextStyle()) -> [SketchTextGlyph] {
+        let text = Self.styledString(string, style: style)
         guard !text.isEmpty, height > 0 else { return [] }
         let font = CTFontCreateWithName(fontName as CFString, 100, nil)
         let capHeight = max(Double(CTFontGetCapHeight(font)), 1)
         let scale = height / capHeight
-        let attributed = NSAttributedString(string: text,
-                                            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+        let attributed = NSAttributedString(string: text, attributes: Self.layoutAttributes(font: font, capHeight: capHeight,
+                                                                                         style: style))
         let line = CTLineCreateWithAttributedString(attributed)
+        // Zeichendrehung: jedes Zeichen um die Mitte seines Kastens (halber Vorschub, halbe Großbuchstabenhöhe)
+        let turn: Double = style.charRotation * .pi / 180
+        let turnCos = cos(turn), turnSin = sin(turn)
         let width = Double(CTLineGetTypographicBounds(line, nil, nil, nil))
         let shift: Double = switch alignment {
         case .left: 0
@@ -439,9 +524,17 @@ struct SketchText: Codable {
             for index in 0..<count {
                 guard let path = CTFontCreatePathForGlyph(runFont, glyphs[index], nil) else { continue }
                 let origin = positions[index]
+                let pivotX: Double = Double(advances[index].width) / 2
+                let pivotY: Double = capHeight / 2
                 let map = { (p: CGPoint) -> Point2 in
-                    let x: Double = scale * (Double(p.x + origin.x) + shift)
-                    let y: Double = scale * Double(p.y + origin.y)
+                    var px = Double(p.x), py = Double(p.y)
+                    if turn != 0 {
+                        let dx = px - pivotX, dy = py - pivotY
+                        px = pivotX + dx * turnCos - dy * turnSin
+                        py = pivotY + dx * turnSin + dy * turnCos
+                    }
+                    let x: Double = scale * (px + Double(origin.x) + shift)
+                    let y: Double = scale * (py + Double(origin.y))
                     return Point2(x, y)
                 }
                 let loops = Self.loops(of: path, map: map)
@@ -451,6 +544,22 @@ struct SketchText: Codable {
             }
         }
         return result
+    }
+
+    /// Inhalt, wie er gesetzt wird: ohne Zeilenumbrüche, auf Wunsch in Großbuchstaben
+    static func styledString(_ string: String, style: SketchTextStyle) -> String {
+        let flat = string.replacingOccurrences(of: "\n", with: " ")
+        return style.allCaps ? flat.uppercased() : flat
+    }
+
+    /// Schrift und Laufweite für den Satz (Schriftgröße 100; die Laufweite zählt in Prozent der Texthöhe)
+    static func layoutAttributes(font: CTFont, capHeight: Double, style: SketchTextStyle) -> [NSAttributedString.Key: Any] {
+        var attributes: [NSAttributedString.Key: Any] = [NSAttributedString.Key(kCTFontAttributeName as String): font]
+        if abs(style.tracking) > 1e-9 {
+            let amount: Double = style.tracking / 100 * capHeight
+            attributes[NSAttributedString.Key(kCTTrackingAttributeName as String)] = NSNumber(value: amount)
+        }
+        return attributes
     }
 
     private static func loops(of path: CGPath, map: @escaping (CGPoint) -> Point2) -> [SketchLoop] {

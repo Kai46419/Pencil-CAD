@@ -16,6 +16,8 @@ struct SketchTextEditor: View {
     @State private var loadedString = ""
     @State private var loadedCount = -1
     @FocusState private var isFocused: Bool
+    /// Build 179: Fenster „Zeichen“ (Laufweite, Zeichendrehung, Großbuchstaben, Vereinen)
+    @State private var showsCharacter = false
 
     var body: some View {
         if let text = sketch.sketchText(at: index) {
@@ -46,6 +48,8 @@ struct SketchTextEditor: View {
                     }
                     .pickerStyle(.segmented)
                     .fixedSize(horizontal: true, vertical: false)
+                    // Build 179 (Kai: „in diese Info-Zeile für Schriften die ganzen Tools“): Zeichen, Verformen, In Kurven
+                    textTools(text)
                 }
             }
             .onAppear { load(index) }
@@ -73,6 +77,124 @@ struct SketchTextEditor: View {
                           selected: text.alignment.rawValue) { id in
             if let alignment = TextAlignmentOption(rawValue: id) { alignmentBinding.wrappedValue = alignment }
         }
+        // Build 179: Zeichen-Einstellungen auch im schmalen Fenster
+        let style = text.style ?? SketchTextStyle()
+        PaletteNumberRow(title: "Laufweite", value: style.tracking, unit: "%") { value in
+            setStyle { $0.tracking = min(max(value, -50), 300) }
+        }
+        PaletteNumberRow(title: "Zeichendrehung", value: style.charRotation, unit: "°") { value in
+            setStyle { $0.charRotation = min(max(value, -180), 180) }
+        }
+        Toggle("Großbuchstaben", isOn: styleToggle(\.allCaps))
+        Toggle("Überlappungen vereinen", isOn: styleToggle(\.unite))
+        Button {
+            sketch.convertTextToCurves(at: index)
+        } label: {
+            Label("In Kurven umwandeln", systemImage: "scribble.variable")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    // MARK: Werkzeuge der Textzeile (Build 179)
+
+    /// Zeichen (Laufweite …), Verformen (Griffe, Hülle, Pfad) und „In Kurven“ – nach dem Vorbild von Illustrator
+    @ViewBuilder private func textTools(_ text: SketchText) -> some View {
+        Button {
+            showsCharacter = true
+        } label: {
+            Label("Zeichen", systemImage: "textformat.size")
+        }
+        .buttonStyle(.bordered)
+        .popover(isPresented: $showsCharacter) {
+            characterPopover
+                .padding(16)
+                .frame(width: 300)
+                .appTheme()
+        }
+        Menu {
+            ForEach(SketchTextDeformMode.handleModes) { mode in
+                Button {
+                    sketch.textDeformMode = sketch.textDeformMode == mode ? nil : mode
+                } label: {
+                    Label(mode.rawValue, systemImage: mode.systemImage)
+                }
+            }
+            Menu("Hülle: Vorlage") {
+                ForEach(SketchTextWarpStyle.allCases) { warp in
+                    Button {
+                        sketch.updateTextDeform(at: index) { value in
+                            let bend = value.warp?.bend ?? 0
+                            value.warp = SketchTextWarp(style: warp, bend: abs(bend) < 1e-9 ? 0.5 : bend)
+                        }
+                        sketch.textDeformMode = .envelope
+                    } label: {
+                        Label(warp.rawValue, systemImage: warp.systemImage)
+                    }
+                }
+            }
+            Button {
+                sketch.textDeformMode = sketch.textDeformMode == .pickPath ? nil : .pickPath
+            } label: {
+                Label("An Kurve ausrichten …", systemImage: SketchTextDeformMode.path.systemImage)
+            }
+            if text.deform != nil {
+                Divider()
+                Button(role: .destructive) {
+                    sketch.updateText(at: index) { $0.with(deform: .some(nil)) }
+                    sketch.textDeformMode = nil
+                } label: {
+                    Label("Verformung zurücksetzen", systemImage: "arrow.counterclockwise")
+                }
+            }
+        } label: {
+            Label("Verformen", systemImage: "perspective")
+        }
+        .buttonStyle(.bordered)
+        Button {
+            sketch.convertTextToCurves(at: index)
+        } label: {
+            Label("In Kurven", systemImage: "scribble.variable")
+        }
+        .buttonStyle(.bordered)
+        .hoverTip("In Kurven umwandeln", "Aus dem Text werden gewöhnliche Linien und Kurven: Buchstaben beschneiden, einzeln verschieben oder löschen. Inhalt und Schrift sind danach nicht mehr änderbar.")
+    }
+
+    private var characterPopover: some View {
+        let style = sketch.sketchText(at: index)?.style ?? SketchTextStyle()
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Zeichen")
+                .font(.headline)
+            NumberField(title: "Laufweite", value: style.tracking, unit: "%", width: 64) { value in
+                setStyle { $0.tracking = min(max(value, -50), 300) }
+            }
+            NumberField(title: "Zeichendrehung", value: style.charRotation, unit: "°", width: 64) { value in
+                setStyle { $0.charRotation = min(max(value, -180), 180) }
+            }
+            Toggle("Großbuchstaben", isOn: styleToggle(\.allCaps))
+            Toggle("Überlappungen vereinen", isOn: styleToggle(\.unite))
+            Text("Laufweite zieht alle Buchstaben auseinander (Prozent der Texthöhe, negativ = enger). „Vereinen“ macht aus ineinanderlaufenden Buchstaben einen gemeinsamen Umriss.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if !style.isDefault {
+                Button("Zeichen zurücksetzen") {
+                    sketch.updateText(at: index) { $0.with(style: SketchTextStyle()) }
+                }
+            }
+        }
+    }
+
+    private func setStyle(_ change: (inout SketchTextStyle) -> Void) {
+        guard let text = sketch.sketchText(at: index) else { return }
+        var style = text.style ?? SketchTextStyle()
+        change(&style)
+        sketch.updateText(at: index) { $0.with(style: style) }
+    }
+
+    private func styleToggle(_ keyPath: WritableKeyPath<SketchTextStyle, Bool>) -> Binding<Bool> {
+        Binding(get: { (sketch.sketchText(at: index)?.style ?? SketchTextStyle())[keyPath: keyPath] },
+                set: { on in setStyle { $0[keyPath: keyPath] = on } })
     }
 
     private func setHeight(_ value: Double) {

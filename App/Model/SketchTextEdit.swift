@@ -11,7 +11,8 @@ extension SketchText {
     /// Die Verformung bleibt (deform: .some(nil) entfernt sie); geänderte Höhe skaliert ihre Maße mit.
     func with(string: String? = nil, height: Double? = nil, fontName: String? = nil,
               alignment: TextAlignmentOption? = nil, rotation: Double? = nil,
-              deform: SketchTextDeform?? = nil, transform: SketchTextTransform? = nil) -> SketchText {
+              deform: SketchTextDeform?? = nil, transform: SketchTextTransform? = nil,
+              style: SketchTextStyle? = nil) -> SketchText {
         // transform: .identity setzt die Griff-Lage zurück (nil = bleibt)
         let newHeight: Double = height ?? self.height
         var kept: SketchTextDeform? = deform ?? self.deform
@@ -20,7 +21,8 @@ extension SketchText {
         }
         return SketchText(string: string ?? self.string, anchor: anchor, height: newHeight,
                           fontName: fontName ?? self.fontName, alignment: alignment ?? self.alignment,
-                          rotation: rotation ?? self.rotation, deform: kept, transform: transform ?? self.transform)
+                          rotation: rotation ?? self.rotation, deform: kept, transform: transform ?? self.transform,
+                          style: style ?? self.style)
     }
 
     /// Kurzname für Browser und Körper: ohne Zeilenumbrüche, lange Texte gekürzt.

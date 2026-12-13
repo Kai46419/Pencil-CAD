@@ -126,10 +126,12 @@ enum SketchTextGlyphCache {
     private static var cached: [SketchTextGlyph] = []
 
     static func glyphs(for text: SketchText) -> [SketchTextGlyph] {
-        let newKey = "\(text.string)|\(text.height)|\(text.fontName)|\(text.alignment.rawValue)"
+        let style = text.style ?? SketchTextStyle()
+        let styleKey = "\(style.tracking)|\(style.charRotation)|\(style.allCaps)"
+        let newKey = "\(text.string)|\(text.height)|\(text.fontName)|\(text.alignment.rawValue)|\(styleKey)"
         if newKey != key {
             cached = SketchText.localGlyphs(string: text.string, height: text.height, fontName: text.fontName,
-                                            alignment: text.alignment)
+                                            alignment: text.alignment, style: style)
             key = newKey
         }
         return cached

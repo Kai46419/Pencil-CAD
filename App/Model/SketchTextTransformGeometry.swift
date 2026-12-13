@@ -147,14 +147,15 @@ extension SketchText {
     }
     /// Mitte des Schriftsatzes im System des Texts (Anker = Ursprung, Grundlinie = x-Achse): Mitte der Zeile
     /// je nach Ausrichtung, halbe Großbuchstabenhöhe. Hängt nicht an den Umrissen, bleibt also bei Verformung stehen.
-    static func layoutCenter(string: String, height: Double, fontName: String, alignment: TextAlignmentOption) -> Point2 {
-        let text = string.replacingOccurrences(of: "\n", with: " ")
+    static func layoutCenter(string: String, height: Double, fontName: String, alignment: TextAlignmentOption,
+                             style: SketchTextStyle = SketchTextStyle()) -> Point2 {
+        let text = styledString(string, style: style)
         guard !text.isEmpty, height > 0 else { return Point2(0, height / 2) }
         let font = CTFontCreateWithName(fontName as CFString, 100, nil)
         let capHeight = max(Double(CTFontGetCapHeight(font)), 1)
         let scale: Double = height / capHeight
         let attributed = NSAttributedString(string: text,
-                                            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+                                            attributes: layoutAttributes(font: font, capHeight: capHeight, style: style))
         let line = CTLineCreateWithAttributedString(attributed)
         let width = Double(CTLineGetTypographicBounds(line, nil, nil, nil)) * scale
         let x: Double = switch alignment {

@@ -5896,3 +5896,59 @@ extension SketchController {
         notice = "Kurvenbrücke erstellt – Pole lassen sich wie bei jedem Spline verschieben."
     }
 }
+
+// MARK: - Text in Kurven umwandeln (Build 179)
+
+extension SketchController {
+    /// Kai: Buchstaben einer Schreibschrift laufen ineinander – „ich kann die nicht beschneiden … oder lösen“.
+    /// Wie Illustrator „In Pfade umwandeln“: Aus dem Text werden gewöhnliche Linien und Kurven, die sich
+    /// beschneiden, verschieben und löschen lassen. Inhalt und Schrift sind danach nicht mehr änderbar.
+    func convertTextToCurves(at index: Int) {
+        guard let text = sketchText(at: index) else { return }
+        var pieces: [SketchEntity] = []
+        for loop in text.loops {
+            switch loop {
+            case .chain(let segments):
+                for segment in segments {
+                    switch segment {
+                    case .line(let a, let b):
+                        if simd_distance(a, b) > 1e-9 { pieces.append(.line(a, b)) }
+                    case .arc(let a, let m, let b):
+                        pieces.append(.arc(start: a, mid: m, end: b))
+                    case .bezier(let poles):
+                        var k = 0
+                        while k + 3 < poles.count {
+                            let four: [Point2] = [poles[k], poles[k + 1], poles[k + 2], poles[k + 3]]
+                            pieces.append(.spline(points: four, kind: .control, closed: false))
+                            k += 3
+                        }
+                    case .bspline(let poles):
+                        if poles.count >= 2 { pieces.append(.spline(points: poles, kind: .control, closed: false)) }
+                    }
+                }
+            case .circle(let center, let radius):
+                pieces.append(.circle(center: center, radius: radius))
+            case .ellipse(let center, let radii):
+                pieces.append(.ellipse(center: center, radii: radii))
+            case .periodic(let points):
+                pieces.append(.spline(points: points, kind: .control, closed: true))
+            }
+        }
+        guard !pieces.isEmpty else {
+            notice = "Dieser Text hat keine Umrisse."
+            return
+        }
+        if textDeformMode != nil { textDeformMode = nil }
+        remember()
+        let wasConstruction = construction.contains(index)
+        removeEntities([index])
+        let first = entities.count
+        entities.append(contentsOf: pieces)
+        if wasConstruction {
+            for k in first..<entities.count { construction.insert(k) }
+        }
+        entitiesChanged()
+        notice = "Text in \(pieces.count) Kurven umgewandelt – jetzt lassen sich die Buchstaben beschneiden, verschieben "
+            + "und löschen. Inhalt und Schrift sind nicht mehr änderbar (Rückgängig holt den Text zurück)."
+    }
+}

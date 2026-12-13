@@ -1,5 +1,17 @@
 [
  {
+  "build": 179,
+  "date": "13.12.2026",
+  "title": "Text: mehr Werkzeuge wie in Illustrator",
+  "details": [
+   "Textzeile (Text gewählt) hat drei neue Knöpfe: „Zeichen“, „Verformen“ und „In Kurven“.",
+   "Zeichen: Laufweite (Buchstaben auseinanderziehen oder enger), Zeichendrehung, Großbuchstaben und „Überlappungen vereinen“ – ineinanderlaufende Buchstaben einer Schreibschrift werden ein gemeinsamer Umriss.",
+   "Verformen: Frei transformieren, Verzerren, Perspektive, Hülle mit Vorlagen und „An Kurve ausrichten“ direkt aus der Textzeile (bisher nur im rechten Fenster).",
+   "In Kurven: wandelt den Text in gewöhnliche Linien und Kurven um. Danach lassen sich Buchstaben beschneiden, einzeln verschieben und löschen; Inhalt und Schrift sind dann nicht mehr änderbar.",
+   "Noch nicht dabei: mehrzeiliger Text mit Zeilenabstand und Abstand zwischen einzelnen Buchstabenpaaren."
+  ]
+ },
+ {
   "build": 178,
   "date": "13.12.2026",
   "title": "Eigene Schriften von Schriftseiten",
@@ -196,16 +208,6 @@
    "Die Kostenanzeige rechnet mit dem Preis des gewählten Modells. Ist ein Modell mit deinem Schlüssel nicht verfügbar, sagt die App das und du wählst ein anderes.",
    "Das Gespräch mit der KI gehört jetzt zum Projekt: Es bleibt stehen, wenn du das KI-Fenster schließt (eine laufende Anweisung baut weiter), und wird mit dem Projekt gespeichert.",
    "App mitten im Bauen beendet? Nach dem Neustart steht der Verlauf wieder da, die Anweisung ist als unterbrochen markiert, und „Weitermachen“ setzt sie fort. Von selbst läuft nichts weiter, damit keine Kosten ohne dein Zutun entstehen."
-  ]
- },
- {
-  "build": 157,
-  "date": "12.12.2026",
-  "title": "KI: Kosten je Anweisung und Summe",
-  "details": [
-   "Hinter dem Token-Verbrauch im Protokoll steht jetzt der geschätzte Betrag in Dollar.",
-   "Oben im KI-Fenster läuft die Summe mit („bisher ≈ …“). In den KI-Einstellungen lässt sich der Zähler zurücksetzen.",
-   "Es ist eine Schätzung nach Listenpreis, ohne Websuche – maßgeblich ist die Abrechnung in der Claude Console."
   ]
  }
 ]
