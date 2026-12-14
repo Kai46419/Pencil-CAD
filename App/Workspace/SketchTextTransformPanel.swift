@@ -13,9 +13,6 @@ struct SketchTextTransformFields: View {
         if let text = sketch.sketchText(at: index), let frame = text.frame() {
             let transform: SketchTextTransform = text.transform ?? .identity
             VStack(alignment: .leading, spacing: PaletteStyle.spacing) {
-                Text("Lage")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 PaletteNumberRow(title: "X", value: frame.center.x) { x in
                     sketch.setTextCenter(at: index, x: x)
                 }

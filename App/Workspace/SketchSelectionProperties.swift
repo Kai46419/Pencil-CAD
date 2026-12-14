@@ -8,13 +8,69 @@ struct SketchSelectionSection: View {
     @ObservedObject var sketch: SketchController
 
     var body: some View {
-        selectionSection
-        if let index = sketch.selectedTextIndex {
-            // Gewählter Text: Verformen und am Pfad ausrichten (SketchTextDeformPanel.swift)
+        if let index = sketch.selectedTextIndex, let text = sketch.sketchText(at: index) {
+            textDialog(index, text)
+        } else {
+            selectionSection
+        }
+    }
+
+    /// Build 184 (Kai: „kannst du das Menü besser gestalten? Orientiere dich an Fusion 360“): gewählter Text als ein
+    /// Dialog wie der Text-Dialog von Fusion – oben Typ (Text / Text am Pfad), dann Text, Schrift, Höhe,
+    /// Zeichenabstand, Ausrichtung. Alles Weitere (Zeichen, Verformen, Lage) liegt eingeklappt darunter, die
+    /// Pfad-Optionen erscheinen nur beim Typ „Text am Pfad“.
+    @ViewBuilder private func textDialog(_ index: Int, _ text: SketchText) -> some View {
+        let onPath = text.deform?.path != nil
+        let picking = sketch.textDeformMode == .pickPath
+        PaletteSection("Text", detail: onPath ? "am Pfad" : nil, collapsible: false) {
+            VStack(alignment: .leading, spacing: PaletteStyle.spacing) {
+                CommandSegmentRow(title: "Typ",
+                                  options: [CommandChoice(id: "text", title: "Text"),
+                                            CommandChoice(id: "path", title: "Text am Pfad")],
+                                  selected: onPath || picking ? "path" : "text") { id in
+                    setTextType(id == "path", at: index)
+                }
+                // Text, Schrift, Höhe, Zeichenabstand, Ausrichtung, Winkel (SketchTextPanel.swift)
+                SketchTextEditor(sketch: sketch, index: index, stacked: true)
+            }
+        }
+        if onPath || picking {
+            PaletteRule()
+            SketchTextPathSection(sketch: sketch, index: index)
+        }
+        Group {
+            PaletteRule()
+            PaletteSection("Zeichen", expanded: false) {
+                SketchTextCharacterFields(sketch: sketch, index: index)
+            }
             PaletteRule()
             SketchTextDeformSection(sketch: sketch, index: index)
             PaletteRule()
-            SketchTextPathSection(sketch: sketch, index: index)
+            PaletteSection("Lage", expanded: false) {
+                SketchTextTransformFields(sketch: sketch, index: index)
+            }
+        }
+        PaletteRule()
+        PaletteSection("Aktionen", collapsible: false) {
+            VStack(alignment: .leading, spacing: PaletteStyle.spacing) {
+                PrimaryWideButton(title: "In Kurven umwandeln", systemImage: "scribble.variable", isPrimary: false) {
+                    sketch.convertTextToCurves(at: index)
+                }
+                .hoverTip("In Kurven umwandeln", "Aus dem Text werden gewöhnliche Linien und Kurven: Buchstaben beschneiden, einzeln verschieben oder löschen. Inhalt und Schrift sind danach nicht mehr änderbar.")
+                SelectionConstraintButtons(sketch: sketch)
+                SelectionActions(sketch: sketch)
+            }
+        }
+    }
+
+    /// Typ umschalten: „Text am Pfad“ wartet auf das Antippen einer Kurve, „Text“ löst den Text vom Pfad
+    private func setTextType(_ path: Bool, at index: Int) {
+        let onPath = sketch.sketchText(at: index)?.deform?.path != nil
+        if path {
+            if !onPath { sketch.textDeformMode = .pickPath }
+        } else {
+            if onPath { sketch.updateTextDeform(at: index) { $0.path = nil } }
+            if sketch.textDeformMode == .pickPath || sketch.textDeformMode == .path { sketch.textDeformMode = nil }
         }
     }
 

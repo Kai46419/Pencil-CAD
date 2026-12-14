@@ -1,5 +1,17 @@
 [
  {
+  "build": 184,
+  "date": "14.12.2026",
+  "title": "Text-Menü im rechten Fenster neu geordnet – nach dem Text-Dialog von Fusion",
+  "details": [
+   "Oben steht jetzt „Typ“: Text oder Text am Pfad. „Text am Pfad“ wartet auf das Antippen einer Kurve, „Text“ löst ihn wieder.",
+   "Darunter in fester Reihenfolge mit Beschriftung: Text, Schrift, Höhe, Zeichenabstand, Ausrichtung, Winkel.",
+   "Die Pfad-Optionen (Position, Umkehren, Versatz, Abstand) erscheinen nur beim Typ „Text am Pfad“.",
+   "Zeichen, Verformen (Perspektive, Hülle, Verzerren) und Lage liegen eingeklappt darunter – antippen klappt sie auf.",
+   "„In Kurven umwandeln“, Fixieren und Löschen stehen unten unter „Aktionen“."
+  ]
+ },
+ {
   "build": 183,
   "date": "13.12.2026",
   "title": "Freiform: Schleife einfügen, Einrücken, Drehen, Abflachen, Glätten",
@@ -202,17 +214,6 @@
   "details": [
    "Die Diagnose misst jetzt die Schritte beim Öffnen eines Projekts (Dateien prüfen, Modell lesen, Netz rechnen, Darstellung) sowie Ordnergröße und freien Speicherplatz.",
    "Dauert das Öffnen länger als 6 Sekunden, entsteht von selbst ein Bericht. In der Diagnose gibt es außerdem „Jetzigen Verlauf als Bericht festhalten“."
-  ]
- },
- {
-  "build": 162,
-  "date": "12.12.2026",
-  "title": "Absturz-Diagnose, die Claude selbst lesen kann",
-  "details": [
-   "Die App schreibt laufend mit, was gerade passiert (Werkzeug, KI-Schritt, Körperzahl, Größe des Netzes, belegter Speicher). Nach einem Absturz entsteht beim nächsten Start daraus ein Bericht – mit Absturzsignal, wenn es eines gab.",
-   "Startseite › „Diagnose“ unter der Versionszeile: Berichte ansehen und teilen. Mit einem hinterlegten GitHub-Zugang gehen sie von selbst als Issue ins Projekt, wo Claude sie lesen kann.",
-   "In den Berichten stehen keine Projektnamen, keine Texte an die KI und keine Bilder.",
-   "Die KI-Anfrage wird vor dem Senden geprüft – ungültige Werte führen zu einer Meldung statt zu einem Absturz."
   ]
  }
 ]

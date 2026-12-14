@@ -24,8 +24,13 @@ struct SketchTextEditor: View {
             let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
                 : AnyLayout(HStackLayout(spacing: 14))
             layout {
-                Image(systemName: "textformat")
-                    .foregroundStyle(.secondary)
+                if stacked {
+                    // Build 184: im rechten Fenster jede Zeile mit Beschriftung darüber (wie der Text-Dialog von Fusion)
+                    PaletteFieldLabel(title: "Text")
+                } else {
+                    Image(systemName: "textformat")
+                        .foregroundStyle(.secondary)
+                }
                 TextField("Inhalt", text: $content)
                     .focused($isFocused)
                     .textFieldStyle(.roundedBorder)
@@ -35,6 +40,7 @@ struct SketchTextEditor: View {
                     .onChange(of: isFocused) { _, focused in
                         if !focused { commitContent(at: index) }
                     }
+                if stacked { PaletteFieldLabel(title: "Schrift") }
                 FontPickerButton(selection: fontBinding, fullWidth: stacked)
                     .frame(width: stacked ? PaletteStyle.contentWidth : nil)
                 if stacked {
@@ -70,30 +76,20 @@ struct SketchTextEditor: View {
     private var currentString: String { sketch.sketchText(at: index)?.string ?? "" }
 
     @ViewBuilder private func stackedFields(_ text: SketchText) -> some View {
+        // Build 184: Reihenfolge wie im Text-Dialog von Fusion – Höhe, Zeichenabstand, Ausrichtung; der Winkel
+        // zuletzt. Zeichendrehung, Großbuchstaben, Vereinen und „In Kurven“ stehen in eigenen Abschnitten darunter
+        // (SketchTextCharacterFields, „Aktionen“ in SketchSelectionProperties.swift).
         PaletteNumberRow(title: "Höhe", value: text.height, set: setHeight)
-        PaletteNumberRow(title: "Winkel", value: text.rotationDegrees, unit: "°", set: setAngle)
+        let style = text.style ?? SketchTextStyle()
+        PaletteNumberRow(title: "Zeichenabstand", value: style.tracking, unit: "%") { value in
+            setStyle { $0.tracking = min(max(value, -50), 300) }
+        }
         CommandSegmentRow(title: "Ausrichtung",
                           options: TextAlignmentOption.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) },
                           selected: text.alignment.rawValue) { id in
             if let alignment = TextAlignmentOption(rawValue: id) { alignmentBinding.wrappedValue = alignment }
         }
-        // Build 179: Zeichen-Einstellungen auch im schmalen Fenster
-        let style = text.style ?? SketchTextStyle()
-        PaletteNumberRow(title: "Laufweite", value: style.tracking, unit: "%") { value in
-            setStyle { $0.tracking = min(max(value, -50), 300) }
-        }
-        PaletteNumberRow(title: "Zeichendrehung", value: style.charRotation, unit: "°") { value in
-            setStyle { $0.charRotation = min(max(value, -180), 180) }
-        }
-        Toggle("Großbuchstaben", isOn: styleToggle(\.allCaps))
-        Toggle("Überlappungen vereinen", isOn: styleToggle(\.unite))
-        Button {
-            sketch.convertTextToCurves(at: index)
-        } label: {
-            Label("In Kurven umwandeln", systemImage: "scribble.variable")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
+        PaletteNumberRow(title: "Winkel", value: text.rotationDegrees, unit: "°", set: setAngle)
     }
 
     // MARK: Werkzeuge der Textzeile (Build 179)
@@ -234,6 +230,40 @@ struct SketchTextEditor: View {
     private var alignmentBinding: Binding<TextAlignmentOption> {
         Binding(get: { sketch.sketchText(at: index)?.alignment ?? .left },
                 set: { alignment in sketch.updateText(at: index) { $0.with(alignment: alignment) } })
+    }
+}
+
+/// Build 184: Abschnitt „Zeichen“ im rechten Fenster – Zeichendrehung, Großbuchstaben, Überlappungen vereinen.
+struct SketchTextCharacterFields: View {
+    @ObservedObject var sketch: SketchController
+    let index: Int
+
+    var body: some View {
+        let style = sketch.sketchText(at: index)?.style ?? SketchTextStyle()
+        VStack(alignment: .leading, spacing: PaletteStyle.spacing) {
+            PaletteNumberRow(title: "Zeichendrehung", value: style.charRotation, unit: "°") { value in
+                setStyle { $0.charRotation = min(max(value, -180), 180) }
+            }
+            CheckRow(title: "Großbuchstaben", icon: "textformat.size.larger", isOn: toggle(\.allCaps))
+            CheckRow(title: "Überlappungen vereinen", icon: "square.on.square", isOn: toggle(\.unite))
+            if !style.isDefault {
+                PrimaryWideButton(title: "Zeichen zurücksetzen", systemImage: "arrow.counterclockwise", isPrimary: false) {
+                    sketch.updateText(at: index) { $0.with(style: SketchTextStyle()) }
+                }
+            }
+        }
+    }
+
+    private func setStyle(_ change: (inout SketchTextStyle) -> Void) {
+        guard let text = sketch.sketchText(at: index) else { return }
+        var style = text.style ?? SketchTextStyle()
+        change(&style)
+        sketch.updateText(at: index) { $0.with(style: style) }
+    }
+
+    private func toggle(_ keyPath: WritableKeyPath<SketchTextStyle, Bool>) -> Binding<Bool> {
+        Binding(get: { (sketch.sketchText(at: index)?.style ?? SketchTextStyle())[keyPath: keyPath] },
+                set: { on in setStyle { $0[keyPath: keyPath] = on } })
     }
 }
 

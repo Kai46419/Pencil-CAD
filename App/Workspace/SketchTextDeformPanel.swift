@@ -15,7 +15,9 @@ struct SketchTextDeformSection: View {
         if let text = sketch.sketchText(at: index) {
             let deform = text.deform ?? SketchTextDeform()
             let mode = sketch.textDeformMode
-            PaletteSection("Verformen", detail: activeMode.map(\.rawValue)) {
+            // Build 184: ohne Verformung zunächst eingeklappt; die Zeile darunter sagt, was drin ist
+            PaletteSection("Verformen", detail: activeMode.map(\.rawValue) ?? "Perspektive, Hülle, Verzerren",
+                           expanded: text.deform != nil || mode != nil) {
                 VStack(alignment: .leading, spacing: PaletteStyle.spacing) {
                     IconSegment(choices: modeChoices(onPath: deform.path != nil),
                                 selected: activeMode.map { Set([$0.rawValue]) } ?? Set<String>()) { id in
@@ -126,7 +128,8 @@ struct SketchTextPathSection: View {
     var body: some View {
         if let text = sketch.sketchText(at: index) {
             let path = text.deform?.path
-            PaletteSection("Am Pfad ausrichten", detail: path == nil ? nil : (path?.source == nil ? "Kante" : "Kurve")) {
+            PaletteSection("Pfad", detail: path == nil ? "Kurve antippen" : (path?.source == nil ? "Kante" : "Kurve"),
+                           collapsible: false) {
                 VStack(alignment: .leading, spacing: PaletteStyle.spacing) {
                     if sketch.textDeformMode == .pickPath {
                         Text(SketchTextDeformMode.pickPath.hint)
