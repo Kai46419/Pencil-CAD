@@ -1,5 +1,15 @@
 [
  {
+  "build": 185,
+  "date": "20.12.2026",
+  "title": "KI: sagt jetzt, wenn eine Anweisung abgelehnt wurde – statt „Keine Antwort“",
+  "details": [
+   "Lehnt die Sicherheitsprüfung des KI-Dienstes (Anthropic) eine Anweisung ab, steht das jetzt mit Begründung im KI-Fenster. Bisher erschien nur „Keine Antwort.“",
+   "Eine abgelehnte Anweisung wird nicht mehr ins Gespräch übernommen. Vorher konnte sie dafür sorgen, dass auch die nächsten Anweisungen scheiterten.",
+   "Kommt aus anderem Grund nichts zurück, nennt die Meldung den Abbruchgrund."
+  ]
+ },
+ {
   "build": 184,
   "date": "14.12.2026",
   "title": "Text-Menü im rechten Fenster neu geordnet – nach dem Text-Dialog von Fusion",
@@ -205,15 +215,6 @@
   "details": [
    "Unter jedem Projekt steht jetzt seine Größe in MB. Ab 300 MB ist sie orange – solche Projekte öffnen langsam und belasten die App.",
    "Die KI baut ohne Größenangabe handlich (größtes Maß etwa 100 bis 300 mm) und nennt das Hüllmaß, statt meterlange, schwere Modelle zu erzeugen."
-  ]
- },
- {
-  "build": 163,
-  "date": "12.12.2026",
-  "title": "Diagnose für langsames Öffnen",
-  "details": [
-   "Die Diagnose misst jetzt die Schritte beim Öffnen eines Projekts (Dateien prüfen, Modell lesen, Netz rechnen, Darstellung) sowie Ordnergröße und freien Speicherplatz.",
-   "Dauert das Öffnen länger als 6 Sekunden, entsteht von selbst ein Bericht. In der Diagnose gibt es außerdem „Jetzigen Verlauf als Bericht festhalten“."
   ]
  }
 ]

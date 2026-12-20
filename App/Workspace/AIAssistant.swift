@@ -84,6 +84,8 @@ enum ClaudeClient {
         var totalInput: Int { input + cacheRead + cacheWrite }
     }
     static var usage = Usage()
+    /// Build 185: Begründung der letzten Ablehnung durch die Sicherheitsprüfung (stop_details der API), sonst leer
+    static var lastRefusal = ""
 
     /// Build 157 (Kai: „in Klammern der Betrag, was das kostet“): Listenpreise in US-Dollar je Million Tokens –
     /// Eingabe, Zwischenspeicher schreiben (5 min), Zwischenspeicher lesen, Ausgabe. Stand Dezember 2026
@@ -230,6 +232,15 @@ enum ClaudeClient {
             usage.cacheRead += count("cache_read_input_tokens")
             usage.cacheWrite += count("cache_creation_input_tokens")
             usage.output += count("output_tokens")
+        }
+        // Build 185: Lehnt die Sicherheitsprüfung von Anthropic eine Anfrage ab, kommt eine gewöhnliche Antwort ohne
+        // Text mit stop_reason "refusal"; stop_details nennt Kategorie und Begründung
+        lastRefusal = ""
+        if let details = json["stop_details"] as? [String: Any] {
+            var parts: [String] = []
+            if let category = details["category"] as? String, !category.isEmpty { parts.append("Kategorie „\(category)“") }
+            if let explanation = details["explanation"] as? String, !explanation.isEmpty { parts.append(explanation) }
+            lastRefusal = parts.joined(separator: ": ")
         }
         let content = json["content"] as? [[String: Any]] ?? []
         var text = ""

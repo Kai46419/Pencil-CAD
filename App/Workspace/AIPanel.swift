@@ -578,10 +578,15 @@ struct AIPanel: View {
             }
             // Gespräch: die letzten drei Anweisungen (ohne ihre Bilder), dann die neue
             let first: [String: Any] = ["role": "user", "content": content]
-            var messages: [[String: Any]] = session.pastTurns.suffix(3).flatMap { $0 } + [first]
+            // Build 185: Runden mit leerer Antwort (früher gemerkte Ablehnungen) nicht mitschicken – die API lehnte
+            // sonst auch die folgenden Anweisungen ab
+            let usable = session.pastTurns.filter { Self.isUsableTurn($0) }
+            var messages: [[String: Any]] = usable.suffix(3).flatMap { $0 } + [first]
             let turnStart = messages.count - 1
             var answer = ""
             var finished = false
+            var refused = false
+            var lastStop = ""
             ClaudeClient.usage = ClaudeClient.Usage()
             do {
                 for round in 0..<ClaudeClient.maxRounds {
@@ -589,6 +594,14 @@ struct AIPanel: View {
                     CrashLog.note("KI: Runde \(round + 1), Modell \(ClaudeClient.shortName), \(model.bodies.count) Körper")
                     session.entries[index].rounds = round
                     let reply = try await ClaudeClient.send(messages: messages, key: key)
+                    lastStop = reply.stop
+                    // Build 185 (Kai: „keine Antwort“ auf eine Anweisung): Die Sicherheitsprüfung von Anthropic hat
+                    // abgelehnt – das sagen, statt nichts zu zeigen, und die Anweisung nicht ins Gespräch übernehmen
+                    if reply.stop == "refusal" {
+                        refused = true
+                        answer = Self.refusalMessage(ClaudeClient.lastRefusal, partial: reply.text)
+                        break
+                    }
                     if !reply.text.isEmpty { answer = reply.text }
                     messages.append(["role": "assistant", "content": reply.content])
                     // Websuche läuft bei Anthropic weiter: dieselbe Unterhaltung ohne neue Nachricht erneut senden
@@ -634,7 +647,16 @@ struct AIPanel: View {
                     session.save()
                     messages.append(["role": "user", "content": results])
                 }
-                session.entries[index].answer = answer.isEmpty && agent.log.isEmpty ? "Keine Antwort." : answer
+                if answer.isEmpty && agent.log.isEmpty {
+                    // Build 185: sagen, warum nichts kam
+                    if lastStop == "max_tokens" {
+                        answer = "Keine Antwort: Die KI hat ihre Längengrenze schon beim Nachdenken erreicht. "
+                            + "Die Anweisung kürzer fassen oder in Schritte teilen."
+                    } else {
+                        answer = "Keine Antwort (Abbruchgrund der KI: \(lastStop.isEmpty ? "unbekannt" : lastStop))."
+                    }
+                }
+                session.entries[index].answer = answer
             } catch is CancellationError {
                 // Build 160: angehalten – kein Fehler; „Weitermachen“ setzt fort
                 session.entries[index].answer = (answer.isEmpty ? "" : answer + "\n")
@@ -666,7 +688,9 @@ struct AIPanel: View {
             }
             // Für die nächste Anweisung merken – nur vollständig beendete Runden (sonst fehlten Werkzeug-Ergebnisse
             // und die API lehnte das Gespräch ab); nach Abbruch oder Fehler steht stattdessen eine kurze Notiz
-            if finished {
+            if refused {
+                // Abgelehnte Anweisung nicht merken (sonst lehnt die API auch die nächsten ab)
+            } else if finished {
                 session.pastTurns.append(Self.withoutImages(Array(messages[turnStart...])))
             } else {
                 let done = agent.log.filter { $0.hasPrefix("✓") }.joined(separator: "\n")
@@ -696,6 +720,30 @@ struct AIPanel: View {
     }
 
     /// Nachrichten ohne Bilder (Fotos, Modellbilder) – für das Gedächtnis des Gesprächs, damit es klein bleibt.
+    /// Build 185: Meldung, wenn die Sicherheitsprüfung von Anthropic eine Anweisung ablehnt
+    static func refusalMessage(_ detail: String, partial: String) -> String {
+        var message = "Abgelehnt: Die Sicherheitsprüfung des KI-Dienstes (Anthropic) hat diese Anweisung nicht zugelassen"
+        message += detail.isEmpty ? "." : " – \(detail)."
+        message += " Es wurde nichts gebaut. Das entscheidet der KI-Dienst, nicht PencilCAD; meist liegt es am Thema "
+            + "der Anweisung (z. B. Waffen). Die Anweisung wird nicht ins Gespräch übernommen – du kannst normal "
+            + "weiterarbeiten oder das Teil mit den Werkzeugen von Hand konstruieren."
+        return partial.isEmpty ? message : partial + "\n" + message
+    }
+
+    /// Build 185: Eine gemerkte Runde taugt nur, wenn jede Nachricht darin Inhalt hat
+    static func isUsableTurn(_ turn: [[String: Any]]) -> Bool {
+        for message in turn {
+            if let text = message["content"] as? String {
+                if text.isEmpty { return false }
+            } else if let blocks = message["content"] as? [Any] {
+                if blocks.isEmpty { return false }
+            } else {
+                return false
+            }
+        }
+        return !turn.isEmpty
+    }
+
     private static func withoutImages(_ messages: [[String: Any]]) -> [[String: Any]] {
         func strip(_ blocks: [[String: Any]]) -> [[String: Any]] {
             blocks.map { block -> [String: Any] in
