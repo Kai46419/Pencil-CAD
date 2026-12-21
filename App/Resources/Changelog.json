@@ -1,5 +1,16 @@
 [
  {
+  "build": 201,
+  "date": "22.12.2026",
+  "title": "Neu: Haken-Generator – Wandhaken und Gabeln",
+  "details": [
+   "ERSTELLEN › Haken (oder in der Suche „Haken“): Weite der Öffnung, Höhe der Lippe, Stärke, Breite und Höhe der Rückplatte eingeben.",
+   "Die Rundung innen ist einstellbar: klein für einen Kleiderhaken, groß für eine Gabel, in der eine Stange oder ein Werkzeugstiel liegt.",
+   "Ein bis vier Schraublöcher über der Lippe, damit der Schraubendreher herankommt; M3, M4 oder Holzschrauben 3,5, mit Senkung.",
+   "Der Haken liegt auf der Seite: so gedruckt laufen die Schichten durch Arm und Platte und er trägt am meisten."
+  ]
+ },
+ {
   "build": 200,
   "date": "22.12.2026",
   "title": "Neu: Schellen-Generator – Schnappclip und Sattelschelle",
@@ -227,17 +238,6 @@
    "Eine fertige Freiform antippen: unten erscheint der Knopf „Freiform weiterformen“, er öffnet sie wieder im Werkzeug.",
    "START › Neue Freiform zeigt jetzt auch die vorhandenen Freiformen als Liste zum Weiterformen. In den Ebenen steht bei diesen Körpern „Freiform“.",
    "Lässt sich eine Freiform nicht mehr öffnen, nennt die Meldung jetzt den Grund (z. B. gebohrt, gerundet, skaliert). Verschobene Kopien werden wieder erkannt."
-  ]
- },
- {
-  "build": 181,
-  "date": "13.12.2026",
-  "title": "Freiform: Gröber, mehrere Felder wählen, Erweitern und Schleife",
-  "details": [
-   "Gröber: macht „Feiner“ wieder rückgängig – je vier Vierecke des Käfigs werden eines. Feine Details gehen dabei verloren; „Schritt zurück“ holt sie wieder.",
-   "Mehrere Felder wählen: Antippen sammelt jetzt immer – jedes weitere Feld kommt dazu, erneutes Antippen nimmt es heraus, neben den Körper tippen hebt alles auf. Der Schalter „Mehrere sammeln“ entfällt.",
-   "Ziehen: Ein gewähltes Feld nimmt die ganze Auswahl mit, ein nicht gewähltes wird allein gezogen.",
-   "Erweitern nimmt alles dazu, was an die Auswahl grenzt. Schleife wählt den ganzen Kantenzug bzw. – bei zwei benachbarten Vierecken – den Ring um den Körper."
   ]
  }
 ]

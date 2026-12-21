@@ -229,6 +229,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genClip)
             },
+            CommandItem(id: "genHook", title: "Haken-Generator", subtitle: "Wandhaken aus einem Stück, auch als Gabel für Stangen und Werkzeugstiele",
+                        systemImage: "arrow.turn.right.up",
+                        keywords: "haken wandhaken garderobenhaken kleiderhaken wandhalter halter gabel werkzeughalter aufhängen garage werkstatt hook generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genHook)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

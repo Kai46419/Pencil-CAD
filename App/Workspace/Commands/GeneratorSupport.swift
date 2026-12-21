@@ -13,7 +13,7 @@ extension ModelCommandID {
     /// Info-Fenster links.
     var isGenerator: Bool {
         switch self {
-        case .genBox, .genBin, .genGrille, .genGear, .genHinge, .genPipe, .genKnob, .genClip: return true
+        case .genBox, .genBin, .genGrille, .genGear, .genHinge, .genPipe, .genKnob, .genClip, .genHook: return true
         default: return false
         }
     }

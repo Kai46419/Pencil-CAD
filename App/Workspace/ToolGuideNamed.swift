@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genHook":
+            return n("genHook", "Weite der Öffnung, Lippe und Stärke eingeben", "Breite, Rückplatte und Schrauben wählen",
+                     "OK – der Haken liegt auf der Seite, so wird gedruckt")
         case "genClip":
             return n("genClip", "Art wählen und den Durchmesser von Rohr oder Kabel eingeben", "Breite, Wand und Befestigung einstellen",
                      "OK – die Schelle liegt auf der Seite, so wird gedruckt")
@@ -1556,6 +1559,26 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genHook":
+            // Build 201: Seitenprofil zeichnet sich, wird zur Breite ausgezogen, eine Last hängt sich ein
+            let draw = e(0.05, 0.4)
+            let widen = e(0.44, 0.62)
+            let hang = e(0.68, 0.84)
+            let o = V(26, 22, 0)
+            // Profil in der X/Z-Ebene: Platte hoch, Arm nach vorn, Lippe hoch
+            let shape: [V] = [V(o.x, o.y, 0), V(o.x + 22, o.y, 0), V(o.x + 22, o.y, 10), V(o.x + 18, o.y, 10),
+                              V(o.x + 18, o.y, 4), V(o.x + 4, o.y, 4), V(o.x + 4, o.y, 34), V(o.x, o.y, 34)]
+            let deep: Double = 14 * widen
+            path3(shape.map { V($0.x, $0.y + deep, $0.z) }, closed: true, color: line, width: 1.2, opacity: widen * f)
+            for corner in shape {
+                path3([corner, V(corner.x, corner.y + deep, corner.z)], color: line, width: 1, opacity: widen * f)
+            }
+            path3(shape, progress: draw, closed: true, color: blue, width: 2, opacity: f)
+            // Last: ein Ring hängt in der Öffnung
+            path3(ring(V(o.x + 11, o.y + 7, 4 + 16 * (1 - hang)), 5, n: 20).map { V($0.x, o.y + 7, 9 + 16 * (1 - hang) + ($0.y - o.y - 7)) },
+                  closed: true, color: Color.orange, width: 2.4, opacity: e(0.64, 0.7) * f)
+            pill("Seitenprofil", at: sp(0.5, 0.1), opacity: e(0.06, 0.12) * (1 - e(0.4, 0.46)) * f)
+            pill("Breite", at: sp(0.5, 0.1), opacity: e(0.46, 0.52) * (1 - e(0.64, 0.7)) * f)
         case "genClip":
             // Build 200: Clip liegt auf der Wand, das Rohr drückt sich von vorn hinein und rastet ein
             let appear = e(0.03, 0.12) * f
