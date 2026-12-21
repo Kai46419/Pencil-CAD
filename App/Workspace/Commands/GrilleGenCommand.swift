@@ -1,0 +1,274 @@
+import SwiftUI
+import simd
+
+// Build 194 (Kai: „Ich möchte auch einen Mustergenerator haben … Wabengitter … aus Dreiecken oder allen möglichen
+// Formen“): Mustergenerator, erster Teil – neue Platte mit Rahmen (Rechteck oder Kreis) und Muster.
+//
+// Maße im Eigenschaften-Fenster, die Vorschau ist das echte Modell (GrilleGenerator.swift). Links das Info-Fenster
+// mit Zahl der Öffnungen, offener Fläche, Material und Gewicht. OK legt die Platte als einen Körper an.
+// Der zweite Teil (Muster in eine vorhandene Form oder Fläche legen) folgt als eigener Build.
+
+enum GrilleKey {
+    static let frame = "frame"
+    static let length = "length"
+    static let width = "width"
+    static let corner = "corner"
+    static let diameter = "diameter"
+    static let thickness = "thickness"
+    static let border = "border"
+    static let kind = "kind"
+    static let opening = "opening"
+    static let web = "web"
+    static let stretch = "stretch"
+    static let angle = "angle"
+    static let rounding = "rounding"
+    static let edge = "edge"
+}
+
+enum GrilleGenCommand: ModelCommandDriver {
+    static let id: ModelCommandID = .genGrille
+    static let title = "Mustergenerator"
+    static let icon = "circle.hexagongrid"
+    static var explanation: String? {
+        "Gitterplatte mit Rahmen: Form und Maße der Platte eingeben, Muster wählen (Wabe, Raute, Dreieck, Quadrat, "
+            + "Ziegel, Rundloch, Langloch, Lamellen), dazu die Größe der Öffnungen und die Breite der Stege. Die Stege "
+            + "sind überall gleich breit, auch bei gestreckten oder gedrehten Mustern. Am Rand bleiben nur ganze "
+            + "Öffnungen – oder sie werden am Rahmen angeschnitten."
+    }
+
+    static let presets = GeneratorPresetStore(
+        storageKey: "grille.presets",
+        valueKeys: [GrilleKey.length, GrilleKey.width, GrilleKey.corner, GrilleKey.diameter, GrilleKey.thickness,
+                    GrilleKey.border, GrilleKey.opening, GrilleKey.web, GrilleKey.stretch, GrilleKey.angle,
+                    GrilleKey.rounding],
+        choiceKeys: [GrilleKey.frame, GrilleKey.kind, GrilleKey.edge],
+        flagKeys: [])
+
+    static func make(_ ws: Workspace) -> ModelCommand {
+        let cmd = ModelCommand(id, inputs: [])
+        cmd.putNumber(GrilleKey.length, 120)
+        cmd.putNumber(GrilleKey.width, 80)
+        cmd.putNumber(GrilleKey.corner, 4)
+        cmd.putNumber(GrilleKey.diameter, 100)
+        cmd.putNumber(GrilleKey.thickness, 2)
+        cmd.putNumber(GrilleKey.border, 6)
+        cmd.putNumber(GrilleKey.opening, 8)
+        cmd.putNumber(GrilleKey.web, 1.6)
+        cmd.putNumber(GrilleKey.stretch, 1)
+        cmd.putNumber(GrilleKey.angle, 0)
+        cmd.putNumber(GrilleKey.rounding, 0)
+        cmd.choices[GrilleKey.frame] = GrilleFrame.rectangle.rawValue
+        cmd.choices[GrilleKey.kind] = GrilleKind.honeycomb.rawValue
+        cmd.choices[GrilleKey.edge] = "whole"
+        GeneratorPlacement.remember(cmd, ws)
+        cmd.autoOperation = false
+        ws.model.resetSelection()
+        ws.tool = .select
+        return cmd
+    }
+
+    /// Maße und Wahl aus dem Befehl
+    static func spec(_ cmd: ModelCommand) -> GrilleSpec {
+        var spec = GrilleSpec()
+        spec.frame = GrilleFrame(rawValue: cmd.option(GrilleKey.frame, default: "")) ?? .rectangle
+        spec.length = cmd.number(GrilleKey.length, default: 120)
+        spec.width = cmd.number(GrilleKey.width, default: 80)
+        spec.corner = cmd.number(GrilleKey.corner, default: 4)
+        spec.diameter = cmd.number(GrilleKey.diameter, default: 100)
+        spec.thickness = cmd.number(GrilleKey.thickness, default: 2)
+        spec.border = cmd.number(GrilleKey.border, default: 6)
+        spec.kind = GrilleKind(rawValue: cmd.option(GrilleKey.kind, default: "")) ?? .honeycomb
+        spec.opening = cmd.number(GrilleKey.opening, default: 8)
+        spec.web = cmd.number(GrilleKey.web, default: 1.6)
+        spec.stretch = cmd.number(GrilleKey.stretch, default: 1)
+        spec.angle = cmd.number(GrilleKey.angle, default: 0)
+        spec.rounding = cmd.number(GrilleKey.rounding, default: 0)
+        spec.clipped = cmd.option(GrilleKey.edge, default: "whole") == "clipped"
+        return spec
+    }
+
+    static func origin(_ cmd: ModelCommand, spec: GrilleSpec) -> SIMD3<Double> {
+        GeneratorPlacement.origin(cmd, halfWidth: spec.size.x / 2)
+    }
+
+    static func preview(_ cmd: ModelCommand, _ ws: Workspace) -> String? {
+        CommandCache.run(cmd) { compute(cmd, ws) }
+    }
+
+    private static func compute(_ cmd: ModelCommand, _ ws: Workspace) -> String? {
+        let model = ws.model
+        let spec = Self.spec(cmd)
+        model.message = nil
+        guard model.requireKernel() else { return model.message }
+        let base: SIMD3<Double> = origin(cmd, spec: spec)
+        let started = Date()
+        let built = model.grilleShape(spec, at: base)
+        guard let plate = built.shape, let layout = built.layout else {
+            model.dropPreview()
+            cmd.choices[GeneratorKey.info] = nil
+            cmd.choices[GeneratorKey.advice] = nil
+            return built.error ?? "Maße ungültig."
+        }
+        let solved = Date()
+        let name: String = "Gitter \(spec.kind.rawValue)"
+        model.showGenerator([GeneratorPart(shape: plate, name: name, cutColor: nil)], title: name, cut: false, planeY: base.y)
+        let shown = Date()
+        var lines: [String] = infoLines(spec, layout: layout, volume: plate.volume)
+        let solving: Double = solved.timeIntervalSince(started)
+        let drawing: Double = shown.timeIntervalSince(solved)
+        if solving + drawing > 0.4 {
+            lines.append("Rechenzeit: Körper \(number(solving)) s · Anzeige \(number(drawing)) s")
+        }
+        cmd.choices[GeneratorKey.blocks] = "\(spec.kind.rawValue)\t\(spec.kind.purpose)"
+        cmd.choices[GeneratorKey.info] = lines.joined(separator: "\n")
+        cmd.choices[GeneratorKey.advice] = advice(spec, layout: layout)
+        return nil
+    }
+
+    private static func number(_ value: Double, _ digits: Int = 1) -> String {
+        GeneratorText.number(value, digits)
+    }
+
+    static func infoLines(_ spec: GrilleSpec, layout: GrilleLayoutResult, volume: Double) -> [String] {
+        var lines: [String] = []
+        if spec.frame == .circle {
+            lines.append("Platte Ø \(number(spec.diameter)) × \(number(spec.thickness)) mm, Rahmen \(number(spec.border)) mm")
+        } else {
+            let size: String = "\(number(spec.length)) × \(number(spec.width)) × \(number(spec.thickness))"
+            lines.append("Platte \(size) mm, Rahmen \(number(spec.border)) mm")
+        }
+        let count: Int = layout.cells.count
+        if layout.cut > 0 {
+            lines.append("\(count) Öffnungen, davon \(layout.cut) am Rand angeschnitten")
+        } else {
+            lines.append("\(count) Öffnungen")
+        }
+        let field: Double = GrilleLayout.window(spec).area
+        if field > 0 {
+            let share: Double = layout.open / field * 100
+            lines.append("Offene Fläche \(number(layout.open / 100)) cm² · \(number(share, 0)) % des Felds")
+        }
+        lines.append("\(spec.kind.openingName) \(number(spec.opening)) mm · Steg \(number(spec.web, 2)) mm")
+        if let material = GeneratorText.material(volume) { lines.append(material) }
+        return lines
+    }
+
+    /// Hinweis zur Druckbarkeit; nil = nichts zu sagen
+    static func advice(_ spec: GrilleSpec, layout: GrilleLayoutResult) -> String? {
+        if spec.web < 0.9 {
+            return "Unter 0,9 mm Steg sind es mit der 0,4er Düse weniger als zwei Bahnen – das Gitter wird zerbrechlich."
+        }
+        if spec.opening < 2 {
+            return "Öffnungen unter 2 mm laufen beim Drucken leicht zu."
+        }
+        if layout.cells.count > 600 {
+            return "Bei so vielen Öffnungen wird die Vorschau träge. Größere Öffnungen rechnen schneller."
+        }
+        if spec.kind == .louver, spec.thickness < 1.2 {
+            return "Lange Schlitze machen eine dünne Platte weich – ab 1,6 mm Dicke bleibt sie gerade."
+        }
+        return nil
+    }
+
+    /// Antippen im Modell ändert nichts: die Vorschau soll man gefahrlos drehen und antippen können.
+    static func tapped(_ tap: CommandTap, _ cmd: ModelCommand, _ ws: Workspace) -> Bool {
+        true
+    }
+
+    static func canCommit(_ cmd: ModelCommand, _ ws: Workspace) -> Bool {
+        cmd.error == nil && ws.model.hasPreview
+    }
+
+    static func commit(_ cmd: ModelCommand, _ ws: Workspace) {
+        let spec = Self.spec(cmd)
+        ws.model.commitPreview()
+        ws.model.message = "Gitterplatte mit \(spec.kind.rawValue) angelegt – sie liegt flach und druckt ohne Stützen."
+    }
+
+    static func rows(_ cmd: ModelCommand, _ ws: Workspace) -> AnyView {
+        AnyView(GrilleRows(cmd: cmd, ws: ws))
+    }
+
+    /// Name einer Vorlage aus dem aktuellen Stand
+    static func presetName(_ cmd: ModelCommand) -> String {
+        let spec = Self.spec(cmd)
+        let size: String = spec.frame == .circle ? "Ø \(number(spec.diameter))"
+                                                 : "\(number(spec.length)) × \(number(spec.width))"
+        return "\(spec.kind.rawValue) \(number(spec.opening))/\(number(spec.web, 2)), \(size)"
+    }
+}
+
+private struct GrilleRows: View {
+    @ObservedObject var cmd: ModelCommand
+    let ws: Workspace
+
+    private typealias Key = GrilleKey
+
+    private static let frames = GrilleFrame.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let kinds = GrilleKind.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let edges = [CommandChoice(id: "whole", title: "Nur ganze"), CommandChoice(id: "clipped", title: "Anschneiden")]
+
+    private var plateForm: GrilleFrame {
+        GrilleFrame(rawValue: cmd.option(Key.frame, default: "")) ?? .rectangle
+    }
+
+    private var kind: GrilleKind {
+        GrilleKind(rawValue: cmd.option(Key.kind, default: "")) ?? .honeycomb
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            GeneratorPresetMenu(cmd: cmd, workspace: ws, store: GrilleGenCommand.presets) { GrilleGenCommand.presetName(cmd) }
+            PaletteSection("Platte", collapsible: false) { plate }
+            PaletteSection("Muster", collapsible: false) { pattern }
+            PaletteSection("Feinheiten", collapsible: false) { details }
+        }
+    }
+
+    @ViewBuilder private var plate: some View {
+        CommandOptionRow(title: "Form", cmd: cmd, key: Key.frame, options: Self.frames,
+                         fallback: GrilleFrame.rectangle.rawValue, workspace: ws)
+        if plateForm == .circle {
+            GeneratorSizeRow(title: "Durchmesser", cmd: cmd, key: Key.diameter, fallback: 100, range: 10...400, step: 1,
+                             workspace: ws)
+        } else {
+            GeneratorSizeRow(title: "Länge", cmd: cmd, key: Key.length, fallback: 120, range: 10...400, step: 1, workspace: ws)
+            GeneratorSizeRow(title: "Breite", cmd: cmd, key: Key.width, fallback: 80, range: 10...400, step: 1, workspace: ws)
+            CommandNumberRow(title: "Eckenradius", cmd: cmd, key: Key.corner, fallback: 4, workspace: ws,
+                             adjust: { min(max($0, 0), 100) })
+        }
+        CommandNumberRow(title: "Dicke", cmd: cmd, key: Key.thickness, fallback: 2, workspace: ws,
+                         adjust: { min(max($0, 0.4), 50) })
+        CommandNumberRow(title: "Rahmen", cmd: cmd, key: Key.border, fallback: 6, workspace: ws,
+                         adjust: { min(max($0, 0.8), 100) })
+    }
+
+    @ViewBuilder private var pattern: some View {
+        CommandOptionRow(title: "Muster", cmd: cmd, key: Key.kind, options: Self.kinds,
+                         fallback: GrilleKind.honeycomb.rawValue, workspace: ws) { id in
+            // Jedes Muster bringt seine übliche Streckung mit
+            if let picked = GrilleKind(rawValue: id) { cmd.putNumber(Key.stretch, picked.usualStretch) }
+        }
+        GeneratorSizeRow(title: kind.openingName, cmd: cmd, key: Key.opening, fallback: 8, range: 1...60, step: 0.5,
+                         workspace: ws)
+        CommandNumberRow(title: "Steg", cmd: cmd, key: Key.web, fallback: 1.6, workspace: ws,
+                         adjust: { min(max($0, 0.4), 30) })
+        if kind.stretches {
+            CommandNumberRow(title: kind == .slot ? "Länge (× Breite)" : "Streckung", cmd: cmd, key: Key.stretch,
+                             fallback: 1, unit: "×", workspace: ws, adjust: { min(max($0, 1), 6) })
+        }
+    }
+
+    @ViewBuilder private var details: some View {
+        CommandNumberRow(title: "Muster drehen", cmd: cmd, key: Key.angle, fallback: 0, unit: "°", workspace: ws,
+                         adjust: { min(max($0, -180), 180) })
+        if kind.polygonal {
+            CommandNumberRow(title: "Ecken der Öffnungen runden", cmd: cmd, key: Key.rounding, fallback: 0, workspace: ws,
+                             adjust: { min(max($0, 0), 20) })
+        }
+        if kind.polygonal, kind != .louver {
+            CommandOptionRow(title: "Öffnungen am Rand", cmd: cmd, key: Key.edge, options: Self.edges, fallback: "whole",
+                             workspace: ws)
+        }
+    }
+}

@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genGrille":
+            return n("genGrille", "Form und Maße der Platte eingeben", "Muster wählen, Öffnung und Steg einstellen",
+                     "OK – die Gitterplatte liegt flach und druckt ohne Stützen")
         case "genBin":
             return n("genBin", "Breite, Tiefe und Höhe eingeben", "Frontlippe, Schild und Stapelnasen wählen",
                      "OK – Kasten und Schild liegen druckfertig nebeneinander")
@@ -1538,6 +1541,46 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genGrille":
+            // Build 194: Platte erscheint, Waben füllen das Feld Reihe für Reihe, dann dreht das Muster auf Rauten
+            let plateIn = e(0.04, 0.16)
+            let filling = e(0.2, 0.56)
+            let swap = e(0.64, 0.78)
+            let o = V(8, 8, 0)
+            let size = V(58, 40, 2.5)
+            box(o, size, top: Color.secondary.opacity(0.06), opacity: plateIn * f)
+            let top = size.z
+            // Rahmen innen
+            let rim = 5.0
+            path3([V(o.x + rim, o.y + rim, top), V(o.x + size.x - rim, o.y + rim, top),
+                   V(o.x + size.x - rim, o.y + size.y - rim, top), V(o.x + rim, o.y + size.y - rim, top)],
+                  closed: true, color: line, width: 1, opacity: plateIn * f)
+            // Öffnungen: vier Reihen, jede zweite versetzt; erst Sechsecke, dann Rauten
+            let pitch = 9.0
+            let rows = 4, columns = 5
+            for row in 0..<rows {
+                for column in 0..<columns {
+                    let shift: Double = row % 2 == 0 ? 0 : pitch / 2
+                    let cx: Double = o.x + rim + 5.5 + Double(column) * pitch + shift
+                    let cy: Double = o.y + rim + 4.5 + Double(row) * pitch * 0.82
+                    guard cx < o.x + size.x - rim - 3.5 else { continue }
+                    let order: Double = Double(row * columns + column) / Double(rows * columns)
+                    let shown: Double = min(max((filling - order * 0.8) / 0.2, 0), 1)
+                    guard shown > 0.01 else { continue }
+                    let radius = 3.6
+                    var hexagon: [V] = []
+                    for corner in 0..<6 {
+                        let angle: Double = Double.pi / 6 + Double.pi / 3 * Double(corner)
+                        hexagon.append(V(cx + radius * cos(angle), cy + radius * sin(angle), top))
+                    }
+                    path3(hexagon, closed: true, color: blue, width: 1.4, opacity: shown * (1 - swap) * f)
+                    let diamond: [V] = [V(cx + 4.2, cy, top), V(cx, cy + 2.6, top), V(cx - 4.2, cy, top), V(cx, cy - 2.6, top)]
+                    path3(diamond, closed: true, color: blue, width: 1.4, opacity: shown * swap * f)
+                }
+            }
+            pill("Platte mit Rahmen", at: sp(0.5, 0.1), opacity: e(0.03, 0.09) * (1 - e(0.18, 0.24)) * f)
+            pill("Wabe", at: sp(0.5, 0.1), opacity: e(0.24, 0.3) * (1 - e(0.6, 0.66)) * f)
+            pill("Raute", at: sp(0.5, 0.1), opacity: e(0.68, 0.74) * (1 - e(0.86, 0.9)) * f)
         case "genBin":
             // Build 192: Kasten wächst, das Schild schiebt sich in den Halter, ein zweiter Kasten senkt sich auf die Nasen
             let grow = e(0.05, 0.24)

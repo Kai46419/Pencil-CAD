@@ -193,6 +193,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genBin)
             },
+            CommandItem(id: "genGrille", title: "Mustergenerator", subtitle: "Gitterplatte mit Rahmen: Wabe, Raute, Dreieck, Quadrat, Lochblech, Langloch, Lamellen",
+                        systemImage: "circle.hexagongrid",
+                        keywords: "muster mustergenerator gitter wabe waben wabengitter honeycomb raute rauten renngitter kühlergitter tuning dreieck dreiecke quadrat lochblech rundloch langloch lamellen lüftungsgitter grill abdeckung sieb lautsprecher pattern generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genGrille)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

@@ -158,6 +158,9 @@ enum ModelRibbon {
             // Build 192 (Kai: „Schraubendosen“): vorn offener, stapelbarer Kasten mit Schild
             list.append(command(.genBin, "Stapelkasten", "Vorn offener Kasten für Kleinteile – stapelbar, mit Schild",
                                 "tray.2", heading: "GENERATOREN", featured: true, ws))
+            // Build 194 (Kai: „Mustergenerator … Wabengitter“): Gitterplatte mit Rahmen und Muster
+            list.append(command(.genGrille, "Muster", "Gitterplatte: Wabe, Raute, Dreieck, Lochblech, Lamellen",
+                                "circle.hexagongrid", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

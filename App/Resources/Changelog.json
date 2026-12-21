@@ -1,5 +1,19 @@
 [
  {
+  "build": 194,
+  "date": "22.12.2026",
+  "title": "Neu: Mustergenerator – Gitterplatten mit Wabe, Raute, Dreieck, Lochblech, Lamellen",
+  "details": [
+   "ERSTELLEN › Muster (oder in der Suche „Muster“): eine Platte mit Rahmen, rechteckig oder rund, und darin ein Muster aus Öffnungen.",
+   "Neun Muster: Wabe, Raute, Dreieck, Quadrat, Ziegel, Rundloch versetzt, Rundloch gerade, Langloch, Lamellen.",
+   "Einstellbar: Größe der Öffnung, Breite der Stege, Streckung, Drehung des Musters, gerundete Ecken der Öffnungen.",
+   "Die Stege sind überall genau gleich breit – auch gestreckt und gedreht.",
+   "Am Rand bleiben nur ganze Öffnungen, oder sie werden am Rahmen angeschnitten.",
+   "Info-Fenster links: Zahl der Öffnungen, offene Fläche in cm² und Prozent, Material und Gewicht.",
+   "Dies ist der erste Teil. Das Muster in eine vorhandene Form oder Fläche zu legen folgt als nächster Build."
+  ]
+ },
+ {
   "build": 193,
   "date": "21.12.2026",
   "title": "Verschlussgenerator: echter Schnitt, Rohrformen, Sechskant-Deckel, Loch, zwei Verschlüsse",
@@ -219,16 +233,6 @@
    "Auf der Startseite steht unter jedem Projekt, was die KI dafür bisher gekostet hat (geschätzt).",
    "Im KI-Fenster steht oben nur noch der Betrag des geöffneten Projekts; ein neues Projekt beginnt bei null. Die Summe über alle Projekte steht in den KI-Einstellungen.",
    "Der Betrag zählt weiter, auch wenn der Gesprächsverlauf geleert wird. Bei älteren Projekten wird er aus dem gespeicherten Verlauf zusammengezählt und kann deshalb zu niedrig sein."
-  ]
- },
- {
-  "build": 174,
-  "date": "12.12.2026",
-  "title": "Absturz beim Skalieren: bessere Diagnose",
-  "details": [
-   "Am 12.12. stürzte die App im Geometriekern ab, als die KI einen Körper skalierte. Die Ursache ließ sich aus dem Bericht nicht bestimmen, weil er nur Adressen enthielt.",
-   "Ab jetzt bleiben die Funktionsnamen in der App: Der nächste Absturzbericht nennt die Stelle beim Namen.",
-   "Skalieren schreibt seine Zwischenschritte in den Bericht und rechnet leichter: Die Mitte kommt aus dem Hüllquader statt aus einem eigens gerechneten feinen Netz."
   ]
  }
 ]

@@ -59,6 +59,8 @@ enum ModelCommandID: String, CaseIterable {
     case genBox
     // Build 192: Stapelkasten (BinGenCommand.swift)
     case genBin
+    // Build 194: Mustergenerator – Gitterplatte (GrilleGenCommand.swift)
+    case genGrille
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList
