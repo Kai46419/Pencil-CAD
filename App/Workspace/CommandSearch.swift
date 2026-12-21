@@ -247,6 +247,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genVent)
             },
+            CommandItem(id: "genSpring", title: "Feder", subtitle: "Federn zum Drucken: Zickzack, Flachspirale, Schraubenfeder",
+                        systemImage: "alternatingcurrent",
+                        keywords: "feder federn zickzack druckfeder zugfeder spiralfeder flachspirale drehfeder schraubenfeder wendel spring federrate generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genSpring)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

@@ -21,6 +21,7 @@ extension ModelCommands {
         register(HookGenCommand.self)
         register(PulleyGenCommand.self)
         register(VentGenCommand.self)
+        register(SpringGenCommand.self)
         register(BoxCommand.self)
         register(CylinderCommand.self)
         register(SphereCommand.self)

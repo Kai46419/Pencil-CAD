@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genSpring":
+            return n("genSpring", "Art der Feder wählen", "Maße eingeben – links stehen Federrate und Federweg",
+                     "OK – Zickzack und Spirale liegen flach und drucken ohne Stützen")
         case "genVent":
             return n("genVent", "Größe des Lüfters wählen", "Muster, Öffnung und Steg einstellen",
                      "OK – das Gitter liegt flach und druckt ohne Stützen")
@@ -1565,6 +1568,34 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genSpring":
+            // Build 204: Zickzack-Feder zeichnet sich, wird zusammengedrückt und federt zurück
+            let draw = e(0.05, 0.4)
+            let press = e(0.5, 0.64) - e(0.72, 0.86)
+            let o = V(10, 16, 0)
+            let total: Double = 46 - 14 * press
+            let plate = 4.0
+            let wide = 18.0
+            box(o, V(plate, wide, 5), top: Color.secondary.opacity(0.08), opacity: f)
+            box(V(o.x + total - plate, o.y, 0), V(plate, wide, 5), top: Color.secondary.opacity(0.08), opacity: f)
+            var meander: [V] = []
+            let blades = 7
+            let span: Double = total - 2 * plate
+            for index in 0...blades {
+                let x: Double = o.x + plate + span * Double(index) / Double(blades)
+                let low: Double = o.y + 1.5
+                let high: Double = o.y + wide - 1.5
+                if index % 2 == 0 {
+                    meander.append(V(x, low, 5))
+                    meander.append(V(x, high, 5))
+                } else {
+                    meander.append(V(x, high, 5))
+                    meander.append(V(x, low, 5))
+                }
+            }
+            path3(meander, progress: draw, color: blue, width: 2.2, opacity: f)
+            pill("Zickzack-Feder", at: sp(0.5, 0.1), opacity: e(0.06, 0.12) * (1 - e(0.42, 0.48)) * f)
+            pill("federt auf Druck und Zug", at: sp(0.5, 0.1), opacity: e(0.5, 0.56) * (1 - e(0.86, 0.92)) * f)
         case "genVent":
             // Build 203: Platte mit vier Löchern, Ringe und Speichen zeichnen sich von innen nach außen
             let appear = e(0.03, 0.12) * f
