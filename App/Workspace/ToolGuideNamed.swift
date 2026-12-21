@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genVent":
+            return n("genVent", "Größe des Lüfters wählen", "Muster, Öffnung und Steg einstellen",
+                     "OK – das Gitter liegt flach und druckt ohne Stützen")
         case "genPulley":
             return n("genPulley", "Profil und Zähnezahl wählen", "Riemenbreite, Borde, Bohrung und Nabe einstellen",
                      "OK – die Scheibe steht aufrecht, die Nabe oben")
@@ -1562,6 +1565,31 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genVent":
+            // Build 203: Platte mit vier Löchern, Ringe und Speichen zeichnen sich von innen nach außen
+            let appear = e(0.03, 0.12) * f
+            let grow = e(0.2, 0.62)
+            let o = V(12, 8, 0)
+            let side = 40.0
+            box(o, V(side, side, 2), top: Color.secondary.opacity(0.06), opacity: appear)
+            let c = V(o.x + side / 2, o.y + side / 2, 2)
+            for corner in 0..<4 {
+                let dx: Double = corner % 2 == 0 ? -15 : 15
+                let dy: Double = corner < 2 ? -15 : 15
+                path3(ring(V(c.x + dx, c.y + dy, 2), 1.6, n: 12), closed: true, color: line, width: 1.2, opacity: appear)
+            }
+            for level in 0..<4 {
+                let radius: Double = 4 + 4.3 * Double(level)
+                let shown: Double = min(max(grow * 4 - Double(level), 0), 1)
+                path3(ring(c, radius, n: 36), closed: true, color: blue, width: 1.6, opacity: shown * f)
+            }
+            for spoke in 0..<4 {
+                let angle: Double = Double.pi / 4 + Double.pi / 2 * Double(spoke)
+                path3([V(c.x + 4 * cos(angle), c.y + 4 * sin(angle), 2), V(c.x + 17 * cos(angle), c.y + 17 * sin(angle), 2)],
+                      progress: grow, color: blue, width: 2, opacity: f)
+            }
+            pill("Lüfter 80 mm", at: sp(0.5, 0.1), opacity: e(0.04, 0.1) * (1 - e(0.22, 0.28)) * f)
+            pill("Ringe und Speichen", at: sp(0.5, 0.1), opacity: e(0.3, 0.36) * (1 - e(0.8, 0.86)) * f)
         case "genPulley":
             // Build 202: zwei Scheiben, ein Riemen läuft um beide – die kleine dreht schneller
             let appear = e(0.03, 0.12) * f

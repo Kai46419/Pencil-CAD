@@ -182,6 +182,9 @@ enum ModelRibbon {
             // Build 202: Riemenscheiben-Generator
             list.append(command(.genPulley, "Riemenscheibe", "Zahnriemenscheibe GT2 / HTD, Umlenkrolle, Keilrille",
                                 "circle.circle", heading: "GENERATOREN", featured: true, ws))
+            // Build 203: Lüftungsgitter
+            list.append(command(.genVent, "Lüftungsgitter", "Schutzgitter für Lüfter 40 bis 140 mm",
+                                "fanblades", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

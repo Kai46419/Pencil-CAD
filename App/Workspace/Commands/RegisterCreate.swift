@@ -20,6 +20,7 @@ extension ModelCommands {
         register(ClipGenCommand.self)
         register(HookGenCommand.self)
         register(PulleyGenCommand.self)
+        register(VentGenCommand.self)
         register(BoxCommand.self)
         register(CylinderCommand.self)
         register(SphereCommand.self)

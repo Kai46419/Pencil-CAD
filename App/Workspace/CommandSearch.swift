@@ -241,6 +241,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genPulley)
             },
+            CommandItem(id: "genVent", title: "Lüftungsgitter", subtitle: "Schutzgitter für Lüfter 40 bis 140 mm mit passendem Lochabstand",
+                        systemImage: "fanblades",
+                        keywords: "lüftungsgitter lüftergitter lüfter gitter fingerschutz schutzgitter ventilator fan grill pc gehäuse ringe speichen abdeckung generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genVent)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

@@ -75,6 +75,8 @@ enum ModelCommandID: String, CaseIterable {
     case genHook
     // Build 202: Riemenscheiben-Generator (PulleyGenCommand.swift)
     case genPulley
+    // Build 203: Lüftungsgitter (VentGenCommand.swift)
+    case genVent
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList

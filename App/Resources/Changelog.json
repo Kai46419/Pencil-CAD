@@ -1,5 +1,17 @@
 [
  {
+  "build": 203,
+  "date": "22.12.2026",
+  "title": "Neu: Lüftungsgitter – Schutzgitter für Lüfter 40 bis 140 mm",
+  "details": [
+   "ERSTELLEN › Lüftungsgitter (oder in der Suche „Lüfter“): Größe des Lüfters wählen – 40, 50, 60, 70, 80, 92, 120 oder 140 mm.",
+   "Die vier Schraublöcher sitzen im passenden Lochabstand, auf Wunsch gesenkt.",
+   "Muster: das klassische Ringgitter mit 3 bis 12 Speichen (nimmt am wenigsten Luft), dazu Wabe, Rundloch, Raute und Quadrat.",
+   "Info-Fenster links: Lochabstand, Zahl der Öffnungen, offene Fläche in cm² und Prozent, Material.",
+   "Für andere Formen und freie Maße gibt es den Mustergenerator."
+  ]
+ },
+ {
   "build": 202,
   "date": "22.12.2026",
   "title": "Neu: Riemenscheiben-Generator – GT2, HTD, Umlenkrolle, Keilrille",
@@ -228,18 +240,6 @@
    "Die Pfad-Optionen (Position, Umkehren, Versatz, Abstand) erscheinen nur beim Typ „Text am Pfad“.",
    "Zeichen, Verformen (Perspektive, Hülle, Verzerren) und Lage liegen eingeklappt darunter – antippen klappt sie auf.",
    "„In Kurven umwandeln“, Fixieren und Löschen stehen unten unter „Aktionen“."
-  ]
- },
- {
-  "build": 183,
-  "date": "13.12.2026",
-  "title": "Freiform: Schleife einfügen, Einrücken, Drehen, Abflachen, Glätten",
-  "details": [
-   "Schleife einfügen: „Kanten“ wählen, eine Kante antippen – quer durch sie läuft eine neue Kantenschleife um den Körper. Mehr Punkte nur an dieser Stelle, ohne alles feiner zu machen.",
-   "Einrücken: in jedem gewählten Viereck entsteht ein kleineres – als Ansatz für Zapfen oder Mulden.",
-   "Drehen ±15°, Abflachen und Glätten für die Auswahl (ohne Auswahl: die ganze Form). Die Achse folgt der Einstellung „Richtung“.",
-   "Ist eine Freiform gewählt, steht oben in der Rubrik AUSWAHL als erste Kachel „Freiform weiterformen“.",
-   "Die Werkzeuge der Karte sind jetzt nach Käfig, Flächen und Auswahl gruppiert."
   ]
  }
 ]
