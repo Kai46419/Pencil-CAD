@@ -223,7 +223,7 @@ struct GearResult {
 
 extension ModelStore {
     /// Kontur der Bohrung um center (leer = keine Bohrung)
-    private func gearBoreWire(_ kind: GearBore, size: Double, center: SIMD3<Double>) -> [NSNumber] {
+    func gearBoreWire(_ kind: GearBore, size: Double, center: SIMD3<Double>) -> [NSNumber] {
         let radius: Double = size / 2
         func numbers(_ x: Double, _ y: Double) -> [NSNumber] {
             [NSNumber(value: center.x + x), NSNumber(value: center.y + y), NSNumber(value: center.z)]

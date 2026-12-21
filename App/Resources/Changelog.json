@@ -1,5 +1,17 @@
 [
  {
+  "build": 202,
+  "date": "22.12.2026",
+  "title": "Neu: Riemenscheiben-Generator – GT2, HTD, Umlenkrolle, Keilrille",
+  "details": [
+   "ERSTELLEN › Riemenscheibe (oder in der Suche „Riemenscheibe“): Zahnriemenscheiben für GT2 (2 mm), HTD 3M und HTD 5M.",
+   "Zähnezahl, Riemenbreite, Borde (keine, einer, zwei) und Zahnzugabe für den Druck einstellbar; der Außen-Ø folgt aus Teilung und Zähnezahl.",
+   "Dazu glatte Umlenkrollen mit Borden und Scheiben mit Keilrille.",
+   "Bohrung rund, als D-Welle oder Sechskant; Nabe mit Querloch für eine Madenschraube M3.",
+   "Die Nutform ist aus den Kennradien der Riemenprofile aufgebaut und mit echten Riemen noch nicht erprobt – bitte erst eine kleine Scheibe zur Probe drucken."
+  ]
+ },
+ {
   "build": 201,
   "date": "22.12.2026",
   "title": "Neu: Haken-Generator – Wandhaken und Gabeln",
@@ -228,16 +240,6 @@
    "Drehen ±15°, Abflachen und Glätten für die Auswahl (ohne Auswahl: die ganze Form). Die Achse folgt der Einstellung „Richtung“.",
    "Ist eine Freiform gewählt, steht oben in der Rubrik AUSWAHL als erste Kachel „Freiform weiterformen“.",
    "Die Werkzeuge der Karte sind jetzt nach Käfig, Flächen und Auswahl gruppiert."
-  ]
- },
- {
-  "build": 182,
-  "date": "13.12.2026",
-  "title": "Freiform wieder öffnen: Knopf „Freiform weiterformen“",
-  "details": [
-   "Eine fertige Freiform antippen: unten erscheint der Knopf „Freiform weiterformen“, er öffnet sie wieder im Werkzeug.",
-   "START › Neue Freiform zeigt jetzt auch die vorhandenen Freiformen als Liste zum Weiterformen. In den Ebenen steht bei diesen Körpern „Freiform“.",
-   "Lässt sich eine Freiform nicht mehr öffnen, nennt die Meldung jetzt den Grund (z. B. gebohrt, gerundet, skaliert). Verschobene Kopien werden wieder erkannt."
   ]
  }
 ]

@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genPulley":
+            return n("genPulley", "Profil und Zähnezahl wählen", "Riemenbreite, Borde, Bohrung und Nabe einstellen",
+                     "OK – die Scheibe steht aufrecht, die Nabe oben")
         case "genHook":
             return n("genHook", "Weite der Öffnung, Lippe und Stärke eingeben", "Breite, Rückplatte und Schrauben wählen",
                      "OK – der Haken liegt auf der Seite, so wird gedruckt")
@@ -1559,6 +1562,30 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genPulley":
+            // Build 202: zwei Scheiben, ein Riemen läuft um beide – die kleine dreht schneller
+            let appear = e(0.03, 0.12) * f
+            let run: Double = t
+            let small = V(20, 30, 0)
+            let large = V(50, 30, 0)
+            let radiusSmall = 7.0, radiusLarge = 13.0
+            path3(ring(small, radiusSmall, n: 28), closed: true, color: blue, width: 2, opacity: appear)
+            path3(ring(large, radiusLarge, n: 36), closed: true, color: blue, width: 2, opacity: appear)
+            // Riemen: obere und untere Gerade (Tangenten grob waagerecht versetzt)
+            let lean: Double = (radiusLarge - radiusSmall) / 30
+            path3([V(small.x - radiusSmall * lean, small.y + radiusSmall, 0), V(large.x - radiusLarge * lean, large.y + radiusLarge, 0)],
+                  color: line, width: 2.4, opacity: appear)
+            path3([V(small.x - radiusSmall * lean, small.y - radiusSmall, 0), V(large.x - radiusLarge * lean, large.y - radiusLarge, 0)],
+                  color: line, width: 2.4, opacity: appear)
+            // Markierungen drehen mit: klein schneller als groß
+            let turnSmall: Double = 2 * Double.pi * run * 2
+            let turnLarge: Double = turnSmall * radiusSmall / radiusLarge
+            path3([small, V(small.x + radiusSmall * cos(turnSmall), small.y + radiusSmall * sin(turnSmall), 0)], color: blue,
+                  width: 1.6, opacity: appear)
+            path3([large, V(large.x + radiusLarge * cos(turnLarge), large.y + radiusLarge * sin(turnLarge), 0)], color: blue,
+                  width: 1.6, opacity: appear)
+            pill("Profil · Zähne", at: sp(0.5, 0.1), opacity: e(0.04, 0.1) * (1 - e(0.3, 0.36)) * f)
+            pill("Riemen", at: sp(0.5, 0.1), opacity: e(0.4, 0.46) * (1 - e(0.84, 0.9)) * f)
         case "genHook":
             // Build 201: Seitenprofil zeichnet sich, wird zur Breite ausgezogen, eine Last hängt sich ein
             let draw = e(0.05, 0.4)

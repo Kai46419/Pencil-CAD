@@ -87,7 +87,7 @@ extension Workspace {
         case .sheetFlange, .sheetPathFlange, .sheetHem, .sheetFold, .sheetPerforate, .sheetConvert, .sheetUnfold,
              .sheetRefold, .sheetFlatPattern, .sheetRules, .sheetRuleList, .sheetBaseFlange, .sheetEdgeFlange,
              .sheetContourFlange, .sheetKanten, .sheetBox, .frame, .motion, .stress, .joint, .assembly,
-             .closure, .genBox, .genBin, .genGrille, .genGear, .genHinge, .genPipe, .genKnob, .genClip, .genHook: return nil
+             .closure, .genBox, .genBin, .genGrille, .genGear, .genHinge, .genPipe, .genKnob, .genClip, .genHook, .genPulley: return nil
         }
     }
 

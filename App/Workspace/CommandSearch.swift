@@ -235,6 +235,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genHook)
             },
+            CommandItem(id: "genPulley", title: "Riemenscheiben-Generator", subtitle: "Zahnriemenscheiben für GT2 und HTD, glatte Umlenkrollen, Scheiben mit Keilrille",
+                        systemImage: "circle.circle",
+                        keywords: "riemenscheibe riemenscheiben zahnriemen zahnriemenrad zahnriemenscheibe gt2 htd riemen umlenkrolle rolle keilriemen rundriemen pulley belt generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genPulley)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false
