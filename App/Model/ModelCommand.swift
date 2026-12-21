@@ -79,6 +79,8 @@ enum ModelCommandID: String, CaseIterable {
     case genVent
     // Build 204: Feder (SpringGenCommand.swift)
     case genSpring
+    // Build 205: Lager (BearingGenCommand.swift)
+    case genBearing
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList

@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genBearing":
+            return n("genBearing", "Art wählen: Rollenlager oder Drehteller", "Bohrung, Außen-Ø, Höhe und Spiel eingeben",
+                     "OK – drei Körper, die zusammen gedruckt werden")
         case "genSpring":
             return n("genSpring", "Art der Feder wählen", "Maße eingeben – links stehen Federrate und Federweg",
                      "OK – Zickzack und Spirale liegen flach und drucken ohne Stützen")
@@ -1568,6 +1571,29 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genBearing":
+            // Build 205: zwei Ringe erscheinen, die Rollen dazwischen, dann dreht sich der Innenring
+            let appear = e(0.04, 0.16) * f
+            let fill = e(0.2, 0.5)
+            let turn = e(0.56, 0.9)
+            let c = V(34, 28, 6)
+            path3(ring(c, 22, n: 48), closed: true, color: line, width: 1.6, opacity: appear)
+            path3(ring(c, 18, n: 48), closed: true, color: line, width: 1.2, opacity: appear)
+            path3(ring(c, 9, n: 36), closed: true, color: line, width: 1.2, opacity: appear)
+            path3(ring(c, 5, n: 24), closed: true, color: line, width: 1.6, opacity: appear)
+            let rollers = 8
+            for index in 0..<rollers {
+                let shown: Double = min(max(fill * Double(rollers) - Double(index), 0), 1)
+                let angle: Double = 2 * Double.pi * Double(index) / Double(rollers) + turn * Double.pi / 4
+                let m = V(c.x + 13.5 * cos(angle), c.y + 13.5 * sin(angle), c.z)
+                path3(ring(m, 4, n: 20), closed: true, color: blue, width: 1.8, opacity: shown * f)
+            }
+            // Marke am Innenring zeigt die Drehung
+            let mark: Double = turn * Double.pi / 2
+            path3([V(c.x + 5 * cos(mark), c.y + 5 * sin(mark), c.z), V(c.x + 9 * cos(mark), c.y + 9 * sin(mark), c.z)],
+                  color: blue, width: 2.2, opacity: appear)
+            pill("in einem Stück gedruckt", at: sp(0.5, 0.1), opacity: e(0.22, 0.28) * (1 - e(0.5, 0.56)) * f)
+            pill("läuft auf Rollen", at: sp(0.5, 0.1), opacity: e(0.58, 0.64) * (1 - e(0.9, 0.96)) * f)
         case "genSpring":
             // Build 204: Zickzack-Feder zeichnet sich, wird zusammengedrückt und federt zurück
             let draw = e(0.05, 0.4)

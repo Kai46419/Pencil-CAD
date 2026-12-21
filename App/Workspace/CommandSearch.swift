@@ -253,6 +253,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genSpring)
             },
+            CommandItem(id: "genBearing", title: "Lager", subtitle: "Rollenlager und Drehteller, die fertig zusammengebaut aus dem Drucker kommen",
+                        systemImage: "smallcircle.filled.circle",
+                        keywords: "lager kugellager rollenlager wälzlager drehteller drehlager drehkranz drehscheibe lazy susan bearing print in place generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genBearing)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false
