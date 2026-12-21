@@ -229,6 +229,9 @@ extension ToolGuides {
         case "assembly":
             return n("assembly", "Regler eines Gelenks ziehen", "Alles, was daran hängt, bewegt sich mit",
                      "Rot = Kollision · OK übernimmt die Stellung")
+        case "closure":
+            return n("closure", "Innen-Ø, Außen-Ø und Länge eingeben", "Verschluss wählen: Schraubdeckel, Steckdeckel oder Stopfen",
+                     "OK – Rohr und passender Deckel liegen druckfertig nebeneinander")
         case "start.freeform":
             return n("startFreeform", "Grundform einfügen: Kugel, Mandel, Scheibe, Quader …",
                      "Mit dem Stift ein Viereck des Käfigs greifen und ziehen – der Körper folgt weich",
@@ -1529,6 +1532,32 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "closure":
+            // Build 186: Rohr wächst auf seine Länge, der Deckel kommt von oben und dreht sich fest
+            let grow = e(0.08, 0.3)
+            let down = e(0.42, 0.7)
+            let c = V(34, 24, 0)
+            let radius = 13.0
+            let height = 10.0 + 30.0 * grow
+            cyl(c, r: radius, h: height, top: Color.secondary.opacity(0.05), opacity: f)
+            // Bohrung und Gewindegänge oben am Rohr
+            path3(ring(V(c.x, c.y, height), radius - 3), closed: true, color: line, width: 1.2, opacity: f)
+            for k in 1...3 {
+                let z = height - Double(k) * 2.6
+                path3(ring(V(c.x, c.y, z), radius + 0.6), closed: true, color: blue, width: 1.1,
+                      opacity: e(0.3, 0.38) * f * 0.8)
+            }
+            // Deckel: schwebt über dem Rohr und senkt sich
+            let lift = 22.0 * (1 - down)
+            let capBottom = height - 8 + lift
+            let capOpacity = e(0.32, 0.4) * f
+            cyl(V(c.x, c.y, capBottom), r: radius + 2.5, h: 10, top: blue.opacity(0.25), opacity: capOpacity)
+            let turn = down * 2 * Double.pi
+            let mark = V(c.x + cos(turn) * (radius + 2.5), c.y + sin(turn) * (radius + 2.5), capBottom + 10)
+            dot(mark, radius: 3.5, color: blue, opacity: capOpacity)
+            pill("Innen-Ø · Außen-Ø · Länge", at: sp(0.5, 0.1), opacity: e(0.04, 0.1) * (1 - e(0.34, 0.4)) * f)
+            pill("Verschluss wählen", at: sp(0.5, 0.1), opacity: e(0.4, 0.46) * (1 - e(0.7, 0.76)) * f)
+            pill("Passt ✓", at: sp(0.72, 0.86), color: Color.green, opacity: e(0.74, 0.82) * f)
         case "startFreeform":
             // Build 180: glatter Körper im Käfig – der Stift greift das obere Viereck und zieht, der Körper folgt weich
             let pull = e(0.2, 0.58)

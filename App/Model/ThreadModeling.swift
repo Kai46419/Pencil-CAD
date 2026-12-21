@@ -163,10 +163,10 @@ extension ModelStore {
         let lead = spec.lead
         let extra = p + 0.5
         let geometry = ThreadGeometry(family: spec.family, size: spec.size, pitch: p, clearance: spec.clearance,
-                                      external: external)
+                                      external: external, form: spec.customForm)
         let failed = "Gewinde ließ sich nicht mit dem Körper verrechnen – Länge oder Größe ändern."
         let numbers: (Double) -> [NSNumber]? = { z in
-            ThreadProfile.kernelProfile(spec.family.form, pitch: p, major: geometry.major(at: z),
+            ThreadProfile.kernelProfile(spec.form, pitch: p, major: geometry.major(at: z),
                                         external: external)?.map { NSNumber(value: $0) }
         }
         var shape = body

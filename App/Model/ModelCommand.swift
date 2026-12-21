@@ -53,6 +53,8 @@ enum ModelCommandID: String, CaseIterable {
     case wrap, imprint, offsetEdges, mold, printCheck, meshSculpt
     // Build 180: Freiform mit Käfig (FormEditor.swift)
     case form
+    // Build 186: Verschlussgenerator – Rohr mit Deckel (ClosureCommand.swift)
+    case closure
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList

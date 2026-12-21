@@ -35,6 +35,10 @@ struct ThreadForm: Equatable {
     /// Rundgewinde DIN 405: Tiefe P/2, Rundung 0,23851 P an Spitze und Grund
     static let rounded = ThreadForm(flankStart: 15, flankEnd: 15, depth: 0.5, crest: 0, round: 0.23851,
                                   angleText: "30° rund")
+    /// Build 186: Druckgewinde für den 3D-Druck – beide Flanken 45° (drucken ohne Stützen), flach und mit breitem
+    /// Grund, damit es auch mit Schichtlinien leicht läuft
+    static let printable = ThreadForm(flankStart: 45, flankEnd: 45, depth: 0.35, crest: 0.15, round: 0,
+                                      angleText: "90°")
     /// Sägengewinde DIN 513: tragende Flanke 3° (zum Ende hin), Rückflanke 30°, Tiefe 0,75 P, Abflachung 0,264 P
     static let buttress = ThreadForm(flankStart: 30, flankEnd: 3, depth: 0.75, crest: 0.26384, round: 0,
                                      angleText: "3°/30°")
@@ -596,8 +600,16 @@ struct ThreadSpec: Equatable {
     /// Innengewinde im Sackloch: Gewinde endet um den Auslauf e1 nach DIN 76 vor dem Grund
     var runoutDIN76 = false
     var target: ThreadTarget?
+    /// Build 186 (Verschlussgenerator): freier Durchmesser statt einer Normgröße
+    var customSize: ThreadSize?
+    /// Build 186: eigenes Profil statt des Profils der Gewindeart (z. B. Druckgewinde 45°)
+    var customForm: ThreadForm?
+
+    /// Profil, mit dem gerechnet wird
+    var form: ThreadForm { customForm ?? family.form }
 
     var size: ThreadSize {
+        if let customSize { return customSize }
         let list = family.sizes
         return list[max(0, min(list.count - 1, sizeIndex))]
     }
@@ -628,8 +640,9 @@ struct ThreadGeometry {
     /// Lage der Bezugsebene (kegelig außen); innen liegt sie am Anfang (Fläche des Innengewindes)
     let gauge: Double
 
-    init(family: ThreadFamily, size: ThreadSize, pitch: Double, clearance: Double, external: Bool) {
-        depth = family.form.depth * pitch
+    init(family: ThreadFamily, size: ThreadSize, pitch: Double, clearance: Double, external: Bool,
+         form: ThreadForm? = nil) {
+        depth = (form ?? family.form).depth * pitch
         let shift = external ? -clearance / 2 : clearance / 2
         nominalRadius = size.diameter / 2 + shift
         taper = external ? family.taper : -family.taper

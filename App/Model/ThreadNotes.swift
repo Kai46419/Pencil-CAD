@@ -126,7 +126,7 @@ extension ThreadSpec {
     /// Kernradius eines Innengewindes: Kernlochbohrer plus Druckspiel, mindestens der Kern nach Grundprofil
     /// (kegelige Gewinde und Außengewinde: unverändert minor).
     func coreRadius(minor: Double, external: Bool) -> Double {
-        guard !external, !family.isTapered else { return minor }
+        guard !external, !family.isTapered, customForm == nil else { return minor }
         let drilled: Double = (tapDrill + clearance) / 2
         return max(minor, drilled)
     }

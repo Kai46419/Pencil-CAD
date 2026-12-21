@@ -149,6 +149,9 @@ enum ModelRibbon {
             list += primitives.map { id, primitive in
                 command(id, primitive.rawValue, "Grundkörper", primitive.systemImage, heading: "GRUNDKÖRPER", ws)
             }
+            // Build 186 (Kai: „Röhrengenerator oder Verschlussgenerator“): Rohr mit passendem Deckel aus Maßen
+            list.append(command(.closure, "Verschluss", "Rohr mit Schraubdeckel, Steckdeckel oder Stopfen",
+                                "cylinder.split.1x2", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

@@ -1,5 +1,19 @@
 [
  {
+  "build": 186,
+  "date": "21.12.2026",
+  "title": "Neu: Verschlussgenerator – Rohr mit passendem Deckel aus wenigen Maßen",
+  "details": [
+   "ERSTELLEN › Verschluss (oder in der Suche „Verschluss“): Innen-Ø, Außen-Ø und Länge eingeben, Boden geschlossen oder offen.",
+   "Drei Verschlüsse: Schraubdeckel, Steckdeckel und Stopfen (Stopfen wahlweise mit Nut für einen Dichtring).",
+   "Schraubdeckel mit fünf Gewinden: Druck 45° und Säge 45° (drucken ohne Stützen), Metrisch 60°, Trapez 30° und Rund; Steigung und 1–4 Gänge wählbar. Bei Gewinden, die schlecht drucken, steht ein Hinweis.",
+   "Griff am Schraubdeckel: glatt, Rändel oder Griffmulden. Spiel für den Druck 0,2 bis 0,5 mm.",
+   "Die Vorschau ist das echte Modell in der 3D-Ansicht. Darunter stehen Wand, Deckel-Ø, Inhalt in ml, Material in cm³ und das Gewicht in PLA.",
+   "OK legt Rohr und Deckel als zwei Körper an – der Deckel druckfertig daneben oder zur Ansicht über dem Rohr.",
+   "Bajonett und Schnappdeckel folgen in einem nächsten Build."
+  ]
+ },
+ {
   "build": 185,
   "date": "20.12.2026",
   "title": "KI: sagt jetzt, wenn eine Anweisung abgelehnt wurde – statt „Keine Antwort“",
@@ -206,15 +220,6 @@
    "Ersetzt ein Schritt einen Körper, gibt die App das Netz des alten Körpers frei. Bisher hielt jeder Schritt im Verlauf ein weiteres volles Netz im Arbeitsspeicher – bei vielen KI-Schritten an einem schweren Modell lief der Speicher voll.",
    "Speicherwächter: Wird der Arbeitsspeicher knapp, verwirft die App ältere Rückgängig-Schritte und sagt das, statt abzustürzen.",
    "Während die KI baut, wird das Modell einmal je Runde gespeichert statt nach jedem Einzelschritt."
-  ]
- },
- {
-  "build": 164,
-  "date": "12.12.2026",
-  "title": "Projektgröße auf der Startseite",
-  "details": [
-   "Unter jedem Projekt steht jetzt seine Größe in MB. Ab 300 MB ist sie orange – solche Projekte öffnen langsam und belasten die App.",
-   "Die KI baut ohne Größenangabe handlich (größtes Maß etwa 100 bis 300 mm) und nennt das Hüllmaß, statt meterlange, schwere Modelle zu erzeugen."
   ]
  }
 ]
