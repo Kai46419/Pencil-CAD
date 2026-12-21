@@ -1,5 +1,19 @@
 [
  {
+  "build": 196,
+  "date": "22.12.2026",
+  "title": "Neu: Zahnrad-Generator – Stirnrad, Radpaar, Zahnstange",
+  "details": [
+   "ERSTELLEN › Zahnrad (oder in der Suche „Zahnrad“): Modul und Zähnezahl eingeben, die Verzahnung wird als echte Evolvente gerechnet.",
+   "Drei Arten: ein Rad, ein Radpaar im richtigen Achsabstand, ein Rad mit Zahnstange.",
+   "Flankenspiel für den Druck wählbar (0 bis 0,3 mm je Rad), Eingriffswinkel 14,5°, 20° oder 25°.",
+   "Bei wenigen Zähnen wird das Profil von selbst verschoben, damit die Zahnfüße nicht unterschnitten werden.",
+   "Bohrung rund, als D-Welle oder Sechskant; auf Wunsch eine Nabe.",
+   "Info-Fenster links: Übersetzung, Achsabstand, Teilkreis und Kopfkreis, Weg der Zahnstange je Umdrehung, Material.",
+   "Schräg- und Pfeilverzahnung, Innenrad und Planetensatz folgen später."
+  ]
+ },
+ {
   "build": 195,
   "date": "22.12.2026",
   "title": "Mustergenerator: Muster in eine vorhandene Form legen oder in eine Fläche schneiden",
@@ -225,16 +239,6 @@
    "Einsetzen: „Platzieren“ lässt die Freiform ein eigenes Teil (weiter formbar), „Verschmelzen“ vereinigt sie fest mit einem Körper.",
    "Die KI hat dieselben Werkzeuge (Grundform anlegen, Pinsel, Bereich ziehen).",
    "Wichtig: Beim ersten Pinselstrich wird der Körper zum Netzkörper und verliert exakte Flächen. In der Leiste steht „Neue Freiform“ als dritte Kachel unter START; „Baugruppe bewegen“ ist je nach Platz im Menü START."
-  ]
- },
- {
-  "build": 176,
-  "date": "12.12.2026",
-  "title": "Fang mit dem Finger aussetzen, „Was ist neu“ unten",
-  "details": [
-   "Skizze: Liegt ein Finger auf dem Display, während der Stift schwebt oder zeichnet, ruht der gesamte Fang (Ausrichtung, Raster, Punkte). Der Punkt landet genau unter der Stiftspitze. Finger weg: Fang wieder an.",
-   "Das gilt für Spline, Kreis, Rechteck, Bogen und die übrigen Zeichenwerkzeuge. Im Linienwerkzeug bedeutet der Finger weiterhin den Bogen bzw. das Festhalten an Punkten; dort setzt Stift-Drücken den Fang für einen Strich aus.",
-   "Startseite: „Was ist neu“ steht jetzt ganz unten, unter den Projekten."
   ]
  }
 ]

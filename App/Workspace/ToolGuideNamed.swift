@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genGear":
+            return n("genGear", "Modul und Zähnezahl eingeben", "Ein Rad, Radpaar oder Rad mit Zahnstange wählen",
+                     "OK – die Räder liegen flach im richtigen Achsabstand")
         case "genGrille":
             return n("genGrille", "Form und Maße der Platte eingeben", "Muster wählen, Öffnung und Steg einstellen",
                      "OK – die Gitterplatte liegt flach und druckt ohne Stützen")
@@ -1541,6 +1544,38 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genGear":
+            // Build 196: zwei Räder im Eingriff drehen gegeneinander – das kleine schneller
+            let appear = e(0.03, 0.12) * f
+            let turning: Double = 2 * Double.pi * t * 0.25
+            let teethA = 8, teethB = 14
+            let unit = 2.4
+            let centerA = V(18, 30, 0)
+            let spacing: Double = unit * Double(teethA + teethB) / 2
+            let centerB = V(18 + spacing, 30, 0)
+            for wheel in 0..<2 {
+                let teeth: Int = wheel == 0 ? teethA : teethB
+                let middle: V = wheel == 0 ? centerA : centerB
+                let pitchRadius: Double = unit * Double(teeth) / 2
+                let start: Double = wheel == 0 ? turning
+                                               : Double.pi + Double.pi / Double(teethB) - turning * Double(teethA) / Double(teethB)
+                var outline: [V] = []
+                let part: Double = 2 * Double.pi / Double(teeth)
+                for tooth in 0..<teeth {
+                    let angle: Double = start + part * Double(tooth)
+                    // je Zahn vier Punkte: Fuß, Kopf, Kopf, Fuß
+                    let steps: [(Double, Double)] = [(-0.3, -1.1), (-0.14, 1), (0.14, 1), (0.3, -1.1)]
+                    for (share, height) in steps {
+                        let radius: Double = pitchRadius + unit * height
+                        let at: Double = angle + part * share
+                        outline.append(V(middle.x + radius * cos(at), middle.y + radius * sin(at), 0))
+                    }
+                }
+                path3(outline, closed: true, color: wheel == 0 ? blue : line, width: 1.6, opacity: appear)
+                path3(ring(middle, 2.2, n: 16), closed: true, color: line, width: 1, opacity: appear)
+            }
+            pill("Modul · Zähne", at: sp(0.5, 0.1), opacity: e(0.04, 0.1) * (1 - e(0.3, 0.36)) * f)
+            pill("8 : 14", at: sp(0.5, 0.1), opacity: e(0.38, 0.44) * (1 - e(0.84, 0.9)) * f)
         case "genGrille":
             // Build 194: Platte erscheint, Waben füllen das Feld Reihe für Reihe, dann dreht das Muster auf Rauten
             let plateIn = e(0.04, 0.16)

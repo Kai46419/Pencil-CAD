@@ -161,6 +161,9 @@ enum ModelRibbon {
             // Build 194 (Kai: „Mustergenerator … Wabengitter“): Gitterplatte mit Rahmen und Muster
             list.append(command(.genGrille, "Muster", "Gitterplatte: Wabe, Raute, Dreieck, Lochblech, Lamellen",
                                 "circle.hexagongrid", heading: "GENERATOREN", featured: true, ws))
+            // Build 196: Stirnräder mit Evolventenverzahnung – einzeln, als Paar, mit Zahnstange
+            list.append(command(.genGear, "Zahnrad", "Stirnrad, Radpaar im Eingriff oder Rad mit Zahnstange",
+                                "gearshape", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

@@ -199,6 +199,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genGrille)
             },
+            CommandItem(id: "genGear", title: "Zahnrad-Generator", subtitle: "Stirnrad mit Evolventenverzahnung, Radpaar im Eingriff, Rad mit Zahnstange",
+                        systemImage: "gearshape",
+                        keywords: "zahnrad zahnräder stirnrad getriebe übersetzung modul zähne evolvente ritzel zahnstange radpaar gear spur rack pinion generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genGear)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false
