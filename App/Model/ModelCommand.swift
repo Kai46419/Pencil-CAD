@@ -55,7 +55,7 @@ enum ModelCommandID: String, CaseIterable {
     case form
     // Build 186: Verschlussgenerator – Rohr mit Deckel (ClosureCommand.swift)
     case closure
-    // Build 191: Generatoren (GeneratorSupport.swift) – Box (BoxCommand.swift)
+    // Build 191: Generatoren (GeneratorSupport.swift) – Box (BoxGenCommand.swift)
     case genBox
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert

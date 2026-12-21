@@ -26,7 +26,7 @@ enum BoxKey {
     static let test = "test"
 }
 
-enum BoxCommand: ModelCommandDriver {
+enum BoxGenCommand: ModelCommandDriver {
     static let id: ModelCommandID = .genBox
     static let title = "Boxen-Generator"
     static let icon = "shippingbox"
@@ -259,7 +259,7 @@ private struct BoxRows: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            GeneratorPresetMenu(cmd: cmd, workspace: ws, store: BoxCommand.presets) { BoxCommand.presetName(cmd) }
+            GeneratorPresetMenu(cmd: cmd, workspace: ws, store: BoxGenCommand.presets) { BoxGenCommand.presetName(cmd) }
             PaletteSection("Box", collapsible: false) { box }
             PaletteSection("Fächer", collapsible: false) { cells }
             PaletteSection("Deckel", collapsible: false) { lidRows }

@@ -10,7 +10,7 @@ extension ModelCommands {
         register(HoleCommand.self)
         register(ThreadCommand.self)
         register(ClosureCommand.self)
-        register(BoxCommand.self)
+        register(BoxGenCommand.self)
         register(BoxCommand.self)
         register(CylinderCommand.self)
         register(SphereCommand.self)
