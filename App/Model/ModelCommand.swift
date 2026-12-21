@@ -63,6 +63,8 @@ enum ModelCommandID: String, CaseIterable {
     case genGrille
     // Build 196: Zahnrad-Generator (GearGenCommand.swift)
     case genGear
+    // Build 197: Scharnier-Generator (HingeGenCommand.swift)
+    case genHinge
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList

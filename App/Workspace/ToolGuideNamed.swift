@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genHinge":
+            return n("genHinge", "Länge, Blattbreite und Dicke eingeben", "Am Stück gedruckt oder mit Stift wählen",
+                     "OK – das Scharnier liegt flach und druckt ohne Stützen")
         case "genGear":
             return n("genGear", "Modul und Zähnezahl eingeben", "Ein Rad, Radpaar oder Rad mit Zahnstange wählen",
                      "OK – die Räder liegen flach im richtigen Achsabstand")
@@ -1544,6 +1547,29 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genHinge":
+            // Build 197: zwei Blätter liegen flach, das vordere klappt um die Rolle hoch und wieder zurück
+            let appear = e(0.03, 0.12) * f
+            let fold = e(0.3, 0.55) * (1 - e(0.68, 0.9))
+            let long = 44.0, wide = 16.0, thick = 2.5
+            let o = V(12, 26, 0)
+            // Blatt A (hinten, liegt still)
+            box(V(o.x, o.y - wide, 0), V(long, wide, thick), top: Color.secondary.opacity(0.08), opacity: appear)
+            // Blatt B klappt um die Achse (y = o.y) nach oben: Winkel 0 = flach, 90° = senkrecht
+            let turn: Double = fold * Double.pi * 0.55
+            let reachY: Double = wide * cos(turn)
+            let reachZ: Double = wide * sin(turn)
+            poly([V(o.x, o.y, thick), V(o.x + long, o.y, thick), V(o.x + long, o.y + reachY, thick + reachZ),
+                  V(o.x, o.y + reachY, thick + reachZ)], fill: blue.opacity(0.22), stroke: blue, opacity: appear)
+            // Rolle als Reihe kurzer Stücke entlang der Achse
+            for piece in 0..<5 {
+                let from: Double = o.x + long * Double(piece) / 5 + 0.8
+                let to: Double = o.x + long * Double(piece + 1) / 5 - 0.8
+                path3([V(from, o.y, thick + 1.2), V(to, o.y, thick + 1.2)], color: piece % 2 == 0 ? line : blue, width: 4,
+                      opacity: appear)
+            }
+            pill("Am Stück gedruckt", at: sp(0.5, 0.1), opacity: e(0.05, 0.11) * (1 - e(0.26, 0.32)) * f)
+            pill("0° – 180°", at: sp(0.5, 0.1), opacity: e(0.34, 0.4) * (1 - e(0.84, 0.9)) * f)
         case "genGear":
             // Build 196: zwei Räder im Eingriff drehen gegeneinander – das kleine schneller
             let appear = e(0.03, 0.12) * f

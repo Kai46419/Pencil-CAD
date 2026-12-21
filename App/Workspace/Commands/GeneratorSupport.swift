@@ -12,7 +12,10 @@ extension ModelCommandID {
     /// Generatoren fangen Antippen selbst ab (ohne Auswahlfeld ginge es sonst ans Auswahlwerkzeug) und zeigen das
     /// Info-Fenster links.
     var isGenerator: Bool {
-        self == .genBox || self == .genBin || self == .genGrille || self == .genGear
+        switch self {
+        case .genBox, .genBin, .genGrille, .genGear, .genHinge: return true
+        default: return false
+        }
     }
 }
 

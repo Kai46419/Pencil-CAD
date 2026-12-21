@@ -14,6 +14,7 @@ extension ModelCommands {
         register(BinGenCommand.self)
         register(GrilleGenCommand.self)
         register(GearGenCommand.self)
+        register(HingeGenCommand.self)
         register(BoxCommand.self)
         register(CylinderCommand.self)
         register(SphereCommand.self)

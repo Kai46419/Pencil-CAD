@@ -205,6 +205,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genGear)
             },
+            CommandItem(id: "genHinge", title: "Scharnier-Generator", subtitle: "Rollenscharnier mit zwei Blättern – am Stück gedruckt oder mit Stift",
+                        systemImage: "book",
+                        keywords: "scharnier scharniere gelenk klappe deckel tür band rollenscharnier print in place stift bolzen hinge generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genHinge)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false
