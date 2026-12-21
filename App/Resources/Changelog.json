@@ -1,5 +1,13 @@
 [
  {
+  "build": 188,
+  "date": "21.12.2026",
+  "title": "Bajonett: runder Rasthöcker",
+  "details": [
+   "Der Höcker, über den die Nocke kurz vor dem Anschlag einrastet, ist jetzt rund statt eckig. So gleitet die Nocke beim Auf- und Zudrehen darüber, statt an einer Kante zu hängen."
+  ]
+ },
+ {
   "build": 187,
   "date": "21.12.2026",
   "title": "Verschlussgenerator: Bajonett und Schnappdeckel",
@@ -212,15 +220,6 @@
    "Neue Darstellung unter ANSICHT bzw. im Anzeigemodus rechts: „Drahtmodell leicht“. Sie zeichnet nur die Kanten und vernetzt die Flächen gar nicht erst – sehr schnell und sparsam, auch bei schweren Modellen wie der Turbine.",
    "In dieser Darstellung lassen sich Flächen nicht antippen. Zum Bearbeiten wieder „Schattiert“ wählen.",
    "Die Konstruktion selbst war und bleibt exakt (STEP-Geometrie ohne Dreiecke) – Dreiecke gibt es nur für das schattierte Bild."
-  ]
- },
- {
-  "build": 166,
-  "date": "12.12.2026",
-  "title": "Anzeige mit Dreiecks-Budget",
-  "details": [
-   "Dein Diagnosebericht hat es gezeigt: Die Turbine wurde mit 7,4 Millionen Dreiecken dargestellt und belegte dafür 2 GB Arbeitsspeicher. Jetzt hat jeder Körper ein Budget von 400.000 Dreiecken; schwere Körper werden für die Anzeige gröber vernetzt.",
-   "Normale Teile bleiben so fein wie bisher. Die Form selbst, Maße und der Export sind nicht betroffen – nur das Bild am Schirm."
   ]
  }
 ]

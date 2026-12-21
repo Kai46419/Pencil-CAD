@@ -371,7 +371,8 @@ extension ModelStore {
 
     /// Bajonett-Deckel (Öffnung oben, base = Mitte der geschlossenen Seite): je Nocke eine Einführnut bis zur Öffnung
     /// und daneben die Rastnut. Zugedreht wird im Uhrzeigersinn – in dieser Lage (Deckel liegt umgedreht) läuft die
-    /// Rastnut darum zu kleineren Winkeln. Vor der Endlage steht ein kleiner Höcker, über den die Nocke einrastet.
+    /// Rastnut darum zu kleineren Winkeln. Vor der Endlage steht ein runder Höcker (Build 188: Ausschnitt eines
+    /// Rundstabs statt einer eckigen Stufe – die Nocke gleitet darüber und fällt dahinter ein, auf wie zu).
     private func bayonetCap(base: SIMD3<Double>, outerRadius: Double, gap: Double, capWall: Double, depth: Double,
                             layout: ClosureBayonet) -> PCKShape? {
         let up = SIMD3<Double>(0, 0, 1)
@@ -392,9 +393,13 @@ extension ModelStore {
               let slope = PCKShape.cone(base: base + up * flat, axis: up, bottomRadius: slotRadius,
                                         topRadius: boreRadius - 0.3, height: slotRadius - boreRadius + 0.3),
               let pocket = band.fusing(slope),
-              let shaft = PCKShape.cylinder(base: base + up * low, axis: up, radius: slotRadius, height: height - low + 1),
-              let core = PCKShape.cylinder(base: base + up * (low - 1), axis: up, radius: outerRadius + rise - 0.15,
-                                           height: height) else { return nil }
+              let shaft = PCKShape.cylinder(base: base + up * low, axis: up, radius: slotRadius,
+                                            height: height - low + 1) else { return nil }
+        // Höcker: ragt um Spiel + 0,15 mm in die Nut (die Nocke klemmt dort mit 0,15 mm) und ist 6° breit
+        let bulge: Double = gap + 0.15
+        let halfChord: Double = slotRadius * tan(3 * Double.pi / 180)
+        let rodRadius: Double = (halfChord * halfChord + bulge * bulge) / (2 * bulge)
+        let rodDistance: Double = slotRadius + rodRadius - bulge
         let degree: Double = Double.pi / 180
         let entry: Double = layout.width + 4 * degree
         let reach: Double = slotRadius * 1.1 + 2
@@ -405,18 +410,17 @@ extension ModelStore {
             let near: Double = middle - entry / 2
             let far: Double = near - layout.turn
             // Höcker direkt vor der Endlage der Nocke (sie liegt dann zwischen far und far + Breite + 2°)
-            let bumpFrom: Double = middle - layout.turn + layout.width / 2 + degree
-            let bumpTo: Double = bumpFrom + 5 * degree
+            let bumpAngle: Double = middle - layout.turn + layout.width / 2 + 4 * degree
+            let rodBase: SIMD3<Double> = wedgeBase + SIMD3<Double>(rodDistance * cos(bumpAngle),
+                                                                  rodDistance * sin(bumpAngle), 0)
             guard let entryWedge = closureWedge(center: wedgeBase, from: near, to: middle + entry / 2, radius: reach,
                                                 height: wedgeHeight),
                   let entryCut = shaft.intersecting(entryWedge),
                   let lockWedge = closureWedge(center: wedgeBase, from: far, to: near + degree, radius: reach,
                                                height: wedgeHeight),
                   let lockFull = pocket.intersecting(lockWedge),
-                  let bumpWedge = closureWedge(center: wedgeBase, from: bumpFrom, to: bumpTo, radius: reach,
-                                               height: wedgeHeight),
-                  let bump = bumpWedge.cutting(core),
-                  let lockCut = lockFull.cutting(bump),
+                  let rod = PCKShape.cylinder(base: rodBase, axis: up, radius: rodRadius, height: wedgeHeight),
+                  let lockCut = lockFull.cutting(rod),
                   let opened = cap.cutting(entryCut),
                   let locked = opened.cutting(lockCut) else { return nil }
             cap = locked
