@@ -1,5 +1,18 @@
 [
  {
+  "build": 198,
+  "date": "22.12.2026",
+  "title": "Neu: Rohrverbinder – Adapter, Muffe, Reduzierung, Schlauchtülle",
+  "details": [
+   "ERSTELLEN › Rohrverbinder (oder in der Suche „Rohrverbinder“): gerader Verbinder zwischen zwei Rohren oder Schläuchen.",
+   "Für jedes Ende wählbar: „Steckt in“ (Innen-Ø des Gegenstücks), „Geht über“ (Außen-Ø des Gegenstücks) oder „Schlauchtülle“ mit Rippen.",
+   "Wand, Spiel und Konus der Steckflächen einstellbar; innen auf Wunsch ein Anschlag, an dem das Rohr anliegt.",
+   "Der Übergang zwischen zwei Durchmessern ist flacher als 45° – der Verbinder steht aufrecht und druckt ohne Stützen.",
+   "Info-Fenster links: Länge, größter Durchmesser, Durchlass innen, Material. Schnittansicht zeigt das Innere.",
+   "Winkel, T- und Y-Stücke folgen später."
+  ]
+ },
+ {
   "build": 197,
   "date": "22.12.2026",
   "title": "Neu: Scharnier-Generator – am Stück gedruckt oder mit Stift",
@@ -227,17 +240,6 @@
    "Verformen: Frei transformieren, Verzerren, Perspektive, Hülle mit Vorlagen und „An Kurve ausrichten“ direkt aus der Textzeile (bisher nur im rechten Fenster).",
    "In Kurven: wandelt den Text in gewöhnliche Linien und Kurven um. Danach lassen sich Buchstaben beschneiden, einzeln verschieben und löschen; Inhalt und Schrift sind dann nicht mehr änderbar.",
    "Noch nicht dabei: mehrzeiliger Text mit Zeilenabstand und Abstand zwischen einzelnen Buchstabenpaaren."
-  ]
- },
- {
-  "build": 178,
-  "date": "13.12.2026",
-  "title": "Eigene Schriften von Schriftseiten",
-  "details": [
-   "Einfügen › „Schriften“ und im Textwerkzeug „Schriften hinzufügen …“: Schriftseiten öffnen sich in der App (DaFont, Google Fonts, Font Squirrel, 1001 Fonts). Eine heruntergeladene Schrift (TTF, OTF, auch in einer ZIP) landet automatisch in der Schriftliste unter „Eigene Schriften“.",
-   "Eigene Seiten lassen sich mit „Seite hinzufügen“ ergänzen und wieder entfernen.",
-   "„Aus Dateien“ übernimmt Schriftdateien, die schon auf dem iPad liegen. Unter „Eigene“ lassen sich Schriften wieder entfernen.",
-   "Die Schriften bleiben in der App gespeichert; Texte in Projekten finden sie beim nächsten Öffnen wieder."
   ]
  }
 ]

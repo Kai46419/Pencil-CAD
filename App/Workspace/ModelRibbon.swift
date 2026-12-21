@@ -167,6 +167,9 @@ enum ModelRibbon {
             // Build 197: Rollenscharnier – am Stück gedruckt oder mit Stift
             list.append(command(.genHinge, "Scharnier", "Rollenscharnier, am Stück gedruckt oder mit Stift",
                                 "book", heading: "GENERATOREN", featured: true, ws))
+            // Build 198: Rohrverbinder
+            list.append(command(.genPipe, "Rohrverbinder", "Adapter, Muffe, Reduzierung, Schlauchtülle",
+                                "arrow.up.and.down.circle", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

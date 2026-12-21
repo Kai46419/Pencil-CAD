@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genPipe":
+            return n("genPipe", "Für jedes Ende die Art wählen und das Maß des Gegenstücks eingeben", "Wand, Spiel und Konus einstellen",
+                     "OK – der Verbinder steht aufrecht und druckt ohne Stützen")
         case "genHinge":
             return n("genHinge", "Länge, Blattbreite und Dicke eingeben", "Am Stück gedruckt oder mit Stift wählen",
                      "OK – das Scharnier liegt flach und druckt ohne Stützen")
@@ -1547,6 +1550,21 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genPipe":
+            // Build 198: Verbinder steht aufrecht, unten steckt er in ein Rohr, von oben schiebt sich eines darüber
+            let appear = e(0.03, 0.12) * f
+            let plug = e(0.22, 0.42)
+            let slide = e(0.5, 0.72)
+            let c = V(34, 28, 0)
+            // Rohr unten (in das der Verbinder steckt) kommt von unten heran
+            cyl(V(c.x, c.y, -14 + 12 * plug), r: 12, h: 12, top: Color.secondary.opacity(0.1), opacity: e(0.16, 0.24) * f)
+            // Verbinder: unten dick, oben schlanker
+            cyl(V(c.x, c.y, 0), r: 10, h: 12, top: blue.opacity(0.2), opacity: appear)
+            cyl(V(c.x, c.y, 12), r: 8, h: 12, top: blue.opacity(0.28), opacity: appear)
+            // Rohr oben schiebt sich über das obere Ende
+            cyl(V(c.x, c.y, 34 - 18 * slide), r: 9.5, h: 12, top: Color.secondary.opacity(0.1), opacity: e(0.46, 0.54) * f)
+            pill("Steckt in", at: sp(0.5, 0.1), opacity: e(0.18, 0.24) * (1 - e(0.42, 0.48)) * f)
+            pill("Geht über", at: sp(0.5, 0.1), opacity: e(0.5, 0.56) * (1 - e(0.8, 0.86)) * f)
         case "genHinge":
             // Build 197: zwei Blätter liegen flach, das vordere klappt um die Rolle hoch und wieder zurück
             let appear = e(0.03, 0.12) * f

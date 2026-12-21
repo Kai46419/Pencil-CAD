@@ -211,6 +211,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genHinge)
             },
+            CommandItem(id: "genPipe", title: "Rohrverbinder", subtitle: "Gerader Adapter zwischen zwei Rohren oder Schläuchen – Muffe, Reduzierung, Schlauchtülle",
+                        systemImage: "arrow.up.and.down.circle",
+                        keywords: "rohrverbinder rohr adapter muffe reduzierung schlauch schlauchtülle tülle staubsauger absaugung ht-rohr gartenschlauch verbinder kupplung pipe hose fitting generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genPipe)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false
