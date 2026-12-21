@@ -11,6 +11,7 @@ extension ModelCommands {
         register(ThreadCommand.self)
         register(ClosureCommand.self)
         register(BoxCommand.self)
+        register(BoxCommand.self)
         register(CylinderCommand.self)
         register(SphereCommand.self)
         register(TorusCommand.self)

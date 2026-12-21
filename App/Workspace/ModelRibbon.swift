@@ -152,6 +152,9 @@ enum ModelRibbon {
             // Build 186 (Kai: „Röhrengenerator oder Verschlussgenerator“): Rohr mit passendem Deckel aus Maßen
             list.append(command(.closure, "Verschluss", "Rohr mit Schraub-, Bajonett-, Steck- oder Schnappdeckel",
                                 "cylinder.split.1x2", heading: "GENERATOREN", featured: true, ws))
+            // Build 191 (Kai: „Generator für Generator“): Box mit Fächern und Deckel
+            list.append(command(.genBox, "Box", "Box mit Fächern, Stülp-, Einlege- oder Schiebedeckel",
+                                "shippingbox", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

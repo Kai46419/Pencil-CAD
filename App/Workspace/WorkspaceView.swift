@@ -143,6 +143,12 @@ private struct WorkspaceContent: View {
                                 .padding(.leading, toolbarOnTop ? 0 : 84)
                                 .transition(.opacity)
                         }
+                        // Build 191: dasselbe für die weiteren Generatoren (GeneratorSupport.swift)
+                        if let command = workspace.command, command.id.isGenerator {
+                            GeneratorInfoCard(cmd: command)
+                                .padding(.leading, toolbarOnTop ? 0 : 84)
+                                .transition(.opacity)
+                        }
                     }
                     .padding(.leading, 16)
                     // Build 93: unter der Werkzeugleiste, auf Höhe der Titelleiste

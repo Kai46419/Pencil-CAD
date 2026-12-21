@@ -1,5 +1,19 @@
 [
  {
+  "build": 191,
+  "date": "21.12.2026",
+  "title": "Neu: Boxen-Generator – Box mit Fächern und Deckel",
+  "details": [
+   "ERSTELLEN › Box (oder in der Suche „Box“): Länge, Breite, Höhe, Wand, Boden und Eckenradius eingeben. Die Maße gelten wahlweise außen oder innen.",
+   "Fächer: bis 10 × 10, Trennwände in voller oder halber Höhe.",
+   "Drei Deckel: Stülpdeckel (greift außen über den Rand), Einlegedeckel (bündig, mit Rand nach innen) und Schiebedeckel (läuft in einer 45°-Nut, druckt ohne Stützen). Griffmulde wählbar.",
+   "Info-Fenster links: Innenmaße, Fachgröße, Inhalt gesamt und je Fach, Deckelmaße, Material und Gewicht.",
+   "Anzeige: Deckel daneben, über der Box oder aufgesetzt. Die Schnittansicht schneidet jetzt wirklich: ebene Schnittflächen wie bei einem Vollkörper, der Deckel in eigener Farbe.",
+   "Testdruck: nur der obere Rand mit Deckel, um die Passung zu prüfen. Eigene Vorlagen lassen sich speichern.",
+   "Dies ist der erste von vierzehn Generatoren; die nächsten folgen einzeln."
+  ]
+ },
+ {
   "build": 190,
   "date": "21.12.2026",
   "title": "Verschlussgenerator: Vorlagen, Deckel aufgesetzt, Schnittansicht",
@@ -208,19 +222,6 @@
   "title": "KI: Ausgabengrenze verständlich gemeldet",
   "details": [
    "Meldet die Claude-API, dass die monatliche Ausgabengrenze erreicht ist, erklärt die App das jetzt auf Deutsch und nennt die Stelle in der Claude Console, an der man die Grenze ändert."
-  ]
- },
- {
-  "build": 171,
-  "date": "12.12.2026",
-  "title": "Sehr viele Körper: Budget schon beim Vernetzen, KI fasst Muster zusammen",
-  "details": [
-   "Absturz beim Öffnen eines Modells mit 427 Körpern: Die Obergrenze für Dreiecke griff erst, nachdem alle Körper einzeln fein vernetzt waren. Jetzt wird beim Vernetzen mitgezählt; reicht es nicht, beginnt das ganze Modell eine Stufe gröber. Sehr große Modelle starten gleich grob.",
-   "Passt auch die gröbste Stufe nicht, werden die restlichen Körper nur mit Kanten gezeigt. Ist später wieder Luft, wird das Modell von selbst feiner. Die Stufe merkt sich das Projekt.",
-   "KI: Was starr zusammengehört, wird ein Körper. Muster (z. B. 96 Schaufeln) vereinigt die KI sofort mit dem Träger (Nabe). Mehrere Schaufelräder auf einer Welle werden ein Rotor.",
-   "Vereinigen vieler Körper läuft in einem Zug statt einzeln nacheinander (mit Prüfung des Ergebnisses, sonst wie bisher).",
-   "Diagnose: Berichte sind nach Uhrzeit sortiert, der neueste steht oben; die Zeile zeigt Datum und Uhrzeit zuerst.",
-   "Im Bericht stehen jetzt Zwischenstände des Vernetzens (Stufe, Körper, Dreiecke)."
   ]
  }
 ]

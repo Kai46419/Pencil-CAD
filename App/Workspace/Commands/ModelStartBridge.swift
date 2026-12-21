@@ -15,7 +15,7 @@ extension ModelCommands {
         if drivers.isEmpty { registerAll() }
         guard cmd.editing == nil else { return false }
         // Build 189: der Verschlussgenerator hat kein Auswahlfeld mehr; Antippen soll dort nichts auswählen
-        if cmd.id == .closure { return false }
+        if cmd.id == .closure || cmd.id.isGenerator { return false }
         return legacyTapIDs.contains(cmd.id) || cmd.inputs.isEmpty
     }
 }
@@ -87,7 +87,7 @@ extension Workspace {
         case .sheetFlange, .sheetPathFlange, .sheetHem, .sheetFold, .sheetPerforate, .sheetConvert, .sheetUnfold,
              .sheetRefold, .sheetFlatPattern, .sheetRules, .sheetRuleList, .sheetBaseFlange, .sheetEdgeFlange,
              .sheetContourFlange, .sheetKanten, .sheetBox, .frame, .motion, .stress, .joint, .assembly,
-             .closure: return nil
+             .closure, .genBox: return nil
         }
     }
 

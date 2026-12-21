@@ -1,0 +1,433 @@
+import Foundation
+import simd
+
+// Build 191 (Kai: „Boxen-Generator mit Deckel und Fächern“): Box aus wenigen Maßen.
+//
+// Die Box ist ein Block mit gerundeten Ecken, aus dem die Fächer in einem Schritt ausgeschnitten werden (exakte
+// Bögen, keine Vielecke). Der Deckel entsteht umgedreht daneben – so liegt seine glatte Seite auf dem Druckbett und
+// er druckt ohne Stützen. Alle Maße in mm; die Box steht mit der Mitte ihres Bodens auf origin.
+
+/// Art des Deckels
+enum BoxLid: String, CaseIterable, Identifiable {
+    case none = "Ohne"
+    case cap = "Stülpdeckel"
+    case inset = "Einlegedeckel"
+    case slide = "Schiebedeckel"
+
+    var id: Self { self }
+
+    var purpose: String {
+        switch self {
+        case .none:
+            return "Offene Box, etwa als Schubladeneinsatz oder Sortierkasten."
+        case .cap:
+            return "Der Deckel greift außen über den Rand. Unempfindlich beim Drucken, hält durch sein Gewicht und "
+                + "etwas Reibung."
+        case .inset:
+            return "Der Deckel schließt außen bündig ab und hat innen einen Rand, der in die Öffnung greift. "
+                + "Sieht sauber aus und lässt sich stapeln."
+        case .slide:
+            return "Der Deckel läuft in einer schrägen Nut (45°, druckt ohne Stützen) und wird von vorn eingeschoben. "
+                + "Er kann nicht abfallen – gut für Kleinteile und Spiele."
+        }
+    }
+}
+
+/// Höhe der Trennwände
+enum BoxDividers: String, CaseIterable, Identifiable {
+    case full = "Volle Höhe"
+    case half = "Halbe Höhe"
+
+    var id: Self { self }
+}
+
+/// Wo der Deckel steht
+enum BoxPlace: String {
+    case beside
+    case above
+    case seated
+}
+
+/// Maße und Wahl des Boxen-Generators
+struct BoxSpec: Equatable {
+    /// Außenmaße der Box ohne Deckel
+    var length: Double = 100
+    var width: Double = 70
+    var height: Double = 50
+    var wall: Double = 2
+    var floor: Double = 2
+    /// Eckenradius außen (0 = eckig)
+    var radius: Double = 4
+    /// Fächer in X und Y
+    var columns = 1
+    var rows = 1
+    var divider: Double = 1.2
+    var dividers: BoxDividers = .full
+    var lid: BoxLid = .cap
+    /// Spiel je Seite zwischen Box und Deckel
+    var clearance: Double = 0.3
+    /// Stülpdeckel: Höhe des Rands, der über die Box greift
+    var lidHeight: Double = 10
+    var place: BoxPlace = .beside
+    /// Griffmulde: beim Einlegedeckel ein Ausschnitt im Rand der Box, beim Schiebedeckel eine Kerbe im Deckel
+    var notch = true
+    /// Nur der obere Rand der Box mit Deckel, um die Passung zu prüfen
+    var testPrint = false
+
+    /// Einlegedeckel: Höhe und Stärke des Rands, der in die Öffnung greift
+    static let lipHeight: Double = 4
+    static let lipWall: Double = 1.6
+    /// Höhe der Box beim Testdruck
+    static let testHeight: Double = 14
+
+    /// Schiebedeckel: Tiefe der Nut in der Wand (mindestens 0,8 mm Wand bleiben dahinter stehen)
+    var grooveDepth: Double { min(1.2, wall - 0.8) }
+    /// Schiebedeckel: so weit liegen die senkrechten Kanten des Deckelraums innerhalb der Öffnung (damit beim
+    /// Schneiden keine Fläche auf einer Wandfläche liegt)
+    static let slideInset: Double = 0.3
+    /// Schiebedeckel: Dicke des Deckels (Schräge der Nut plus ein gerader Rand)
+    var slideThickness: Double { grooveDepth + Self.slideInset + 0.7 }
+    /// Schiebedeckel: Unterkante des Deckels über dem Boden der Box – er schließt oben bündig ab
+    var slideBottom: Double { bodyHeight - slideThickness }
+
+    var innerLength: Double { length - 2 * wall }
+    var innerWidth: Double { width - 2 * wall }
+    /// Eckenradius der Öffnung (Wand bleibt in der Ecke gleich dick)
+    var innerRadius: Double { max(radius - wall, 0) }
+    /// Größe eines Fachs
+    var cellLength: Double { (innerLength - Double(columns - 1) * divider) / Double(columns) }
+    var cellWidth: Double { (innerWidth - Double(rows - 1) * divider) / Double(rows) }
+    /// Höhe, mit der gerechnet wird (Testdruck: nur der Rand)
+    var bodyHeight: Double { testPrint ? min(height, Self.testHeight) : height }
+    /// Stärke der Deckelplatte
+    var lidTop: Double { min(max(floor, 1.2), 3) }
+    /// Wand des Stülpdeckels
+    var lidWall: Double { min(max(wall, 1.6), 3) }
+    /// Rand des Stülpdeckels, begrenzt auf 60 % der Boxhöhe
+    var skirt: Double { min(max(lidHeight, 3), bodyHeight * 0.6) }
+    /// Oberkante der Trennwände über dem Boden der Box (von außen unten gemessen)
+    var dividerTop: Double {
+        guard columns > 1 || rows > 1, !testPrint else { return bodyHeight }
+        var top: Double = dividers == .full ? bodyHeight : floor + (bodyHeight - floor) / 2
+        // Der Rand des Einlegedeckels und der Schiebedeckel brauchen Platz über den Trennwänden
+        if lid == .inset { top = min(top, bodyHeight - Self.lipHeight - 0.5) }
+        if lid == .slide { top = min(top, slideBottom - 0.5) }
+        return top
+    }
+    /// Inhalt eines Fachs und aller Fächer in mm³ (ohne Abzug für die gerundeten Ecken unterhalb 1 %)
+    var cellVolume: Double {
+        let r: Double = cellRadius
+        let area: Double = cellLength * cellWidth - (4 - Double.pi) * r * r
+        return max(area, 0) * max(dividerTop - floor, 0)
+    }
+    var totalVolume: Double {
+        let lower: Double = cellVolume * Double(columns * rows)
+        let r: Double = innerRadius
+        let open: Double = innerLength * innerWidth - (4 - Double.pi) * r * r
+        return lower + max(open, 0) * max(usableTop - dividerTop, 0)
+    }
+    /// Eckenradius der Fächer
+    var cellRadius: Double {
+        let limit: Double = min(cellLength, cellWidth) / 2 - 0.1
+        let wanted: Double = (columns > 1 || rows > 1) ? max(innerRadius, 1) : innerRadius
+        return max(min(wanted, limit), 0)
+    }
+    /// Außenmaße des Deckels in X und Y
+    var lidSize: SIMD2<Double> {
+        switch lid {
+        case .none: return .zero
+        case .cap: return SIMD2<Double>(length + 2 * (clearance + lidWall), width + 2 * (clearance + lidWall))
+        case .inset: return SIMD2<Double>(length, width)
+        case .slide: return SIMD2<Double>(length - wall + grooveDepth - clearance,
+                                          innerWidth + 2 * (grooveDepth - clearance))
+        }
+    }
+    /// Gesamthöhe des Deckels
+    var lidTotal: Double {
+        switch lid {
+        case .none: return 0
+        case .cap: return lidTop + skirt
+        case .inset: return lidTop + Self.lipHeight
+        case .slide: return slideThickness
+        }
+    }
+    /// Höhe, bis zu der die Fächer nutzbar sind (unter einem Einlege- oder Schiebedeckel weniger)
+    var usableTop: Double {
+        switch lid {
+        case .none, .cap: return bodyHeight
+        case .inset: return bodyHeight - Self.lipHeight
+        case .slide: return slideBottom
+        }
+    }
+}
+
+/// Ergebnis des Generators
+struct BoxResult {
+    var body: PCKShape
+    var lid: PCKShape?
+}
+
+enum BoxProfile {
+    /// Rechteck mit gerundeten Ecken als Kontur für PCKShape.prism(profileWires:): vier Strecken, vier Bögen (gegen
+    /// den Uhrzeigersinn, in der Ebene z = center.z). radius 0 = eckig.
+    static func roundedRect(center: SIMD3<Double>, sizeX: Double, sizeY: Double, radius: Double) -> [NSNumber] {
+        let hx: Double = sizeX / 2, hy: Double = sizeY / 2
+        let r: Double = max(min(radius, min(hx, hy) - 0.05), 0)
+        let z: Double = center.z
+        var code: [NSNumber] = []
+        func point(_ x: Double, _ y: Double) -> [NSNumber] {
+            [NSNumber(value: center.x + x), NSNumber(value: center.y + y), NSNumber(value: z)]
+        }
+        func line(_ ax: Double, _ ay: Double, _ bx: Double, _ by: Double) {
+            code.append(NSNumber(value: 0))
+            code += point(ax, ay)
+            code += point(bx, by)
+        }
+        guard r > 0.02 else {
+            line(-hx, -hy, hx, -hy)
+            line(hx, -hy, hx, hy)
+            line(hx, hy, -hx, hy)
+            line(-hx, hy, -hx, -hy)
+            return code
+        }
+        // Punkt auf dem Bogen: von der Ecke aus um r·(1 − 1/√2) nach innen
+        let k: Double = r * (1 - 0.5.squareRoot())
+        func arc(_ ax: Double, _ ay: Double, _ mx: Double, _ my: Double, _ bx: Double, _ by: Double) {
+            code.append(NSNumber(value: 1))
+            code += point(ax, ay)
+            code += point(mx, my)
+            code += point(bx, by)
+        }
+        line(-hx + r, -hy, hx - r, -hy)
+        arc(hx - r, -hy, hx - k, -hy + k, hx, -hy + r)
+        line(hx, -hy + r, hx, hy - r)
+        arc(hx, hy - r, hx - k, hy - k, hx - r, hy)
+        line(hx - r, hy, -hx + r, hy)
+        arc(-hx + r, hy, -hx + k, hy - k, -hx, hy - r)
+        line(-hx, hy - r, -hx, -hy + r)
+        arc(-hx, -hy + r, -hx + k, -hy + k, -hx + r, -hy)
+        return code
+    }
+}
+
+extension ModelStore {
+    /// Box und Deckel rechnen. origin = Mitte des Boxbodens; der Deckel liegt in +X daneben, mit der Öffnung nach oben.
+    func boxShapes(_ wanted: BoxSpec, at origin: SIMD3<Double>) -> (result: BoxResult?, error: String?) {
+        // Testdruck: nur Rand und Deckel, ohne Fächer (Trennwände in voller Höhe stießen sonst an den Deckelrand)
+        var spec = wanted
+        if spec.testPrint {
+            spec.columns = 1
+            spec.rows = 1
+        }
+        let up = SIMD3<Double>(0, 0, 1)
+        let failed = "Die Box ließ sich so nicht rechnen – Maße etwas ändern."
+        guard spec.length >= 15, spec.width >= 15 else { return (nil, "Länge und Breite müssen mindestens 15 mm sein.") }
+        guard spec.height >= 8 else { return (nil, "Die Höhe muss mindestens 8 mm sein.") }
+        guard spec.wall >= 0.8, spec.floor >= 0.6 else { return (nil, "Wand mindestens 0,8 mm, Boden mindestens 0,6 mm.") }
+        guard spec.height > spec.floor + 3 else { return (nil, "Die Box ist für diesen Boden zu niedrig.") }
+        guard spec.radius <= min(spec.length, spec.width) / 2 - 0.5 else {
+            return (nil, "Der Eckenradius ist zu groß für diese Box.")
+        }
+        guard spec.cellLength >= 5, spec.cellWidth >= 5 else {
+            return (nil, "Die Fächer werden kleiner als 5 mm – weniger Fächer oder eine größere Box wählen.")
+        }
+        // Mit Fächern muss die Rundung der Öffnung in ein Fach passen – sonst schnitte das Eckfach durch die
+        // gerundete Außenwand
+        if spec.columns > 1 || spec.rows > 1 {
+            let most: Double = min(spec.cellLength, spec.cellWidth) / 2 - 0.1 + spec.wall
+            guard spec.radius <= most + 1e-9 else {
+                let limit: Double = (most * 10).rounded(.down) / 10
+                let text: String = limit.formatted(.number.precision(.fractionLength(0...1)))
+                return (nil, "Mit diesen Fächern darf der Eckenradius höchstens \(text) mm sein.")
+            }
+        }
+        guard spec.clearance >= 0, spec.clearance <= 1 else { return (nil, "Spiel zwischen 0 und 1 mm wählen.") }
+        let height = spec.bodyHeight
+        let top = spec.dividerTop
+        guard top > spec.floor + 2 else { return (nil, "Für Trennwände und Deckelrand ist die Box zu niedrig.") }
+        // Einlege- und Schiebedeckel ragen in die Box: darunter müssen mindestens 2 mm frei bleiben
+        guard spec.usableTop >= spec.floor + 2 else {
+            return (nil, "Für diesen Deckel ist die Box zu niedrig – höher machen oder den Boden dünner.")
+        }
+
+        // Fächer: Konturen im Raster, von der Ecke unten links aus
+        let cellX = spec.cellLength, cellY = spec.cellWidth
+        var cells: [[NSNumber]] = []
+        for column in 0..<spec.columns {
+            for row in 0..<spec.rows {
+                let x: Double = -spec.innerLength / 2 + cellX / 2 + Double(column) * (cellX + spec.divider)
+                let y: Double = -spec.innerWidth / 2 + cellY / 2 + Double(row) * (cellY + spec.divider)
+                let center: SIMD3<Double> = origin + SIMD3<Double>(x, y, spec.floor)
+                cells.append(BoxProfile.roundedRect(center: center, sizeX: cellX, sizeY: cellY, radius: spec.cellRadius))
+            }
+        }
+        let outline = BoxProfile.roundedRect(center: origin, sizeX: spec.length, sizeY: spec.width, radius: spec.radius)
+        // Unterteil: Block bis zur Oberkante der Trennwände, die Fächer in einem Schritt ausgeschnitten (die
+        // Werkzeuge ragen oben 1 mm heraus, damit keine Fläche auf Fläche liegt)
+        var pockets: [PCKShape] = []
+        for cell in cells {
+            guard let pocket = PCKShape.prism(profileWires: [cell], direction: up * (top - spec.floor + 1)) else {
+                return (nil, failed)
+            }
+            pockets.append(pocket)
+        }
+        guard let block = PCKShape.prism(profileWires: [outline], direction: up * top),
+              let tool = pockets.count == 1 ? pockets[0] : PCKShape.compound(pockets),
+              var body = block.cutting(tool, fuzzy: 0) else { return (nil, failed) }
+        // Niedrige Trennwände: darüber ein Rahmen mit der ganzen Öffnung
+        if height - top > 0.05 {
+            let frameBase: SIMD3<Double> = origin + up * top
+            let frameOuter = BoxProfile.roundedRect(center: frameBase, sizeX: spec.length, sizeY: spec.width,
+                                                    radius: spec.radius)
+            let frameInner = BoxProfile.roundedRect(center: frameBase, sizeX: spec.innerLength, sizeY: spec.innerWidth,
+                                                    radius: spec.innerRadius)
+            guard let frame = PCKShape.prism(profileWires: [frameOuter, frameInner], direction: up * (height - top)),
+                  let joined = body.fusing(frame) else { return (nil, failed) }
+            body = joined
+        }
+        let gap = spec.clearance
+        let half = spec.innerWidth / 2
+        // Schiebedeckel: Nut und Einschub aus der Box schneiden. Das Werkzeug ist der Raum des Deckels: unten um
+        // die Nuttiefe breiter als die Öffnung, mit 45° nach oben schmaler, vorn durch die Wand hindurch. Seine
+        // senkrechten Flächen liegen 0,3 mm innerhalb der Öffnung, damit keine Fläche auf einer Wandfläche liegt.
+        if spec.lid == .slide {
+            guard spec.wall >= 1.6 else { return (nil, "Für den Schiebedeckel muss die Wand mindestens 1,6 mm dick sein.") }
+            guard let space = slideSolid(spec, origin: origin, shrink: 0, top: height + 1, front: -spec.length / 2 - 1),
+                  let grooved = body.cutting(space) else { return (nil, failed) }
+            body = grooved
+        }
+        // Einlegedeckel: Griffmulde im vorderen Rand, damit man unter den bündigen Deckel greifen kann
+        if spec.lid == .inset, spec.notch, spec.length >= 40 {
+            let notchRadius: Double = 9
+            // 3,5 mm tief: bleibt über der Unterkante des Deckelrands (4 mm), damit kein Schlitz in die Box entsteht
+            let notchBase: SIMD3<Double> = origin + SIMD3<Double>(0, -spec.width / 2 - 1, height + notchRadius - 3.5)
+            if let cutter = PCKShape.cylinder(base: notchBase, axis: SIMD3<Double>(0, 1, 0), radius: notchRadius,
+                                              height: spec.wall + 2),
+               let notched = body.cutting(cutter) {
+                body = notched
+            }
+        }
+        guard let checkedBody = body.validatedSolid() else { return (nil, failed) }
+
+        guard spec.lid != .none else { return (BoxResult(body: checkedBody, lid: nil), nil) }
+        let lidSize = spec.lidSize
+        let plate = spec.lidTop
+        let total = spec.lidTotal
+        // Schiebedeckel: liegt so, wie er eingeschoben wird (breite Seite unten) – auch auf dem Druckbett
+        if spec.lid == .slide {
+            guard var slider = slideSolid(spec, origin: origin, shrink: gap, top: height, front: -spec.length / 2) else {
+                return (nil, failed)
+            }
+            if spec.notch, spec.length >= 40 {
+                // Kerbe quer über den Deckel, vorn: flach genug zum Drucken, tief genug für den Fingernagel
+                let kerf: Double = 5
+                let span: Double = min(spec.innerWidth - 12, 40)
+                let kerfBase: SIMD3<Double> = origin + SIMD3<Double>(-spec.length / 2 + 12, -span / 2, height + kerf - 0.8)
+                if span >= 10,
+                   let cutter = PCKShape.cylinder(base: kerfBase, axis: SIMD3<Double>(0, 1, 0), radius: kerf, height: span),
+                   let notched = slider.cutting(cutter) {
+                    slider = notched
+                }
+            }
+            guard var checkedSlider = slider.validatedSolid() else { return (nil, failed) }
+            let shift: SIMD3<Double>
+            switch spec.place {
+            case .beside: shift = SIMD3<Double>(spec.length + 12, 0, -spec.slideBottom)
+            case .above: shift = SIMD3<Double>(0, 0, 12)
+            case .seated: shift = .zero
+            }
+            if simd_length(shift) > 1e-9 {
+                guard let moved = checkedSlider.translated(by: shift) else { return (nil, failed) }
+                checkedSlider = moved
+            }
+            return (BoxResult(body: checkedBody, lid: checkedSlider), nil)
+        }
+
+        // Stülp- und Einlegedeckel: umgedreht daneben, die glatte Oberseite auf dem Druckbett
+        let lidBase: SIMD3<Double> = origin + SIMD3<Double>(spec.length / 2 + lidSize.x / 2 + 12, 0, 0)
+        let lid: PCKShape
+        if spec.lid == .cap {
+            // Block minus Tasche, in die der Rand der Box greift
+            let outer = BoxProfile.roundedRect(center: lidBase, sizeX: lidSize.x, sizeY: lidSize.y,
+                                               radius: spec.radius + gap + spec.lidWall)
+            let pocket = BoxProfile.roundedRect(center: lidBase + up * plate, sizeX: spec.length + 2 * gap,
+                                                sizeY: spec.width + 2 * gap, radius: spec.radius + gap)
+            guard let solid = PCKShape.prism(profileWires: [outer], direction: up * total),
+                  let hollow = PCKShape.prism(profileWires: [pocket], direction: up * (spec.skirt + 1)),
+                  let cut = solid.cutting(hollow) else { return (nil, failed) }
+            lid = cut
+        } else {
+            // Block minus alles außerhalb des Rands und minus die Mulde im Rand – übrig bleiben Platte und Rand
+            let lipX: Double = spec.innerLength - 2 * gap, lipY: Double = 2 * half - 2 * gap
+            guard lipX > 2 * BoxSpec.lipWall + 4, lipY > 2 * BoxSpec.lipWall + 4 else {
+                return (nil, "Für den Einlegedeckel ist die Öffnung zu klein.")
+            }
+            let lipRadius: Double = max(spec.innerRadius - gap, 0)
+            let above: SIMD3<Double> = lidBase + up * plate
+            let outer = BoxProfile.roundedRect(center: lidBase, sizeX: spec.length, sizeY: spec.width, radius: spec.radius)
+            let around = BoxProfile.roundedRect(center: above, sizeX: spec.length + 4, sizeY: spec.width + 4,
+                                                radius: spec.radius + 2)
+            let lipOuter = BoxProfile.roundedRect(center: above, sizeX: lipX, sizeY: lipY, radius: lipRadius)
+            let lipInner = BoxProfile.roundedRect(center: above, sizeX: lipX - 2 * BoxSpec.lipWall,
+                                                  sizeY: lipY - 2 * BoxSpec.lipWall,
+                                                  radius: max(lipRadius - BoxSpec.lipWall, 0))
+            guard let solid = PCKShape.prism(profileWires: [outer], direction: up * total),
+                  let outside = PCKShape.prism(profileWires: [around, lipOuter], direction: up * (BoxSpec.lipHeight + 1)),
+                  let inside = PCKShape.prism(profileWires: [lipInner], direction: up * (BoxSpec.lipHeight + 1)),
+                  let tools = PCKShape.compound([outside, inside]),
+                  let cut = solid.cutting(tools, fuzzy: 0) else { return (nil, failed) }
+            lid = cut
+        }
+        guard var checkedLid = lid.validatedSolid() else { return (nil, failed) }
+        if spec.place != .beside {
+            // Umdrehen (Öffnung nach unten) und über die Box setzen: mit Abstand, oder so, dass die Platte auf dem
+            // Rand der Box liegt
+            let middle: SIMD3<Double> = lidBase + up * (total / 2)
+            let lift: Double = spec.place == .seated ? height - (total - plate) : height + 10
+            let shift = SIMD3<Double>(origin.x - lidBase.x, origin.y - lidBase.y, lift)
+            guard let turned = checkedLid.rotated(origin: middle, axis: SIMD3<Double>(1, 0, 0), angle: Double.pi),
+                  let placed = turned.translated(by: shift) else { return (nil, failed) }
+            checkedLid = placed
+        }
+        return (BoxResult(body: checkedBody, lid: checkedLid), nil)
+    }
+
+    /// Raum des Schiebedeckels in der Box (shrink 0) bzw. der Deckel selbst (shrink = Spiel): unten um die Nuttiefe
+    /// breiter als die Öffnung, an beiden Längsseiten und hinten mit 45° nach oben schmaler, danach senkrecht bis
+    /// top (Höhe über dem Boxboden). Vorn reicht er bis front (X, von der Boxmitte aus). Gebaut als Schnitt zweier
+    /// Prismen: Querschnitt längs durch die Box und Querschnitt quer dazu.
+    private func slideSolid(_ spec: BoxSpec, origin: SIMD3<Double>, shrink: Double, top: Double,
+                            front: Double) -> PCKShape? {
+        let bottom: Double = spec.slideBottom
+        let depth: Double = spec.grooveDepth
+        // Breite unten und oben (halb), Höhe der Schräge: 45°, also Höhe = Unterschied der Breiten
+        let wide: Double = spec.innerWidth / 2 + depth - shrink
+        let narrow: Double = spec.innerWidth / 2 - BoxSpec.slideInset - shrink
+        let rise: Double = wide - narrow
+        let back: Double = spec.innerLength / 2 + depth - shrink
+        let backNarrow: Double = spec.innerLength / 2 - BoxSpec.slideInset - shrink
+        guard rise > 0.2, bottom + rise < top, narrow > 2 else { return nil }
+        func number(_ value: Double) -> NSNumber { NSNumber(value: value) }
+        // Querschnitt quer zur Schieberichtung (Y/Z), gezogen entlang X
+        let x0: Double = origin.x + front
+        var across: [NSNumber] = []
+        let crossPoints: [(Double, Double)] = [(-wide, bottom), (wide, bottom), (narrow, bottom + rise), (narrow, top),
+                                               (-narrow, top), (-narrow, bottom + rise)]
+        for (y, z) in crossPoints {
+            across += [number(x0), number(origin.y + y), number(origin.z + z)]
+        }
+        // Querschnitt längs (X/Z), gezogen entlang Y: vorn senkrecht, hinten die Schräge
+        let y0: Double = origin.y - wide - 2
+        var along: [NSNumber] = []
+        let sidePoints: [(Double, Double)] = [(front - 1, bottom), (back, bottom), (backNarrow, bottom + rise),
+                                              (backNarrow, top), (front - 1, top)]
+        for (x, z) in sidePoints {
+            along += [number(origin.x + x), number(y0), number(origin.z + z)]
+        }
+        guard let first = PCKShape.prism(pointsXYZ: across, direction: SIMD3<Double>(back - front + 1, 0, 0)),
+              let second = PCKShape.prism(pointsXYZ: along, direction: SIMD3<Double>(0, 2 * wide + 4, 0)) else {
+            return nil
+        }
+        return first.intersecting(second)
+    }
+}

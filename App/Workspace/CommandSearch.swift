@@ -181,6 +181,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.closure)
             },
+            CommandItem(id: "genBox", title: "Boxen-Generator", subtitle: "Box mit Fächern und Stülp-, Einlege- oder Schiebedeckel",
+                        systemImage: "shippingbox",
+                        keywords: "box kiste dose schachtel behälter kasten fächer trennwand sortierkasten deckel stülpdeckel schiebedeckel einlegedeckel generator container bin") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genBox)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

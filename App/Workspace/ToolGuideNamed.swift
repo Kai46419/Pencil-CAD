@@ -229,6 +229,9 @@ extension ToolGuides {
         case "assembly":
             return n("assembly", "Regler eines Gelenks ziehen", "Alles, was daran hängt, bewegt sich mit",
                      "Rot = Kollision · OK übernimmt die Stellung")
+        case "genBox":
+            return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
+                     "OK – Box und Deckel liegen druckfertig nebeneinander")
         case "closure":
             return n("closure", "Innen-Ø, Außen-Ø und Länge eingeben", "Verschluss wählen: Schraubdeckel, Bajonett, Steck-, Schnappdeckel oder Stopfen",
                      "OK – Rohr und passender Deckel liegen druckfertig nebeneinander")
@@ -1532,6 +1535,33 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genBox":
+            // Build 191: Box wächst, Trennwände erscheinen, der Deckel senkt sich darauf
+            let grow = e(0.06, 0.28)
+            let split = e(0.3, 0.44)
+            let down = e(0.5, 0.74)
+            let o = V(14, 12, 0)
+            let size = V(44, 28, 6 + 16 * grow)
+            box(o, size, top: Color.secondary.opacity(0.05), opacity: f)
+            // Öffnung und Trennwände auf der Oberseite
+            let rim = 2.5
+            let top = size.z
+            path3([V(o.x + rim, o.y + rim, top), V(o.x + size.x - rim, o.y + rim, top),
+                   V(o.x + size.x - rim, o.y + size.y - rim, top), V(o.x + rim, o.y + size.y - rim, top)],
+                  closed: true, color: line, width: 1.2, opacity: f)
+            path3([V(o.x + size.x / 2, o.y + rim, top), V(o.x + size.x / 2, o.y + size.y - rim, top)],
+                  color: blue, width: 1.4, opacity: split * f)
+            path3([V(o.x + rim, o.y + size.y / 2, top), V(o.x + size.x - rim, o.y + size.y / 2, top)],
+                  color: blue, width: 1.4, opacity: split * f)
+            // Deckel schwebt über der Box und senkt sich
+            let lift = 20.0 * (1 - down)
+            let lidOpacity = e(0.44, 0.52) * f
+            box(V(o.x - 1.5, o.y - 1.5, top - 4 + lift + 4), V(size.x + 3, size.y + 3, 4),
+                top: blue.opacity(0.25), front: blue.opacity(0.18), side: blue.opacity(0.12), opacity: lidOpacity)
+            pill("Länge · Breite · Höhe", at: sp(0.5, 0.1), opacity: e(0.03, 0.09) * (1 - e(0.26, 0.32)) * f)
+            pill("Fächer", at: sp(0.5, 0.1), opacity: e(0.32, 0.38) * (1 - e(0.46, 0.52)) * f)
+            pill("Deckel", at: sp(0.5, 0.1), opacity: e(0.54, 0.6) * (1 - e(0.74, 0.8)) * f)
+            pill("Passt ✓", at: sp(0.72, 0.86), color: Color.green, opacity: e(0.78, 0.86) * f)
         case "closure":
             // Build 186: Rohr wächst auf seine Länge, der Deckel kommt von oben und dreht sich fest
             let grow = e(0.08, 0.3)

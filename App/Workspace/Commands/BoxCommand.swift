@@ -1,0 +1,324 @@
+import SwiftUI
+import simd
+
+// Build 191 (Kai: „Boxen-Generator mit Deckel und Fächern“, erster der Generatoren nach dem Verschlussgenerator).
+//
+// Maße im Eigenschaften-Fenster, die Vorschau ist das echte Modell (BoxGenerator.swift). Links steht das
+// Info-Fenster mit Innenmaßen, Fachgröße, Inhalt, Deckelmaßen, Material und Gewicht. OK legt Box und Deckel als
+// zwei Körper an.
+
+enum BoxKey {
+    static let mode = "mode"
+    static let length = "length"
+    static let width = "width"
+    static let height = "height"
+    static let wall = "wall"
+    static let floor = "floor"
+    static let radius = "radius"
+    static let columns = "columns"
+    static let rows = "rows"
+    static let dividers = "dividers"
+    static let lid = "lid"
+    static let lidHeight = "lidHeight"
+    static let clearance = "clearance"
+    static let place = "place"
+    static let notch = "notch"
+    static let test = "test"
+}
+
+enum BoxCommand: ModelCommandDriver {
+    static let id: ModelCommandID = .genBox
+    static let title = "Boxen-Generator"
+    static let icon = "shippingbox"
+    static var explanation: String? {
+        "Maße eingeben, Fächer und Deckel wählen – Box und Deckel entstehen als zwei Körper, der Deckel liegt "
+            + "druckfertig daneben. Die Maße gelten wahlweise außen oder innen. Das Spiel ist der Abstand zwischen Box "
+            + "und Deckel je Seite: 0,3 mm passt bei den meisten Druckern. Mit „Testdruck“ entsteht nur der obere Rand "
+            + "mit Deckel, um die Passung zu prüfen."
+    }
+
+    static let presets = GeneratorPresetStore(
+        storageKey: "box.presets",
+        valueKeys: [BoxKey.length, BoxKey.width, BoxKey.height, BoxKey.wall, BoxKey.floor, BoxKey.radius, BoxKey.columns,
+                    BoxKey.rows, BoxKey.lidHeight],
+        choiceKeys: [BoxKey.mode, BoxKey.dividers, BoxKey.lid, BoxKey.clearance],
+        flagKeys: [BoxKey.notch])
+
+    static func make(_ ws: Workspace) -> ModelCommand {
+        let cmd = ModelCommand(id, inputs: [])
+        cmd.putNumber(BoxKey.length, 100)
+        cmd.putNumber(BoxKey.width, 70)
+        cmd.putNumber(BoxKey.height, 50)
+        cmd.putNumber(BoxKey.wall, 2)
+        cmd.putNumber(BoxKey.floor, 1.6)
+        cmd.putNumber(BoxKey.radius, 4)
+        cmd.putNumber(BoxKey.columns, 1)
+        cmd.putNumber(BoxKey.rows, 1)
+        cmd.putNumber(BoxKey.lidHeight, 10)
+        cmd.choices[BoxKey.mode] = "outer"
+        cmd.choices[BoxKey.dividers] = BoxDividers.full.rawValue
+        cmd.choices[BoxKey.lid] = BoxLid.cap.rawValue
+        cmd.choices[BoxKey.clearance] = "0.3"
+        cmd.choices[BoxKey.place] = BoxPlace.beside.rawValue
+        cmd.choices[GeneratorKey.view] = "full"
+        cmd.flags[BoxKey.notch] = true
+        GeneratorPlacement.remember(cmd, ws)
+        cmd.autoOperation = false
+        ws.model.resetSelection()
+        ws.tool = .select
+        return cmd
+    }
+
+    /// Maße und Wahl aus dem Befehl. Bei „Innenmaße“ kommen Wand und Boden obendrauf.
+    static func spec(_ cmd: ModelCommand) -> BoxSpec {
+        var spec = BoxSpec()
+        spec.wall = cmd.number(BoxKey.wall, default: 2)
+        spec.floor = cmd.number(BoxKey.floor, default: 1.6)
+        spec.length = cmd.number(BoxKey.length, default: 100)
+        spec.width = cmd.number(BoxKey.width, default: 70)
+        spec.height = cmd.number(BoxKey.height, default: 50)
+        spec.radius = cmd.number(BoxKey.radius, default: 4)
+        spec.columns = min(max(Int(cmd.number(BoxKey.columns, default: 1).rounded()), 1), 10)
+        spec.rows = min(max(Int(cmd.number(BoxKey.rows, default: 1).rounded()), 1), 10)
+        spec.dividers = BoxDividers(rawValue: cmd.option(BoxKey.dividers, default: "")) ?? .full
+        spec.lid = BoxLid(rawValue: cmd.option(BoxKey.lid, default: "")) ?? .cap
+        spec.clearance = Double(cmd.option(BoxKey.clearance, default: "0.3")) ?? 0.3
+        spec.lidHeight = cmd.number(BoxKey.lidHeight, default: 10)
+        spec.place = BoxPlace(rawValue: cmd.option(BoxKey.place, default: "beside")) ?? .beside
+        spec.notch = cmd.isOn(BoxKey.notch, default: true)
+        spec.testPrint = cmd.isOn(BoxKey.test, default: false)
+        // Testdruck: nur Rand und Deckel, ohne Fächer
+        if spec.testPrint {
+            spec.columns = 1
+            spec.rows = 1
+        }
+        if cmd.option(BoxKey.mode, default: "outer") == "inner" {
+            spec.length += 2 * spec.wall
+            spec.width += 2 * spec.wall
+            // Innenhöhe = nutzbare Höhe: Boden und der Platz für Einlege- oder Schiebedeckel kommen dazu
+            spec.height += spec.floor
+            if spec.lid == .inset { spec.height += BoxSpec.lipHeight }
+            if spec.lid == .slide { spec.height += spec.slideThickness }
+            // Der Radius meint dann die Innenecke
+            spec.radius += spec.radius > 0 ? spec.wall : 0
+        }
+        return spec
+    }
+
+    static func origin(_ cmd: ModelCommand, spec: BoxSpec) -> SIMD3<Double> {
+        GeneratorPlacement.origin(cmd, halfWidth: spec.length / 2)
+    }
+
+    static func preview(_ cmd: ModelCommand, _ ws: Workspace) -> String? {
+        CommandCache.run(cmd) { compute(cmd, ws) }
+    }
+
+    private static func compute(_ cmd: ModelCommand, _ ws: Workspace) -> String? {
+        let model = ws.model
+        let spec = Self.spec(cmd)
+        model.message = nil
+        guard model.requireKernel() else { return model.message }
+        let base: SIMD3<Double> = origin(cmd, spec: spec)
+        let built = model.boxShapes(spec, at: base)
+        guard let result = built.result else {
+            model.dropPreview()
+            cmd.choices[GeneratorKey.info] = nil
+            cmd.choices[GeneratorKey.advice] = nil
+            return built.error ?? "Maße ungültig."
+        }
+        show(result, spec: spec, base: base, cut: GeneratorPlacement.showsCut(cmd), model: model)
+        cmd.choices[GeneratorKey.blocks] = "\(spec.lid == .none ? "Box ohne Deckel" : spec.lid.rawValue)\t\(spec.lid.purpose)"
+        cmd.choices[GeneratorKey.info] = infoLines(spec, result).joined(separator: "\n")
+        cmd.choices[GeneratorKey.advice] = advice(spec)
+        return nil
+    }
+
+    private static func show(_ result: BoxResult, spec: BoxSpec, base: SIMD3<Double>, cut: Bool, model: ModelStore) {
+        let prefix: String = spec.testPrint ? "Test " : ""
+        var parts: [GeneratorPart] = [GeneratorPart(shape: result.body, name: "\(prefix)Box", cutColor: nil)]
+        if let lid = result.lid {
+            parts.append(GeneratorPart(shape: lid, name: prefix + spec.lid.rawValue, cutColor: GeneratorColor.second))
+        }
+        let title: String = spec.lid == .none ? "Box" : "Box mit \(spec.lid.rawValue)"
+        model.showGenerator(parts, title: spec.testPrint ? "Testdruck \(title)" : title, cut: cut, planeY: base.y)
+    }
+
+    private static func number(_ value: Double, _ digits: Int = 1) -> String {
+        GeneratorText.number(value, digits)
+    }
+
+    static func infoLines(_ spec: BoxSpec, _ result: BoxResult) -> [String] {
+        var lines: [String] = []
+        let height: Double = spec.bodyHeight
+        lines.append("Außen \(number(spec.length)) × \(number(spec.width)) × \(number(height)) mm")
+        let usable: Double = spec.usableTop - spec.floor
+        lines.append("Innen \(number(spec.innerLength)) × \(number(spec.innerWidth)) × \(number(usable)) mm")
+        let cells = spec.columns * spec.rows
+        if cells > 1 {
+            lines.append("\(cells) Fächer je \(number(spec.cellLength)) × \(number(spec.cellWidth)) mm")
+        }
+        if spec.testPrint {
+            lines.append("Testdruck: nur der obere Rand der Box, \(number(height)) mm hoch")
+        } else if cells > 1 {
+            lines.append("Inhalt \(GeneratorText.content(spec.totalVolume)) · je Fach \(GeneratorText.content(spec.cellVolume))")
+        } else {
+            lines.append("Inhalt \(GeneratorText.content(spec.totalVolume))")
+        }
+        if spec.lid != .none {
+            let size = spec.lidSize
+            lines.append("Deckel \(number(size.x)) × \(number(size.y)) × \(number(spec.lidTotal)) mm")
+        }
+        let volume: Double = result.body.volume + (result.lid?.volume ?? 0)
+        if let material = GeneratorText.material(volume) { lines.append(material) }
+        return lines
+    }
+
+    /// Hinweis zur Druckbarkeit; nil = nichts zu sagen
+    static func advice(_ spec: BoxSpec) -> String? {
+        if spec.wall < 1.2 {
+            return "Unter 1,2 mm Wand sind es mit der 0,4er Düse weniger als drei Bahnen – die Box wird weich."
+        }
+        if spec.lid == .slide, spec.grooveDepth < 1.2 {
+            return "Die Nut ist nur \(number(spec.grooveDepth, 2)) mm tief. Ab 2 mm Wand hält der Schiebedeckel sicherer."
+        }
+        if spec.lid == .cap, spec.skirt < spec.lidHeight - 0.01 {
+            return "Der Deckelrand ist auf \(number(spec.skirt)) mm gekürzt, damit er nicht über die halbe Box reicht."
+        }
+        if (spec.columns > 1 || spec.rows > 1), spec.dividerTop < spec.bodyHeight - 0.01, spec.dividers == .full {
+            return "Die Trennwände enden \(number(spec.bodyHeight - spec.dividerTop)) mm unter dem Rand, damit der Deckel Platz hat."
+        }
+        return nil
+    }
+
+    /// Antippen im Modell ändert nichts: die Vorschau soll man gefahrlos drehen und antippen können.
+    static func tapped(_ tap: CommandTap, _ cmd: ModelCommand, _ ws: Workspace) -> Bool {
+        true
+    }
+
+    static func canCommit(_ cmd: ModelCommand, _ ws: Workspace) -> Bool {
+        cmd.error == nil && ws.model.hasPreview
+    }
+
+    static func commit(_ cmd: ModelCommand, _ ws: Workspace) {
+        let spec = Self.spec(cmd)
+        // Die Schnittansicht ist nur Anzeige: angelegt werden die ganzen Körper
+        if GeneratorPlacement.showsCut(cmd) {
+            let base: SIMD3<Double> = origin(cmd, spec: spec)
+            if let result = ws.model.boxShapes(spec, at: base).result {
+                show(result, spec: spec, base: base, cut: false, model: ws.model)
+            }
+        }
+        ws.model.commitPreview()
+        if spec.testPrint {
+            ws.model.message = "Testdruck angelegt. Passt der Deckel, den Haken bei „Testdruck“ herausnehmen und die "
+                + "ganze Box erzeugen."
+        } else if spec.lid == .none {
+            ws.model.message = "Box angelegt."
+        } else if spec.place == .beside {
+            ws.model.message = "Box und \(spec.lid.rawValue) angelegt – beide liegen druckfertig nebeneinander."
+        } else {
+            ws.model.message = "Box und \(spec.lid.rawValue) angelegt."
+        }
+    }
+
+    static func rows(_ cmd: ModelCommand, _ ws: Workspace) -> AnyView {
+        AnyView(BoxRows(cmd: cmd, ws: ws))
+    }
+
+    /// Name einer Vorlage aus dem aktuellen Stand
+    static func presetName(_ cmd: ModelCommand) -> String {
+        let spec = Self.spec(cmd)
+        let cells = spec.columns * spec.rows
+        let size: String = "\(number(spec.length)) × \(number(spec.width)) × \(number(spec.height))"
+        let compartments: String = cells > 1 ? ", \(cells) Fächer" : ""
+        return "Box \(size), \(spec.lid.rawValue)\(compartments)"
+    }
+}
+
+private struct BoxRows: View {
+    @ObservedObject var cmd: ModelCommand
+    let ws: Workspace
+
+    private typealias Key = BoxKey
+
+    private static let modes = [CommandChoice(id: "outer", title: "Außenmaße"), CommandChoice(id: "inner", title: "Innenmaße")]
+    private static let lids = BoxLid.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let dividers = BoxDividers.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let clearances = [("0.2", "0,2"), ("0.3", "0,3"), ("0.4", "0,4"), ("0.5", "0,5")]
+        .map { CommandChoice(id: $0.0, title: $0.1) }
+    private static let places = [CommandChoice(id: "beside", title: "Daneben"), CommandChoice(id: "above", title: "Über der Box"),
+                                 CommandChoice(id: "seated", title: "Aufgesetzt")]
+
+    private var lid: BoxLid {
+        BoxLid(rawValue: cmd.option(Key.lid, default: "")) ?? .cap
+    }
+
+    private var hasCells: Bool {
+        cmd.number(Key.columns, default: 1) > 1.5 || cmd.number(Key.rows, default: 1) > 1.5
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            GeneratorPresetMenu(cmd: cmd, workspace: ws, store: BoxCommand.presets) { BoxCommand.presetName(cmd) }
+            PaletteSection("Box", collapsible: false) { box }
+            PaletteSection("Fächer", collapsible: false) { cells }
+            PaletteSection("Deckel", collapsible: false) { lidRows }
+            PaletteSection("Anzeige", collapsible: false) { display }
+            if cmd.isOn(Key.test, default: false) {
+                PaletteHint(text: "Es entsteht nur der obere Rand der Box mit dem Deckel – erst das drucken und die "
+                            + "Passung prüfen.")
+            }
+            if lid != .none, cmd.option(Key.place, default: "beside") != "beside" {
+                PaletteHint(text: "Zum Drucken „Daneben“ wählen: dort liegt der Deckel flach auf dem Druckbett.")
+            }
+        }
+    }
+
+    @ViewBuilder private var box: some View {
+        CommandOptionRow(title: "Maße gelten als", cmd: cmd, key: Key.mode, options: Self.modes, fallback: "outer",
+                         workspace: ws)
+        GeneratorSizeRow(title: "Länge", cmd: cmd, key: Key.length, fallback: 100, range: 15...400, step: 1, workspace: ws)
+        GeneratorSizeRow(title: "Breite", cmd: cmd, key: Key.width, fallback: 70, range: 15...400, step: 1, workspace: ws)
+        GeneratorSizeRow(title: "Höhe", cmd: cmd, key: Key.height, fallback: 50, range: 8...300, step: 1, workspace: ws)
+        CommandNumberRow(title: "Wand", cmd: cmd, key: Key.wall, fallback: 2, workspace: ws,
+                         adjust: { min(max($0, 0.8), 6) })
+        CommandNumberRow(title: "Boden", cmd: cmd, key: Key.floor, fallback: 1.6, workspace: ws,
+                         adjust: { min(max($0, 0.6), 6) })
+        CommandNumberRow(title: "Eckenradius", cmd: cmd, key: Key.radius, fallback: 4, workspace: ws,
+                         adjust: { min(max($0, 0), 60) })
+    }
+
+    @ViewBuilder private var cells: some View {
+        CommandCountRow(title: "Fächer längs", cmd: cmd, key: Key.columns, fallback: 1, range: 1...10, workspace: ws)
+        CommandCountRow(title: "Fächer quer", cmd: cmd, key: Key.rows, fallback: 1, range: 1...10, workspace: ws)
+        if hasCells {
+            CommandOptionRow(title: "Trennwände", cmd: cmd, key: Key.dividers, options: Self.dividers,
+                             fallback: BoxDividers.full.rawValue, workspace: ws)
+        }
+    }
+
+    @ViewBuilder private var lidRows: some View {
+        CommandOptionRow(title: "Art", cmd: cmd, key: Key.lid, options: Self.lids, fallback: BoxLid.cap.rawValue,
+                         workspace: ws)
+        if lid == .cap {
+            CommandNumberRow(title: "Rand des Deckels", cmd: cmd, key: Key.lidHeight, fallback: 10, workspace: ws,
+                             adjust: { min(max($0, 3), 60) })
+        }
+        if lid == .inset || lid == .slide {
+            CommandFlagRow(title: "Griffmulde", cmd: cmd, key: Key.notch, fallback: true, workspace: ws)
+        }
+        if lid != .none {
+            CommandOptionRow(title: "Spiel je Seite (mm)", cmd: cmd, key: Key.clearance, options: Self.clearances,
+                             fallback: "0.3", workspace: ws)
+            CommandFlagRow(title: "Testdruck – nur Rand und Deckel", cmd: cmd, key: Key.test, workspace: ws)
+        }
+    }
+
+    @ViewBuilder private var display: some View {
+        if lid != .none {
+            CommandOptionRow(title: "Deckel zeigen", cmd: cmd, key: Key.place, options: Self.places, fallback: "beside",
+                             workspace: ws)
+        }
+        GeneratorViewRow(cmd: cmd, workspace: ws)
+    }
+}
