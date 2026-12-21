@@ -173,6 +173,9 @@ enum ModelRibbon {
             // Build 199: Knauf-Generator
             list.append(command(.genKnob, "Knauf", "Sterngriff, Rändelknopf oder glatter Knopf für Schraube oder Mutter",
                                 "seal", heading: "GENERATOREN", featured: true, ws))
+            // Build 200: Schellen-Generator
+            list.append(command(.genClip, "Schelle", "Schnappclip oder Sattelschelle für Rohre und Kabel",
+                                "paperclip", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

@@ -223,6 +223,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genKnob)
             },
+            CommandItem(id: "genClip", title: "Schellen-Generator", subtitle: "Schnappclip und Sattelschelle für Rohre und Kabel, zum Schrauben oder Kleben",
+                        systemImage: "paperclip",
+                        keywords: "schelle schellen rohrschelle rohrclip kabelclip kabelhalter clip klemme halter rohr kabel leitung schlauch sattelschelle schnappclip clamp generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genClip)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

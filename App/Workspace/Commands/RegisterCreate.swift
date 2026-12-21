@@ -17,6 +17,7 @@ extension ModelCommands {
         register(HingeGenCommand.self)
         register(PipeGenCommand.self)
         register(KnobGenCommand.self)
+        register(ClipGenCommand.self)
         register(BoxCommand.self)
         register(CylinderCommand.self)
         register(SphereCommand.self)

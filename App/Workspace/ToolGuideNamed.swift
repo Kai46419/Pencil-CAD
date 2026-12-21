@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genClip":
+            return n("genClip", "Art wählen und den Durchmesser von Rohr oder Kabel eingeben", "Breite, Wand und Befestigung einstellen",
+                     "OK – die Schelle liegt auf der Seite, so wird gedruckt")
         case "genKnob":
             return n("genKnob", "Form wählen, Durchmesser und Höhe eingeben", "Befestigung wählen: Mutter, Schraubenkopf, Loch oder D-Welle",
                      "OK – der Knauf liegt mit der Außenseite unten und druckt ohne Stützen")
@@ -1553,6 +1556,27 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genClip":
+            // Build 200: Clip liegt auf der Wand, das Rohr drückt sich von vorn hinein und rastet ein
+            let appear = e(0.03, 0.12) * f
+            let push = e(0.3, 0.56)
+            let c = V(34, 30, 0)
+            // Grundplatte
+            box(V(c.x - 20, c.y - 5, 0), V(40, 10, 2.5), top: Color.secondary.opacity(0.08), opacity: appear)
+            // offener Ring (Öffnung oben), in der X/Z-Ebene
+            var arc: [V] = []
+            for step in 0...40 {
+                // von 145° unten herum bis 395°: oben bleibt die Öffnung frei
+                let angle: Double = (145 + 250 * Double(step) / 40) * Double.pi / 180
+                arc.append(V(c.x + 9 * cos(angle), c.y, 11.5 + 9 * sin(angle)))
+            }
+            path3(arc, color: blue, width: 3, opacity: appear)
+            // Rohr kommt von oben
+            let lift: Double = 22 * (1 - push)
+            path3(ring(V(c.x, c.y, 11.5 + lift), 7.4, n: 28).map { V($0.x, c.y, 11.5 + lift + ($0.y - c.y)) }, closed: true,
+                  color: line, width: 2, opacity: e(0.2, 0.28) * f)
+            pill("Schnappclip", at: sp(0.5, 0.1), opacity: e(0.04, 0.1) * (1 - e(0.24, 0.3)) * f)
+            pill("Rastet ein ✓", at: sp(0.72, 0.86), color: Color.green, opacity: e(0.6, 0.68) * (1 - e(0.86, 0.92)) * f)
         case "genKnob":
             // Build 199: Sterngriff erscheint, die Mutter fällt in die Tasche, der Griff dreht sich
             let appear = e(0.03, 0.12) * f

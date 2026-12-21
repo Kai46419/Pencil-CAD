@@ -1,5 +1,18 @@
 [
  {
+  "build": 200,
+  "date": "22.12.2026",
+  "title": "Neu: Schellen-Generator – Schnappclip und Sattelschelle",
+  "details": [
+   "ERSTELLEN › Schelle (oder in der Suche „Schelle“): Halter für Rohre und Kabel von 2 bis 160 mm.",
+   "Schnappclip: die Leitung rastet von vorn ein. Bis zu acht Ringe nebeneinander, Halt in drei Stufen.",
+   "Sattelschelle: Bügel über dem Rohr mit zwei Füßen zum Anschrauben.",
+   "Schraublöcher für M3, M4 oder Holzschrauben 3,5 mit Senkung – oder ohne Löcher zum Kleben.",
+   "Das Info-Fenster nennt die Öffnung und schätzt, wie stark sich die Arme beim Einrasten dehnen.",
+   "Die Schelle liegt auf der Seite: so gedruckt halten die Arme."
+  ]
+ },
+ {
   "build": 199,
   "date": "22.12.2026",
   "title": "Neu: Knauf-Generator – Sterngriff, Rändelknopf, glatter Knopf",
@@ -225,21 +238,6 @@
    "Mehrere Felder wählen: Antippen sammelt jetzt immer – jedes weitere Feld kommt dazu, erneutes Antippen nimmt es heraus, neben den Körper tippen hebt alles auf. Der Schalter „Mehrere sammeln“ entfällt.",
    "Ziehen: Ein gewähltes Feld nimmt die ganze Auswahl mit, ein nicht gewähltes wird allein gezogen.",
    "Erweitern nimmt alles dazu, was an die Auswahl grenzt. Schleife wählt den ganzen Kantenzug bzw. – bei zwei benachbarten Vierecken – den Ring um den Körper."
-  ]
- },
- {
-  "build": 180,
-  "date": "13.12.2026",
-  "title": "Freiform neu: glatte Körper am Käfig formen – exakte Flächen statt Dreiecke",
-  "details": [
-   "Das Kneten mit Pinseln aus Build 177 ist wieder entfernt (es erzeugte Dreiecke). „Netz bearbeiten“ für STL/3MF ist wieder wie vorher.",
-   "START › Neue Freiform: Grundform wählen (Kugel, Mandel, Scheibe, Quader, Zylinder, Ring). Um den glatten Körper liegt ein Käfig aus Vierecken – wie in der Form-Umgebung von Fusion.",
-   "Mit dem Stift einen Punkt, eine Kante oder ein Viereck des Käfigs greifen und ziehen, der Körper folgt weich. Richtung: Frei, X, Y, Z oder Senkrecht. Ein Finger dreht die Ansicht, Antippen wählt.",
-   "Werkzeuge: Herausziehen und Eindrücken (neuer Abschnitt aus einem Viereck), Feiner (mehr Punkte für Details), Größer/Kleiner, Spiegeln (beide Seiten zugleich), Schritt zurück.",
-   "OK rechnet daraus einen normalen Körper aus exakten Flächen. Er liegt in den Ebenen unter „Freiformen“ und lässt sich später wieder antippen und weiterformen – solange er nicht gebohrt, gerundet oder verschmolzen wurde.",
-   "Einsetzen: als eigenes Teil lassen oder in der Karte „Mit Körper verschmelzen“.",
-   "Die KI kann Freiformen ebenfalls anlegen und verformen.",
-   "Noch nicht dabei: eigener Umriss aus einer Skizze als Startform, zusätzliche Kanten in den Käfig einfügen, scharfe Kanten, Auswahl drehen."
   ]
  }
 ]
