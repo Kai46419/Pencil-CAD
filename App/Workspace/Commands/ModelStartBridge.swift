@@ -14,6 +14,8 @@ extension ModelCommands {
     static func usesLegacyTaps(_ cmd: ModelCommand) -> Bool {
         if drivers.isEmpty { registerAll() }
         guard cmd.editing == nil else { return false }
+        // Build 189: der Verschlussgenerator hat kein Auswahlfeld mehr; Antippen soll dort nichts auswählen
+        if cmd.id == .closure { return false }
         return legacyTapIDs.contains(cmd.id) || cmd.inputs.isEmpty
     }
 }

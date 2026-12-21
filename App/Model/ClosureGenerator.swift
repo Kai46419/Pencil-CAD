@@ -21,6 +21,24 @@ enum ClosureKind: String, CaseIterable, Identifiable {
 
     /// Deckel wird gedreht (Griff am Umfang sinnvoll)
     var turns: Bool { self == .screw || self == .bayonet }
+
+    /// Build 189 (Kai: „einen kleinen Text, ein Zwei- oder Dreizeiler, wofür das … geeignet ist“)
+    var purpose: String {
+        switch self {
+        case .screw:
+            return "Hält am sichersten und lässt sich fest anziehen. Braucht ein paar Umdrehungen – mit mehr Gängen "
+                + "geht es schneller."
+        case .bayonet:
+            return "Aufsetzen, kurz drehen, eingerastet. Schnell auf und zu, für leichte Lasten. Nicht dicht."
+        case .slip:
+            return "Einfach aufstecken, hält durch Reibung. Schnell gedruckt, kann sich bei Erschütterung lösen."
+        case .snap:
+            return "Rastet beim Aufdrücken ein und hält besser als der Steckdeckel. Der Deckel muss etwas federn – "
+                + "PETG eignet sich besser als PLA."
+        case .plug:
+            return "Steckt im Rohr, außen bleibt alles glatt. Mit Nut für einen Dichtring gegen Staub und Spritzwasser."
+        }
+    }
 }
 
 /// Build 187: Maße des Bajonetts. Die Nocken sitzen außen am Rohr, unten mit 45° angeschrägt (druckt am stehenden
@@ -54,6 +72,27 @@ enum ClosureThread: String, CaseIterable, Identifiable {
     case metric = "Metrisch 60°"
 
     var id: Self { self }
+
+    /// Build 189: wofür das Gewinde gut ist (Info-Fenster links)
+    var purpose: String {
+        switch self {
+        case .printable:
+            return "Für den 3D-Druck gemacht: beide Flanken 45°, druckt stehend ohne Stützen und läuft auch mit "
+                + "sichtbaren Schichtlinien leicht. Die sichere Wahl für Dosen und Röhren."
+        case .trapezoidal:
+            return "Normprofil für Spindeln (DIN 103): kräftig und leichtgängig. Stehend gedruckt hängen die Flanken "
+                + "stark über – nur mit feiner Schichthöhe sauber."
+        case .buttress:
+            return "Unten 45°, oben steil: druckt ohne Stützen, breite kräftige Gänge. Gut, wenn der Deckel Druck von "
+                + "oben tragen soll. Gegen Abziehen hält es nicht besser als Druck 45°."
+        case .round:
+            return "Runde Gänge wie bei Flaschen: unempfindlich gegen Schmutz, verkantet kaum. Stehend gedruckt wird "
+                + "es unsauber – feine Schichthöhe und 0,5 mm Spiel wählen."
+        case .metric:
+            return "Das Normprofil von Schrauben: feine, flache Gänge – gut bei dünner Wand und kleiner Steigung. "
+                + "Druckt mit 0,2 mm Schichthöhe noch sauber."
+        }
+    }
 
     var form: ThreadForm {
         switch self {
@@ -118,6 +157,11 @@ struct ClosureSpec: Equatable {
     var seal = false
     /// Bajonett: Zahl der Nocken (2–4)
     var lugs = 3
+    /// Build 189 (Kai: „Option Testdruck … nur das Gewinde“): nur der Verschluss – ein kurzes Rohrstück mit dem
+    /// Gewinde bzw. Absatz und der Deckel dazu (Schraubdeckel als offener Ring), um das Spiel zu prüfen
+    var testPrint = false
+    /// Höhe des glatten Rohrstücks unter dem Verschluss beim Testdruck (zum Anfassen)
+    static let testCollar: Double = 8
 
     var wall: Double { (outer - inner) / 2 }
     /// Bodenstärke (0 = offen)
@@ -166,13 +210,16 @@ extension ModelStore {
     func closureShapes(_ spec: ClosureSpec, at origin: SIMD3<Double>) -> (result: ClosureResult?, error: String?) {
         let up = SIMD3<Double>(0, 0, 1)
         let outerRadius = spec.outer / 2, innerRadius = spec.inner / 2
-        let wall = spec.wall, gap = spec.clearance, length = spec.length
+        let wall = spec.wall, gap = spec.clearance
+        let test = spec.testPrint
         guard spec.inner >= 4 else { return (nil, "Der Innen-Ø muss mindestens 4 mm sein.") }
         guard wall >= 1.2 else { return (nil, "Die Wand muss mindestens 1,2 mm dick sein – Außen-Ø größer oder Innen-Ø kleiner.") }
-        guard length >= 15 else { return (nil, "Die Länge muss mindestens 15 mm sein.") }
+        guard spec.length >= 15 else { return (nil, "Die Länge muss mindestens 15 mm sein.") }
         guard gap >= 0, gap <= 1 else { return (nil, "Spiel zwischen 0 und 1 mm wählen.") }
+        // Der Verschluss ist beim Testdruck derselbe wie am ganzen Rohr (neck hängt an der echten Länge)
         let neck = spec.neck
-        let bottom = spec.floor
+        let length: Double = test ? neck + ClosureSpec.testCollar : spec.length
+        let bottom: Double = test ? 0 : spec.floor
         let capWall = spec.capWall
         let failed = "Rohr und Deckel ließen sich so nicht rechnen – Maße etwas ändern."
         guard let blank = PCKShape.cylinder(base: origin, axis: up, radius: outerRadius, height: length) else {
@@ -227,22 +274,26 @@ extension ModelStore {
             // so liegt sein Boden auf dem Rohrrand auf, statt vorher am glatten Rohr anzustoßen
             let depthInside: Double = neck - max(0.3 * spec.pitch, 0.2) - 0.3
             engaged = depthInside
-            capHeight = capWall + depthInside
             capBase = origin + SIMD3<Double>(outerRadius + capRadius + 12, 0, 0)
             let holeRadius: Double = outerRadius + gap / 2 - depth
+            // Testdruck: der Deckel ist nur der Gewindering (ohne Boden, beidseitig offen)
+            let floorHeight: Double = test ? 0 : capWall
+            capHeight = floorHeight + depthInside
             guard let lid = PCKShape.cylinder(base: capBase, axis: up, radius: capRadius, height: capHeight),
-                  let hole = PCKShape.cylinder(base: capBase + up * capWall, axis: up, radius: holeRadius,
-                                               height: depthInside + 1),
+                  let hole = PCKShape.cylinder(base: capBase + up * (test ? -1 : capWall), axis: up, radius: holeRadius,
+                                               height: depthInside + 2),
                   let cup = lid.cutting(hole) else { return (nil, failed) }
             thread.fullLength = true
             thread.customForm = spec.thread.capForm(pitch: spec.pitch, clearance: gap)
-            let inside = ThreadTarget(body: 0, origin: capBase + up * capWall, axis: up, radius: holeRadius,
-                                      length: depthInside, external: false, lowOpen: false, highOpen: true)
+            // Das Gewinde beginnt immer an der oberen Öffnung (beim Ring sonst unten – das Säge-Profil läge verkehrt)
+            thread.fromOtherEnd = test
+            let inside = ThreadTarget(body: 0, origin: capBase + up * floorHeight, axis: up, radius: holeRadius,
+                                      length: depthInside, external: false, lowOpen: test, highOpen: true)
             let tapped = threadedBody(cup, spec: thread, target: inside)
             guard let finished = tapped.shape else { return (nil, tapped.error ?? failed) }
             cap = closureGrip(finished, spec: spec, base: capBase, radius: capRadius, height: capHeight)
         case .bayonet:
-            guard length >= 20 else { return (nil, "Für das Bajonett muss das Rohr mindestens 20 mm lang sein.") }
+            guard spec.length >= 20 else { return (nil, "Für das Bajonett muss das Rohr mindestens 20 mm lang sein.") }
             let layout = ClosureBayonet(lugs: spec.lugs)
             capRadius = outerRadius + ClosureBayonet.rise + gap + capWall
             capHeight = capWall + neck
@@ -472,11 +523,13 @@ extension ModelStore {
             dropPreview()
             return (nil, built.error ?? "Maße ungültig.")
         }
+        let prefix: String = spec.testPrint ? "Test " : ""
         var tube = newBody(result.tube, name: "Rohr")
-        tube.name = "Rohr Ø \(LengthUnit.current.format(spec.outer))"
+        tube.name = "\(prefix)Rohr Ø \(LengthUnit.current.format(spec.outer))"
         var cap = newBody(result.cap, name: "Deckel")
-        cap.name = spec.kind.rawValue
-        showPreview(bodies + [tube, cap], name: "Rohr mit \(spec.kind.rawValue)")
+        cap.name = prefix + spec.kind.rawValue
+        showPreview(bodies + [tube, cap], name: spec.testPrint ? "Testdruck \(spec.kind.rawValue)"
+                                                              : "Rohr mit \(spec.kind.rawValue)")
         return (result, nil)
     }
 }

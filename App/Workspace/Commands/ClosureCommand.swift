@@ -22,15 +22,11 @@ enum ClosureKey {
     static let place = "place"
     static let seal = "seal"
     static let lugs = "lugs"
+    static let test = "test"
     /// Fußpunkt des Rohrs: rechte Kante der vorhandenen Körper (leer = Ursprung)
     static let edgeX = "edgeX"
     static let baseY = "baseY"
     static let baseZ = "baseZ"
-    /// Angetippter Fußpunkt (Feld „Position“)
-    static let pointX = "px"
-    static let pointY = "py"
-    static let pointZ = "pz"
-    static let position = "position"
     /// Ergebniszeilen der letzten Vorschau (mit Zeilenumbruch getrennt)
     static let info = "info"
     static let advice = "advice"
@@ -42,16 +38,15 @@ enum ClosureCommand: ModelCommandDriver {
     static let icon = "cylinder.split.1x2"
     static var explanation: String? {
         "Maße des Rohrs eingeben, Verschluss wählen (Schraubdeckel, Bajonett, Steckdeckel, Schnappdeckel, Stopfen) – Rohr und passender Deckel entstehen als zwei Körper. Der Deckel "
-            + "liegt druckfertig daneben (Öffnung nach oben). Eine Fläche oder Ecke antippen setzt das Rohr dorthin. "
-            + "Das Spiel ist der Abstand zwischen Rohr und Deckel für "
+            + "liegt druckfertig daneben (Öffnung nach oben). Links steht, wofür Verschluss und Gewinde gut sind, "
+            + "dazu Wand, Inhalt und Material. Das Spiel ist der Abstand zwischen Rohr und Deckel für "
             + "den 3D-Druck: 0,3 mm passt bei den meisten Druckern, bei strammem Sitz 0,4 wählen."
     }
 
     static func make(_ ws: Workspace) -> ModelCommand {
-        // Mit Auswahlfeld läuft Antippen über tapped (ohne Feld ginge es ans Auswahlwerkzeug)
-        let input = PickInput(id: ClosureKey.position, title: "Position", accepts: [.points], multiple: false,
-                              hint: "Fläche, Ecke oder Kante antippen – dort steht das Rohr", isOptional: true)
-        let cmd = ModelCommand(id, inputs: [input])
+        // Build 189 (Kai: „die Position … könnten wir doch einfach entfernen“): kein Auswahlfeld. Das Rohr steht
+        // neben den vorhandenen Körpern und lässt sich danach wie jeder Körper verschieben.
+        let cmd = ModelCommand(id, inputs: [])
         let model = ws.model
         cmd.putNumber(ClosureKey.inner, 40)
         cmd.putNumber(ClosureKey.outer, 46)
@@ -93,14 +88,11 @@ enum ClosureCommand: ModelCommandDriver {
         spec.capAbove = cmd.option(ClosureKey.place, default: "beside") == "above"
         spec.seal = cmd.isOn(ClosureKey.seal, default: false)
         spec.lugs = Int(cmd.option(ClosureKey.lugs, default: "3")) ?? 3
+        spec.testPrint = cmd.isOn(ClosureKey.test, default: false)
         return spec
     }
 
     static func origin(_ cmd: ModelCommand, spec: ClosureSpec) -> SIMD3<Double> {
-        if !cmd.items(ClosureKey.position).isEmpty, cmd.values[ClosureKey.pointX] != nil {
-            return SIMD3<Double>(cmd.number(ClosureKey.pointX, default: 0), cmd.number(ClosureKey.pointY, default: 0),
-                                 cmd.number(ClosureKey.pointZ, default: 0))
-        }
         guard cmd.values[ClosureKey.edgeX] != nil else { return .zero }
         let x: Double = cmd.number(ClosureKey.edgeX, default: 0) + spec.outer / 2
         return SIMD3<Double>(x, cmd.number(ClosureKey.baseY, default: 0), cmd.number(ClosureKey.baseZ, default: 0))
@@ -143,9 +135,14 @@ enum ClosureCommand: ModelCommandDriver {
             let degrees: Double = layout.turn * 180 / Double.pi
             lines.append("Bajonett mit \(layout.lugs) Nocken · zu nach \(number(degrees, 0))° Drehung im Uhrzeigersinn")
         }
-        let content: Double = spec.innerVolume / 1000
-        lines.append(spec.closedBottom ? "Inhalt \(number(content, content < 20 ? 1 : 0)) ml"
-                                       : "Inhalt \(number(content, content < 20 ? 1 : 0)) ml (Boden offen)")
+        if spec.testPrint {
+            let stub: Double = spec.neck + ClosureSpec.testCollar
+            lines.append("Testdruck: Rohrstück \(number(stub)) mm hoch, Verschluss wie am ganzen Rohr")
+        } else {
+            let content: Double = spec.innerVolume / 1000
+            lines.append(spec.closedBottom ? "Inhalt \(number(content, content < 20 ? 1 : 0)) ml"
+                                           : "Inhalt \(number(content, content < 20 ? 1 : 0)) ml (Boden offen)")
+        }
         let material: Double = (result.tube.volume + result.cap.volume) / 1000
         if material > 0 {
             lines.append("Material \(number(material)) cm³ · ca. \(number(material * 1.24, 0)) g PLA")
@@ -181,25 +178,9 @@ enum ClosureCommand: ModelCommandDriver {
         return nil
     }
 
-    /// Antippen setzt den Fußpunkt des Rohrs. Die Vorschau selbst zählt nicht – sonst spränge das Rohr auf sich.
+    /// Antippen im Modell ändert nichts: die Vorschau soll man gefahrlos drehen und antippen können.
     static func tapped(_ tap: CommandTap, _ cmd: ModelCommand, _ ws: Workspace) -> Bool {
-        guard let p = tap.point, !tap.isEmpty else { return true }
-        let spec = Self.spec(cmd)
-        if ws.model.hasPreview {
-            let base: SIMD3<Double> = origin(cmd, spec: spec)
-            let reach: Double = spec.outer + 20
-            let low = SIMD3<Double>(base.x - reach, base.y - reach, base.z - 1)
-            let high = SIMD3<Double>(base.x + 3 * reach, base.y + reach, base.z + spec.length + 60)
-            if p.x >= low.x, p.x <= high.x, p.y >= low.y, p.y <= high.y, p.z >= low.z, p.z <= high.z { return true }
-        }
-        let snapped = ws.model.snappedModelPoint(p, tolerance: ws.pickTolerance)
-        cmd.putNumber(ClosureKey.pointX, (snapped.x * 1000).rounded() / 1000)
-        cmd.putNumber(ClosureKey.pointY, (snapped.y * 1000).rounded() / 1000)
-        cmd.putNumber(ClosureKey.pointZ, (snapped.z * 1000).rounded() / 1000)
-        cmd.setItems(ClosureKey.position, [.point(snapped)])
-        cmd.error = nil
-        ws.refreshCommandPreview()
-        return true
+        true
     }
 
     static func canCommit(_ cmd: ModelCommand, _ ws: Workspace) -> Bool {
@@ -209,6 +190,11 @@ enum ClosureCommand: ModelCommandDriver {
     static func commit(_ cmd: ModelCommand, _ ws: Workspace) {
         let spec = Self.spec(cmd)
         ws.model.commitPreview()
+        if spec.testPrint {
+            ws.model.message = "Testdruck angelegt: Rohrstück und \(spec.kind.rawValue). Passt das Spiel, den Haken bei "
+                + "„Testdruck“ herausnehmen und das ganze Rohr erzeugen."
+            return
+        }
         ws.model.message = spec.capAbove
             ? "Rohr und \(spec.kind.rawValue) angelegt – der Deckel steht über dem Rohr."
             : "Rohr und \(spec.kind.rawValue) angelegt – beide stehen druckfertig nebeneinander."
@@ -288,7 +274,13 @@ private struct ClosureRows: View {
         VStack(alignment: .leading, spacing: 10) {
             PaletteSection("Rohr", collapsible: false) { tube }
             PaletteSection("Verschluss", collapsible: false) { closure }
-            PaletteSection("Vorschau", collapsible: false) { result }
+            if cmd.isOn(Key.test, default: false) {
+                PaletteHint(text: "Es entstehen nur ein kurzes Rohrstück mit dem Verschluss und der Deckel dazu "
+                            + "(Schraubdeckel als offener Ring). Erst das drucken und das Spiel prüfen.")
+            }
+            if cmd.option(Key.place, default: "beside") == "above" {
+                PaletteHint(text: "Zum Drucken „Daneben“ wählen: dort liegt der Deckel mit der Öffnung nach oben.")
+            }
         }
     }
 
@@ -328,26 +320,77 @@ private struct ClosureRows: View {
                          fallback: "0.3", workspace: ws)
         CommandOptionRow(title: "Deckel zeigen", cmd: cmd, key: Key.place, options: Self.places, fallback: "beside",
                          workspace: ws)
+        CommandFlagRow(title: "Testdruck – nur der Verschluss", cmd: cmd, key: Key.test, workspace: ws)
+    }
+}
+
+/// Build 189 (Kai: „links ein kleines Fensterchen … wofür das Gewinde geeignet ist“ und „die Vorschau … links mit
+/// unter die Information packen“): Info-Fenster links oben, solange der Verschlussgenerator offen ist. Nur Anzeige –
+/// Berührungen gehen durch zum Modell.
+struct ClosureInfoCard: View {
+    @ObservedObject var cmd: ModelCommand
+
+    private var kind: ClosureKind {
+        ClosureKind(rawValue: cmd.option(ClosureKey.kind, default: "")) ?? .screw
     }
 
-    @ViewBuilder private var result: some View {
-        let lines: [String] = cmd.option(Key.info, default: "").split(separator: "\n").map(String.init)
-        if lines.isEmpty {
-            Text(cmd.error == nil ? "Wird gerechnet …" : "Keine Vorschau – siehe Meldung unten.")
+    private var thread: ClosureThread {
+        ClosureThread(rawValue: cmd.option(ClosureKey.thread, default: "")) ?? .printable
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            block(kind.rawValue, kind.purpose)
+            if kind == .screw {
+                block("Gewinde \(thread.rawValue)", thread.purpose)
+            }
+            Divider()
+            values
+            warning
+        }
+        .padding(12)
+        .frame(width: 270, alignment: .leading)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func block(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+            Text(text)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var values: some View {
+        let lines: [String] = cmd.option(ClosureKey.info, default: "").split(separator: "\n").map(String.init)
+        if lines.isEmpty {
+            Text(cmd.error == nil ? "Wird gerechnet …" : "Keine Vorschau – siehe Meldung im Eigenschaften-Fenster.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(line)
-                        .font(.callout)
+                        .font(.footnote)
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        if let advice = cmd.choices[Key.advice] {
+    }
+
+    @ViewBuilder private var warning: some View {
+        if let advice = cmd.choices[ClosureKey.advice] {
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.caption)
@@ -357,10 +400,6 @@ private struct ClosureRows: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if cmd.option(Key.place, default: "beside") == "above" {
-            PaletteHint(text: "Zum Drucken „Daneben“ wählen: dort liegt der Deckel mit der Öffnung nach oben.")
         }
     }
 }

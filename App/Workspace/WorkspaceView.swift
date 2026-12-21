@@ -136,6 +136,13 @@ private struct WorkspaceContent: View {
                             }
                             .transition(.opacity.combined(with: .move(edge: .leading)))
                         }
+                        // Build 189: Info-Fenster des Verschlussgenerators (wofür Verschluss und Gewinde gut sind,
+                        // Wand, Inhalt, Material); bei seitlicher Werkzeugleiste rechts neben ihr
+                        if let command = workspace.command, command.id == .closure {
+                            ClosureInfoCard(cmd: command)
+                                .padding(.leading, toolbarOnTop ? 0 : 84)
+                                .transition(.opacity)
+                        }
                     }
                     .padding(.leading, 16)
                     // Build 93: unter der Werkzeugleiste, auf Höhe der Titelleiste

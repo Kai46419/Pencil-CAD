@@ -1,5 +1,16 @@
 [
  {
+  "build": 189,
+  "date": "21.12.2026",
+  "title": "Verschlussgenerator: Info-Fenster links, Testdruck, Feld „Position“ entfernt",
+  "details": [
+   "Links oben steht jetzt ein kleines Info-Fenster: ein kurzer Text, wofür der gewählte Verschluss gut ist, und beim Schraubdeckel dasselbe für das gewählte Gewinde.",
+   "Darunter stehen die Werte, die bisher rechts unter „Vorschau“ standen: Wand, Deckel-Ø, Inhalt, Material und Gewicht, dazu Hinweise zum Drucken.",
+   "Neu: Haken „Testdruck – nur der Verschluss“. Dann entstehen nur ein kurzes Rohrstück mit dem Gewinde (oder Absatz, Nocken) und der Deckel dazu, beim Schraubdeckel als offener Ring. So lässt sich das Spiel prüfen, bevor das ganze Rohr gedruckt wird.",
+   "Das Feld „Position“ ist entfernt. Das Rohr steht neben den vorhandenen Körpern und lässt sich danach wie jeder Körper verschieben."
+  ]
+ },
+ {
   "build": 188,
   "date": "21.12.2026",
   "title": "Bajonett: runder Rasthöcker",
@@ -210,16 +221,6 @@
    "Neu ist ein Budget für alle Körper zusammen (bisher nur je Körper): Bei vielen schweren Körpern wird zuerst der schwerste gröber, zuletzt nur als Kanten gezeigt. Wird wieder Platz frei, kommt die Schattierung von selbst zurück.",
    "Fehler aus Build 167 behoben: „Drahtmodell leicht“ hätte ein leeres Bild gezeigt, weil ohne Dreiecke gar nichts gezeichnet wurde. Jetzt werden die Kanten gezeichnet.",
    "Körper, die nur als Kanten zu sehen sind, lassen sich nicht an Flächen antippen. Die Konstruktion selbst bleibt unverändert und exakt."
-  ]
- },
- {
-  "build": 167,
-  "date": "12.12.2026",
-  "title": "Drahtmodell leicht – Anzeige ganz ohne Dreiecke",
-  "details": [
-   "Neue Darstellung unter ANSICHT bzw. im Anzeigemodus rechts: „Drahtmodell leicht“. Sie zeichnet nur die Kanten und vernetzt die Flächen gar nicht erst – sehr schnell und sparsam, auch bei schweren Modellen wie der Turbine.",
-   "In dieser Darstellung lassen sich Flächen nicht antippen. Zum Bearbeiten wieder „Schattiert“ wählen.",
-   "Die Konstruktion selbst war und bleibt exakt (STEP-Geometrie ohne Dreiecke) – Dreiecke gibt es nur für das schattierte Bild."
   ]
  }
 ]
