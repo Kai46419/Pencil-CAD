@@ -138,6 +138,16 @@ enum ClosureGrip: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+/// Wo der Deckel steht
+enum ClosurePlace: String {
+    /// Druckfertig neben dem Rohr, Öffnung nach oben
+    case beside
+    /// Umgedreht mit Abstand über dem Rohr
+    case above
+    /// Build 190: aufgesetzt und zugedreht (zum Ansehen, mit der Schnittansicht auch von innen)
+    case seated
+}
+
 /// Maße und Wahl des Verschlussgenerators (alles in mm)
 struct ClosureSpec: Equatable {
     var inner: Double = 40
@@ -151,8 +161,8 @@ struct ClosureSpec: Equatable {
     var grip: ClosureGrip = .scallops
     /// Spiel zwischen Rohr und Deckel (Gewinde: rundum im Radius; Steckdeckel und Stopfen: im Durchmesser)
     var clearance: Double = 0.3
-    /// Deckel umgedreht über dem Rohr zeigen statt druckfertig daneben
-    var capAbove = false
+    /// Lage des Deckels: druckfertig daneben, über dem Rohr oder aufgesetzt
+    var place: ClosurePlace = .beside
     /// Stopfen: Nut für einen Dichtring
     var seal = false
     /// Bajonett: Zahl der Nocken (2–4)
@@ -239,6 +249,10 @@ extension ModelStore {
         var capBase = origin
         var threadDepth = 0.0
         var engaged = 0.0
+        // Für „aufgesetzt“: Dicke der geschlossenen Seite des Deckels und die Drehung um die Rohrachse, mit der
+        // er zu ist (Gewindegänge greifen ineinander, Bajonett-Nocken stehen in der Endlage)
+        var capFloor = 0.0
+        var seatTurn = 0.0
 
         switch spec.kind {
         case .screw:
@@ -279,6 +293,10 @@ extension ModelStore {
             // Testdruck: der Deckel ist nur der Gewindering (ohne Boden, beidseitig offen)
             let floorHeight: Double = test ? 0 : capWall
             capHeight = floorHeight + depthInside
+            capFloor = floorHeight
+            // Beide Gewinde beginnen eine Steigung + 0,5 mm vor ihrem freien Ende und laufen gleich herum; daraus
+            // folgt der Winkel, bei dem die Gänge des umgedrehten Deckels genau in die Nuten des Rohrs fallen
+            seatTurn = -(2 * Double.pi / (spec.pitch * Double(thread.starts))) * (depthInside + 2 * (spec.pitch + 0.5))
             guard let lid = PCKShape.cylinder(base: capBase, axis: up, radius: capRadius, height: capHeight),
                   let hole = PCKShape.cylinder(base: capBase + up * (test ? -1 : capWall), axis: up, radius: holeRadius,
                                                height: depthInside + 2),
@@ -298,6 +316,8 @@ extension ModelStore {
             capRadius = outerRadius + ClosureBayonet.rise + gap + capWall
             capHeight = capWall + neck
             engaged = neck
+            capFloor = capWall
+            seatTurn = -layout.turn
             capBase = origin + SIMD3<Double>(outerRadius + capRadius + 12, 0, 0)
             guard let lugged = bayonetTube(blank, bore: bore, origin: origin, outerRadius: outerRadius, length: length,
                                            layout: layout),
@@ -331,6 +351,7 @@ extension ModelStore {
             let depthInside: Double = neck - 0.3
             engaged = depthInside
             capHeight = capWall + depthInside
+            capFloor = capWall
             capBase = origin + SIMD3<Double>(2 * outerRadius + 12, 0, 0)
             // Steckpassung: halbes Spiel je Seite, damit der Deckel durch Reibung hält
             guard let lid = PCKShape.cylinder(base: capBase, axis: up, radius: capRadius, height: capHeight),
@@ -352,6 +373,7 @@ extension ModelStore {
             let plate: Double = min(max(wall, 2), 4) + 1
             capHeight = plate + neck
             engaged = neck
+            capFloor = plate
             capBase = origin + SIMD3<Double>(2 * outerRadius + 12, 0, 0)
             let plugRadius: Double = innerRadius - gap / 2
             guard plugRadius > 1.5,
@@ -369,13 +391,20 @@ extension ModelStore {
         guard let checkedTube = tube.validatedSolid(), var checkedCap = cap.validatedSolid() else {
             return (nil, failed)
         }
-        if spec.capAbove {
-            // Umdrehen (Öffnung nach unten) und mit Abstand über das Rohr setzen
+        if spec.place != .beside {
+            // Umdrehen (Öffnung nach unten) und über das Rohr setzen: mit Abstand, oder so, dass die geschlossene
+            // Seite auf dem Rohrrand liegt
+            let seated = spec.place == .seated
             let middle: SIMD3<Double> = capBase + up * (capHeight / 2)
-            let shift = SIMD3<Double>(origin.x - capBase.x, origin.y - capBase.y, length + 8)
+            let lift: Double = seated ? length - (capHeight - capFloor) : length + 8
+            let shift = SIMD3<Double>(origin.x - capBase.x, origin.y - capBase.y, lift)
             guard let turned = checkedCap.rotated(origin: middle, axis: SIMD3<Double>(1, 0, 0), angle: Double.pi),
-                  let lifted = turned.translated(by: shift) else { return (nil, failed) }
-            checkedCap = lifted
+                  var placed = turned.translated(by: shift) else { return (nil, failed) }
+            if seated, abs(seatTurn) > 1e-9 {
+                guard let closed = placed.rotated(origin: origin, axis: up, angle: seatTurn) else { return (nil, failed) }
+                placed = closed
+            }
+            checkedCap = placed
         }
         return (ClosureResult(tube: checkedTube, cap: checkedCap, capDiameter: 2 * capRadius,
                               threadDepth: threadDepth, engaged: engaged), nil)

@@ -1,5 +1,16 @@
 [
  {
+  "build": 190,
+  "date": "21.12.2026",
+  "title": "Verschlussgenerator: Vorlagen, Deckel aufgesetzt, Schnittansicht",
+  "details": [
+   "Vorlagen: oben im Eigenschaften-Fenster lassen sich die aktuellen Maße samt Verschluss, Gewinde und Spiel speichern und später wieder laden.",
+   "Deckel zeigen › Aufgesetzt: der Deckel sitzt zugedreht auf dem Rohr (Schraubdeckel mit ineinandergreifenden Gängen, Bajonett in der Endlage).",
+   "Ansicht › Schnitt: schneidet Rohr und Deckel längs auf – nur in der Anzeige, die Körper bleiben ganz. Zusammen mit „Aufgesetzt“ sieht man, wie der Verschluss innen sitzt.",
+   "Zum Drucken weiter „Daneben“ wählen."
+  ]
+ },
+ {
   "build": 189,
   "date": "21.12.2026",
   "title": "Verschlussgenerator: Info-Fenster links, Testdruck, Feld „Position“ entfernt",
@@ -210,17 +221,6 @@
    "Vereinigen vieler Körper läuft in einem Zug statt einzeln nacheinander (mit Prüfung des Ergebnisses, sonst wie bisher).",
    "Diagnose: Berichte sind nach Uhrzeit sortiert, der neueste steht oben; die Zeile zeigt Datum und Uhrzeit zuerst.",
    "Im Bericht stehen jetzt Zwischenstände des Vernetzens (Stufe, Körper, Dreiecke)."
-  ]
- },
- {
-  "build": 168,
-  "date": "12.12.2026",
-  "title": "Zu schwer? Dann ohne Schattierung – automatisch",
-  "details": [
-   "Passt ein Körper auch grob vernetzt nicht ins Dreiecks-Budget, zeigt PencilCAD ihn automatisch nur noch mit seinen Kanten. Die übrigen Körper bleiben schattiert. Unten erscheint dazu ein Hinweis.",
-   "Neu ist ein Budget für alle Körper zusammen (bisher nur je Körper): Bei vielen schweren Körpern wird zuerst der schwerste gröber, zuletzt nur als Kanten gezeigt. Wird wieder Platz frei, kommt die Schattierung von selbst zurück.",
-   "Fehler aus Build 167 behoben: „Drahtmodell leicht“ hätte ein leeres Bild gezeigt, weil ohne Dreiecke gar nichts gezeichnet wurde. Jetzt werden die Kanten gezeichnet.",
-   "Körper, die nur als Kanten zu sehen sind, lassen sich nicht an Flächen antippen. Die Konstruktion selbst bleibt unverändert und exakt."
   ]
  }
 ]

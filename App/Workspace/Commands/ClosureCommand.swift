@@ -69,6 +69,7 @@ enum ClosureCommand: ModelCommandDriver {
         cmd.autoOperation = false
         model.resetSelection()
         ws.tool = .select
+        showsCut = false
         return cmd
     }
 
@@ -85,7 +86,7 @@ enum ClosureCommand: ModelCommandDriver {
         spec.grip = ClosureGrip(rawValue: cmd.option(ClosureKey.grip, default: "")) ?? .scallops
         spec.clearance = Double(cmd.option(ClosureKey.clearance, default: "0.3")) ?? 0.3
         spec.closedBottom = cmd.option(ClosureKey.bottom, default: "closed") == "closed"
-        spec.capAbove = cmd.option(ClosureKey.place, default: "beside") == "above"
+        spec.place = ClosurePlace(rawValue: cmd.option(ClosureKey.place, default: "beside")) ?? .beside
         spec.seal = cmd.isOn(ClosureKey.seal, default: false)
         spec.lugs = Int(cmd.option(ClosureKey.lugs, default: "3")) ?? 3
         spec.testPrint = cmd.isOn(ClosureKey.test, default: false)
@@ -190,14 +191,49 @@ enum ClosureCommand: ModelCommandDriver {
     static func commit(_ cmd: ModelCommand, _ ws: Workspace) {
         let spec = Self.spec(cmd)
         ws.model.commitPreview()
+        endCut(ws)
         if spec.testPrint {
             ws.model.message = "Testdruck angelegt: Rohrstück und \(spec.kind.rawValue). Passt das Spiel, den Haken bei "
                 + "„Testdruck“ herausnehmen und das ganze Rohr erzeugen."
             return
         }
-        ws.model.message = spec.capAbove
-            ? "Rohr und \(spec.kind.rawValue) angelegt – der Deckel steht über dem Rohr."
-            : "Rohr und \(spec.kind.rawValue) angelegt – beide stehen druckfertig nebeneinander."
+        switch spec.place {
+        case .beside:
+            ws.model.message = "Rohr und \(spec.kind.rawValue) angelegt – beide stehen druckfertig nebeneinander."
+        case .above:
+            ws.model.message = "Rohr und \(spec.kind.rawValue) angelegt – der Deckel steht über dem Rohr."
+        case .seated:
+            ws.model.message = "Rohr und \(spec.kind.rawValue) angelegt – der Deckel sitzt auf dem Rohr."
+        }
+    }
+
+    static func cancel(_ cmd: ModelCommand, _ ws: Workspace) {
+        endCut(ws)
+    }
+
+    // MARK: Schnittansicht (Build 190)
+
+    /// Hat der Generator die Schnittansicht eingeschaltet? Dann schaltet er sie beim Schließen auch wieder aus.
+    static var showsCut = false
+
+    /// Schnitt längs durch die Rohrachse – nur Anzeige (Schnittansicht der App), die Körper bleiben ganz.
+    static func setCut(_ on: Bool, _ cmd: ModelCommand, _ ws: Workspace) {
+        showsCut = on
+        guard on else {
+            ws.section = nil
+            return
+        }
+        var settings = SectionSettings()
+        // Ausgeblendet wird die Seite mit y kleiner als die Rohrachse (dot(n, p) > d)
+        settings.tiltNormal = SIMD3<Double>(0, -1, 0)
+        settings.tiltBase = origin(cmd, spec: spec(cmd))
+        ws.section = settings
+    }
+
+    private static func endCut(_ ws: Workspace) {
+        guard showsCut else { return }
+        showsCut = false
+        ws.section = nil
     }
 
     /// Außen- und Innen-Ø halten Abstand: wer geändert wird, schiebt den anderen mit (mindestens 1,5 mm Wand)
@@ -213,6 +249,68 @@ enum ClosureCommand: ModelCommandDriver {
 
     static func rows(_ cmd: ModelCommand, _ ws: Workspace) -> AnyView {
         AnyView(ClosureRows(cmd: cmd, ws: ws))
+    }
+}
+
+/// Build 190 (Kai: „eigene Voreinstellungen speichern“): eine gespeicherte Vorlage des Verschlussgenerators.
+struct ClosurePreset: Codable, Identifiable, Equatable {
+    var name: String
+    var values: [String: String]
+    var choices: [String: String]
+    var flags: [String: Bool]
+
+    var id: String { name }
+}
+
+enum ClosurePresets {
+    static let storageKey = "closure.presets"
+    static let valueKeys = [ClosureKey.inner, ClosureKey.outer, ClosureKey.length, ClosureKey.pitch]
+    static let choiceKeys = [ClosureKey.kind, ClosureKey.thread, ClosureKey.starts, ClosureKey.grip, ClosureKey.clearance,
+                             ClosureKey.bottom, ClosureKey.lugs]
+    static let flagKeys = [ClosureKey.seal]
+
+    static func load() -> [ClosurePreset] {
+        guard let data = UserDefaults.standard.data(forKey: storageKey),
+              let list = try? JSONDecoder().decode([ClosurePreset].self, from: data) else { return [] }
+        return list
+    }
+
+    static func store(_ list: [ClosurePreset]) {
+        guard let data = try? JSONEncoder().encode(list) else { return }
+        UserDefaults.standard.set(data, forKey: storageKey)
+    }
+
+    /// Stand des Befehls als Vorlage; der Name nennt Verschluss, Maße und Spiel
+    @MainActor static func capture(_ cmd: ModelCommand) -> ClosurePreset {
+        let spec = ClosureCommand.spec(cmd)
+        let text: (Double) -> String = { value in value.formatted(.number.precision(.fractionLength(0...1))) }
+        let sizes: String = "Ø \(text(spec.outer))/\(text(spec.inner)) × \(text(spec.length))"
+        let name: String = "\(spec.kind.rawValue) \(sizes), Spiel \(text(spec.clearance))"
+        var preset = ClosurePreset(name: name, values: [:], choices: [:], flags: [:])
+        for key in valueKeys { preset.values[key] = cmd.values[key] }
+        for key in choiceKeys { preset.choices[key] = cmd.choices[key] }
+        for key in flagKeys { preset.flags[key] = cmd.flags[key] }
+        return preset
+    }
+
+    static func apply(_ preset: ClosurePreset, to cmd: ModelCommand) {
+        for key in valueKeys { if let value = preset.values[key] { cmd.values[key] = value } }
+        for key in choiceKeys { if let value = preset.choices[key] { cmd.choices[key] = value } }
+        for key in flagKeys { cmd.flags[key] = preset.flags[key] ?? false }
+    }
+
+    /// Gleicher Name ersetzt die alte Vorlage; die neueste steht oben
+    static func adding(_ preset: ClosurePreset, to list: [ClosurePreset]) -> [ClosurePreset] {
+        var next = list.filter { $0.name != preset.name }
+        next.insert(preset, at: 0)
+        store(next)
+        return next
+    }
+
+    static func removing(_ preset: ClosurePreset, from list: [ClosurePreset]) -> [ClosurePreset] {
+        let next = list.filter { $0.name != preset.name }
+        store(next)
+        return next
     }
 }
 
@@ -264,7 +362,12 @@ private struct ClosureRows: View {
     private static let clearances = [("0.2", "0,2"), ("0.3", "0,3"), ("0.4", "0,4"), ("0.5", "0,5")]
         .map { CommandChoice(id: $0.0, title: $0.1) }
     private static let bottoms = [CommandChoice(id: "closed", title: "Geschlossen"), CommandChoice(id: "open", title: "Offen")]
-    private static let places = [CommandChoice(id: "beside", title: "Daneben"), CommandChoice(id: "above", title: "Über dem Rohr")]
+    private static let places = [CommandChoice(id: "beside", title: "Daneben"), CommandChoice(id: "above", title: "Über dem Rohr"),
+                                 CommandChoice(id: "seated", title: "Aufgesetzt")]
+    private static let views = [CommandChoice(id: "full", title: "Ganz"), CommandChoice(id: "cut", title: "Schnitt")]
+
+    @State private var cut = false
+    @State private var presets: [ClosurePreset] = ClosurePresets.load()
 
     private var kind: ClosureKind {
         ClosureKind(rawValue: cmd.option(Key.kind, default: "")) ?? .screw
@@ -272,13 +375,16 @@ private struct ClosureRows: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            presetMenu
             PaletteSection("Rohr", collapsible: false) { tube }
             PaletteSection("Verschluss", collapsible: false) { closure }
+            PaletteSection("Anzeige", collapsible: false) { display }
+                .onAppear { cut = ClosureCommand.showsCut }
             if cmd.isOn(Key.test, default: false) {
                 PaletteHint(text: "Es entstehen nur ein kurzes Rohrstück mit dem Verschluss und der Deckel dazu "
                             + "(Schraubdeckel als offener Ring). Erst das drucken und das Spiel prüfen.")
             }
-            if cmd.option(Key.place, default: "beside") == "above" {
+            if cmd.option(Key.place, default: "beside") != "beside" {
                 PaletteHint(text: "Zum Drucken „Daneben“ wählen: dort liegt der Deckel mit der Öffnung nach oben.")
             }
         }
@@ -318,9 +424,54 @@ private struct ClosureRows: View {
         }
         CommandOptionRow(title: "Spiel für den Druck (mm)", cmd: cmd, key: Key.clearance, options: Self.clearances,
                          fallback: "0.3", workspace: ws)
-        CommandOptionRow(title: "Deckel zeigen", cmd: cmd, key: Key.place, options: Self.places, fallback: "beside",
-                         workspace: ws)
         CommandFlagRow(title: "Testdruck – nur der Verschluss", cmd: cmd, key: Key.test, workspace: ws)
+    }
+
+    @ViewBuilder private var display: some View {
+        CommandOptionRow(title: "Deckel zeigen", cmd: cmd, key: Key.place, options: Self.places, fallback: "beside",
+                         workspace: ws) { _ in
+            // Der Schnitt läuft durch die Rohrachse – sie bleibt, wo sie ist
+            if cut { ClosureCommand.setCut(true, cmd, ws) }
+        }
+        CommandSegmentRow(title: "Ansicht", options: Self.views, selected: cut ? "cut" : "full") { id in
+            cut = id == "cut"
+            ClosureCommand.setCut(cut, cmd, ws)
+        }
+    }
+
+    /// Build 190: eigene Vorlagen – bewährte Maße samt Verschluss und Spiel speichern und wieder laden
+    private var presetMenu: some View {
+        Menu {
+            Button {
+                let preset = ClosurePresets.capture(cmd)
+                presets = ClosurePresets.adding(preset, to: presets)
+                ws.model.message = "Vorlage „\(preset.name)“ gespeichert."
+            } label: {
+                Label("Aktuelle Maße als Vorlage speichern", systemImage: "plus")
+            }
+            if !presets.isEmpty {
+                Section("Vorlage laden") {
+                    ForEach(presets) { preset in
+                        Button(preset.name) {
+                            ClosurePresets.apply(preset, to: cmd)
+                            CommandCache.refreshNow(cmd, ws)
+                            if cut { ClosureCommand.setCut(true, cmd, ws) }
+                        }
+                    }
+                }
+                Menu("Vorlage löschen") {
+                    ForEach(presets) { preset in
+                        Button(preset.name, role: .destructive) {
+                            presets = ClosurePresets.removing(preset, from: presets)
+                        }
+                    }
+                }
+            }
+        } label: {
+            Label(presets.isEmpty ? "Vorlagen" : "Vorlagen (\(presets.count))", systemImage: "bookmark")
+                .frame(maxWidth: .infinity, minHeight: PaletteStyle.touch)
+        }
+        .buttonStyle(.bordered)
     }
 }
 
