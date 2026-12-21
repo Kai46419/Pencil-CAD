@@ -23,6 +23,11 @@ enum ClosureKey {
     static let seal = "seal"
     static let lugs = "lugs"
     static let test = "test"
+    /// Build 193: Außenform des Rohrs, zwei Verschlüsse, Loch im Deckel (Schalter und Ø)
+    static let shape = "shape"
+    static let both = "both"
+    static let hole = "hole"
+    static let holeSize = "holeSize"
     /// Fußpunkt des Rohrs: rechte Kante der vorhandenen Körper (leer = Ursprung)
     static let edgeX = "edgeX"
     static let baseY = "baseY"
@@ -37,7 +42,7 @@ enum ClosureCommand: ModelCommandDriver {
     static let title = "Verschlussgenerator"
     static let icon = "cylinder.split.1x2"
     static var explanation: String? {
-        "Maße des Rohrs eingeben, Verschluss wählen (Schraubdeckel, Bajonett, Steckdeckel, Schnappdeckel, Stopfen) – Rohr und passender Deckel entstehen als zwei Körper. Der Deckel "
+        "Maße des Rohrs eingeben, Verschluss wählen (Schraubdeckel, Bajonett, Steckdeckel, Schnappdeckel, Stopfen) – Rohr und passender Deckel entstehen als zwei Körper. Das Rohr kann außen eine andere Form bekommen und an beiden Enden einen Verschluss, der Deckel ein Loch. Der Deckel "
             + "liegt druckfertig daneben (Öffnung nach oben). Links steht, wofür Verschluss und Gewinde gut sind, "
             + "dazu Wand, Inhalt und Material. Das Spiel ist der Abstand zwischen Rohr und Deckel für "
             + "den 3D-Druck: 0,3 mm passt bei den meisten Druckern, bei strammem Sitz 0,4 wählen."
@@ -60,6 +65,9 @@ enum ClosureCommand: ModelCommandDriver {
         cmd.choices[ClosureKey.bottom] = "closed"
         cmd.choices[ClosureKey.place] = "beside"
         cmd.choices[ClosureKey.lugs] = "3"
+        cmd.choices[ClosureKey.shape] = ClosureTubeShape.round.rawValue
+        cmd.choices[GeneratorKey.view] = "full"
+        cmd.putNumber(ClosureKey.holeSize, 10)
         // Neben die vorhandenen Körper stellen (rechte Kante gemerkt, damit die Vorschau selbst nichts verschiebt)
         if model.bodies.contains(where: { !$0.isHidden }), let box = model.mesh.bounds {
             cmd.putNumber(ClosureKey.edgeX, Double(box.max.x) + 12)
@@ -69,7 +77,6 @@ enum ClosureCommand: ModelCommandDriver {
         cmd.autoOperation = false
         model.resetSelection()
         ws.tool = .select
-        showsCut = false
         return cmd
     }
 
@@ -90,12 +97,15 @@ enum ClosureCommand: ModelCommandDriver {
         spec.seal = cmd.isOn(ClosureKey.seal, default: false)
         spec.lugs = Int(cmd.option(ClosureKey.lugs, default: "3")) ?? 3
         spec.testPrint = cmd.isOn(ClosureKey.test, default: false)
+        spec.tubeShape = ClosureTubeShape(rawValue: cmd.option(ClosureKey.shape, default: "")) ?? .round
+        spec.bothEnds = cmd.isOn(ClosureKey.both, default: false)
+        spec.capHole = cmd.isOn(ClosureKey.hole, default: false) ? cmd.number(ClosureKey.holeSize, default: 10) : 0
         return spec
     }
 
     static func origin(_ cmd: ModelCommand, spec: ClosureSpec) -> SIMD3<Double> {
         guard cmd.values[ClosureKey.edgeX] != nil else { return .zero }
-        let x: Double = cmd.number(ClosureKey.edgeX, default: 0) + spec.outer / 2
+        let x: Double = cmd.number(ClosureKey.edgeX, default: 0) + spec.tubeReach
         return SIMD3<Double>(x, cmd.number(ClosureKey.baseY, default: 0), cmd.number(ClosureKey.baseZ, default: 0))
     }
 
@@ -107,15 +117,44 @@ enum ClosureCommand: ModelCommandDriver {
         let model = ws.model
         let spec = Self.spec(cmd)
         model.message = nil
-        let built = model.previewClosure(spec, at: origin(cmd, spec: spec))
+        guard model.requireKernel() else { return model.message }
+        let base: SIMD3<Double> = origin(cmd, spec: spec)
+        let started = Date()
+        let built = model.closureShapes(spec, at: base)
         guard let result = built.result else {
+            model.dropPreview()
             cmd.choices[ClosureKey.info] = nil
             cmd.choices[ClosureKey.advice] = nil
             return built.error ?? "Maße ungültig."
         }
-        cmd.choices[ClosureKey.info] = infoLines(spec, result).joined(separator: "\n")
+        let solved = Date()
+        show(result, spec: spec, base: base, cut: GeneratorPlacement.showsCut(cmd), model: model)
+        let shown = Date()
+        var lines: [String] = infoLines(spec, result)
+        // Build 193 (Kai: „Das dauert teilweise echt lange“): zeigen, wo die Zeit bleibt – beim Rechnen der Körper
+        // oder beim Aufbau der Anzeige
+        let solving: Double = solved.timeIntervalSince(started)
+        let drawing: Double = shown.timeIntervalSince(solved)
+        if solving + drawing > 0.4 {
+            lines.append("Rechenzeit: Körper \(number(solving)) s · Anzeige \(number(drawing)) s")
+        }
+        cmd.choices[ClosureKey.info] = lines.joined(separator: "\n")
         cmd.choices[ClosureKey.advice] = advice(spec, result)
         return nil
+    }
+
+    /// Vorschau: Rohr und Deckel als neue Körper. cut = Schnittansicht – ein echter Schnitt längs durch die
+    /// Rohrachse mit ebenen Schnittflächen (Build 193, Kai: „als wenn es ein Vollkörper wäre“), die Deckel farbig.
+    private static func show(_ result: ClosureResult, spec: ClosureSpec, base: SIMD3<Double>, cut: Bool, model: ModelStore) {
+        let prefix: String = spec.testPrint ? "Test " : ""
+        let tubeName: String = "\(prefix)Rohr Ø \(LengthUnit.current.format(spec.outer))"
+        var parts: [GeneratorPart] = [GeneratorPart(shape: result.tube, name: tubeName, cutColor: nil)]
+        parts.append(GeneratorPart(shape: result.cap, name: prefix + spec.kind.rawValue, cutColor: GeneratorColor.second))
+        if let second = result.secondCap {
+            parts.append(GeneratorPart(shape: second, name: "\(spec.kind.rawValue) unten", cutColor: GeneratorColor.third))
+        }
+        let title: String = spec.testPrint ? "Testdruck \(spec.kind.rawValue)" : "Rohr mit \(spec.kind.rawValue)"
+        model.showGenerator(parts, title: title, cut: cut, planeY: base.y)
     }
 
     private static func number(_ value: Double, _ digits: Int = 1) -> String {
@@ -136,15 +175,32 @@ enum ClosureCommand: ModelCommandDriver {
             let degrees: Double = layout.turn * 180 / Double.pi
             lines.append("Bajonett mit \(layout.lugs) Nocken · zu nach \(number(degrees, 0))° Drehung im Uhrzeigersinn")
         }
+        if result.acrossFlats > 0 {
+            lines.append("Deckel Sechskant, Schlüsselweite \(number(result.acrossFlats, 0)) mm")
+        }
+        if spec.shaped {
+            let flats: Double = 2 * (spec.outer / 2 + ClosureSpec.shapeMargin)
+            switch spec.tubeShape {
+            case .hex, .octagon, .square:
+                lines.append("Rohr außen \(spec.tubeShape.rawValue), \(number(flats)) mm über die Flächen")
+            case .cone:
+                lines.append("Rohr außen konisch, unten Ø \(number(spec.outer + 2 * spec.coneFoot)) mm")
+            default:
+                lines.append("Rohr außen \(spec.tubeShape.rawValue), größter Ø \(number(2 * spec.tubeReach)) mm")
+            }
+        }
+        if spec.doubled {
+            lines.append("Zwei Verschlüsse: beide Enden gleich, zwei gleiche Deckel")
+        }
         if spec.testPrint {
             let stub: Double = spec.neck + ClosureSpec.testCollar
             lines.append("Testdruck: Rohrstück \(number(stub)) mm hoch, Verschluss wie am ganzen Rohr")
         } else {
             let content: Double = spec.innerVolume / 1000
-            lines.append(spec.closedBottom ? "Inhalt \(number(content, content < 20 ? 1 : 0)) ml"
-                                           : "Inhalt \(number(content, content < 20 ? 1 : 0)) ml (Boden offen)")
+            lines.append(spec.closedBottom || spec.doubled ? "Inhalt \(number(content, content < 20 ? 1 : 0)) ml"
+                                                           : "Inhalt \(number(content, content < 20 ? 1 : 0)) ml (Boden offen)")
         }
-        let material: Double = (result.tube.volume + result.cap.volume) / 1000
+        let material: Double = (result.tube.volume + result.cap.volume + (result.secondCap?.volume ?? 0)) / 1000
         if material > 0 {
             lines.append("Material \(number(material)) cm³ · ca. \(number(material * 1.24, 0)) g PLA")
         }
@@ -153,6 +209,17 @@ enum ClosureCommand: ModelCommandDriver {
 
     /// Hinweis zur Druckbarkeit; nil = nichts zu sagen
     static func advice(_ spec: ClosureSpec, _ result: ClosureResult) -> String? {
+        if spec.doubled {
+            // Das untere Ende ist das obere, auf den Kopf gestellt – was oben ohne Stützen druckt, hängt unten über
+            if spec.kind == .screw, spec.thread != .printable {
+                return "Am unteren Ende steht dieses Gewinde beim Drucken auf dem Kopf und hängt stark über. Für zwei "
+                    + "Verschlüsse „Druck 45°“ wählen – das druckt an beiden Enden gleich."
+            }
+            if spec.kind == .bayonet || spec.kind == .slip || spec.kind == .snap {
+                return "Am unteren Ende hängt der Absatz bzw. die Nocke beim Drucken über. Mit Stützen am unteren Ende "
+                    + "drucken oder das Rohr liegend drucken."
+            }
+        }
         if spec.kind == .screw {
             let rest: Double = spec.wall - spec.clearance / 2 - result.threadDepth
             if rest < 1.2 {
@@ -190,8 +257,14 @@ enum ClosureCommand: ModelCommandDriver {
 
     static func commit(_ cmd: ModelCommand, _ ws: Workspace) {
         let spec = Self.spec(cmd)
+        // Die Schnittansicht ist nur Anzeige: angelegt werden die ganzen Körper (aus dem Zwischenspeicher)
+        if GeneratorPlacement.showsCut(cmd) {
+            let base: SIMD3<Double> = origin(cmd, spec: spec)
+            if let result = ws.model.closureShapes(spec, at: base).result {
+                show(result, spec: spec, base: base, cut: false, model: ws.model)
+            }
+        }
         ws.model.commitPreview()
-        endCut(ws)
         if spec.testPrint {
             ws.model.message = "Testdruck angelegt: Rohrstück und \(spec.kind.rawValue). Passt das Spiel, den Haken bei "
                 + "„Testdruck“ herausnehmen und das ganze Rohr erzeugen."
@@ -205,35 +278,6 @@ enum ClosureCommand: ModelCommandDriver {
         case .seated:
             ws.model.message = "Rohr und \(spec.kind.rawValue) angelegt – der Deckel sitzt auf dem Rohr."
         }
-    }
-
-    static func cancel(_ cmd: ModelCommand, _ ws: Workspace) {
-        endCut(ws)
-    }
-
-    // MARK: Schnittansicht (Build 190)
-
-    /// Hat der Generator die Schnittansicht eingeschaltet? Dann schaltet er sie beim Schließen auch wieder aus.
-    static var showsCut = false
-
-    /// Schnitt längs durch die Rohrachse – nur Anzeige (Schnittansicht der App), die Körper bleiben ganz.
-    static func setCut(_ on: Bool, _ cmd: ModelCommand, _ ws: Workspace) {
-        showsCut = on
-        guard on else {
-            ws.section = nil
-            return
-        }
-        var settings = SectionSettings()
-        // Ausgeblendet wird die Seite mit y kleiner als die Rohrachse (dot(n, p) > d)
-        settings.tiltNormal = SIMD3<Double>(0, -1, 0)
-        settings.tiltBase = origin(cmd, spec: spec(cmd))
-        ws.section = settings
-    }
-
-    private static func endCut(_ ws: Workspace) {
-        guard showsCut else { return }
-        showsCut = false
-        ws.section = nil
     }
 
     /// Außen- und Innen-Ø halten Abstand: wer geändert wird, schiebt den anderen mit (mindestens 1,5 mm Wand)
@@ -264,10 +308,10 @@ struct ClosurePreset: Codable, Identifiable, Equatable {
 
 enum ClosurePresets {
     static let storageKey = "closure.presets"
-    static let valueKeys = [ClosureKey.inner, ClosureKey.outer, ClosureKey.length, ClosureKey.pitch]
+    static let valueKeys = [ClosureKey.inner, ClosureKey.outer, ClosureKey.length, ClosureKey.pitch, ClosureKey.holeSize]
     static let choiceKeys = [ClosureKey.kind, ClosureKey.thread, ClosureKey.starts, ClosureKey.grip, ClosureKey.clearance,
-                             ClosureKey.bottom, ClosureKey.lugs]
-    static let flagKeys = [ClosureKey.seal]
+                             ClosureKey.bottom, ClosureKey.lugs, ClosureKey.shape]
+    static let flagKeys = [ClosureKey.seal, ClosureKey.both, ClosureKey.hole]
 
     static func load() -> [ClosurePreset] {
         guard let data = UserDefaults.standard.data(forKey: storageKey),
@@ -364,13 +408,16 @@ private struct ClosureRows: View {
     private static let bottoms = [CommandChoice(id: "closed", title: "Geschlossen"), CommandChoice(id: "open", title: "Offen")]
     private static let places = [CommandChoice(id: "beside", title: "Daneben"), CommandChoice(id: "above", title: "Über dem Rohr"),
                                  CommandChoice(id: "seated", title: "Aufgesetzt")]
-    private static let views = [CommandChoice(id: "full", title: "Ganz"), CommandChoice(id: "cut", title: "Schnitt")]
+    private static let shapes = ClosureTubeShape.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
 
-    @State private var cut = false
     @State private var presets: [ClosurePreset] = ClosurePresets.load()
 
     private var kind: ClosureKind {
         ClosureKind(rawValue: cmd.option(Key.kind, default: "")) ?? .screw
+    }
+
+    private var shape: ClosureTubeShape {
+        ClosureTubeShape(rawValue: cmd.option(Key.shape, default: "")) ?? .round
     }
 
     var body: some View {
@@ -379,7 +426,6 @@ private struct ClosureRows: View {
             PaletteSection("Rohr", collapsible: false) { tube }
             PaletteSection("Verschluss", collapsible: false) { closure }
             PaletteSection("Anzeige", collapsible: false) { display }
-                .onAppear { cut = ClosureCommand.showsCut }
             if cmd.isOn(Key.test, default: false) {
                 PaletteHint(text: "Es entstehen nur ein kurzes Rohrstück mit dem Verschluss und der Deckel dazu "
                             + "(Schraubdeckel als offener Ring). Erst das drucken und das Spiel prüfen.")
@@ -394,7 +440,16 @@ private struct ClosureRows: View {
         ClosureSizeRow(title: "Innen-Ø", cmd: cmd, key: Key.inner, fallback: 40, range: 4...200, workspace: ws)
         ClosureSizeRow(title: "Außen-Ø", cmd: cmd, key: Key.outer, fallback: 46, range: 7...210, workspace: ws)
         ClosureSizeRow(title: "Länge", cmd: cmd, key: Key.length, fallback: 120, range: 15...400, workspace: ws)
-        CommandOptionRow(title: "Boden", cmd: cmd, key: Key.bottom, options: Self.bottoms, fallback: "closed", workspace: ws)
+        CommandOptionRow(title: "Form außen", cmd: cmd, key: Key.shape, options: Self.shapes,
+                         fallback: ClosureTubeShape.round.rawValue, workspace: ws)
+        if shape != .round {
+            PaletteHint(text: shape.purpose + " Innen bleibt das Rohr rund, der Verschluss sitzt auf einem runden Stück.")
+        }
+        CommandFlagRow(title: "Verschluss an beiden Enden", cmd: cmd, key: Key.both, workspace: ws)
+        if !cmd.isOn(Key.both, default: false) {
+            CommandOptionRow(title: "Boden", cmd: cmd, key: Key.bottom, options: Self.bottoms, fallback: "closed",
+                             workspace: ws)
+        }
     }
 
     @ViewBuilder private var closure: some View {
@@ -424,19 +479,18 @@ private struct ClosureRows: View {
         }
         CommandOptionRow(title: "Spiel für den Druck (mm)", cmd: cmd, key: Key.clearance, options: Self.clearances,
                          fallback: "0.3", workspace: ws)
+        CommandFlagRow(title: "Loch im Deckel", cmd: cmd, key: Key.hole, workspace: ws)
+        if cmd.isOn(Key.hole, default: false) {
+            CommandNumberRow(title: "Loch-Ø", cmd: cmd, key: Key.holeSize, fallback: 10, workspace: ws,
+                             adjust: { min(max(($0 * 2).rounded() / 2, 1), 200) })
+        }
         CommandFlagRow(title: "Testdruck – nur der Verschluss", cmd: cmd, key: Key.test, workspace: ws)
     }
 
     @ViewBuilder private var display: some View {
         CommandOptionRow(title: "Deckel zeigen", cmd: cmd, key: Key.place, options: Self.places, fallback: "beside",
-                         workspace: ws) { _ in
-            // Der Schnitt läuft durch die Rohrachse – sie bleibt, wo sie ist
-            if cut { ClosureCommand.setCut(true, cmd, ws) }
-        }
-        CommandSegmentRow(title: "Ansicht", options: Self.views, selected: cut ? "cut" : "full") { id in
-            cut = id == "cut"
-            ClosureCommand.setCut(cut, cmd, ws)
-        }
+                         workspace: ws)
+        GeneratorViewRow(cmd: cmd, workspace: ws)
     }
 
     /// Build 190: eigene Vorlagen – bewährte Maße samt Verschluss und Spiel speichern und wieder laden
@@ -455,7 +509,6 @@ private struct ClosureRows: View {
                         Button(preset.name) {
                             ClosurePresets.apply(preset, to: cmd)
                             CommandCache.refreshNow(cmd, ws)
-                            if cut { ClosureCommand.setCut(true, cmd, ws) }
                         }
                     }
                 }

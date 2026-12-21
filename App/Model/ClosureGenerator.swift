@@ -134,8 +134,97 @@ enum ClosureGrip: String, CaseIterable, Identifiable {
     case plain = "Glatt"
     case grooves = "Rändel"
     case scallops = "Griffmulden"
+    /// Build 193 (Kai: „so Wellen, damit man die besser zudrehen kann“): Welle an Welle rund um den Deckel
+    case waves = "Wellen"
+    /// Build 193 (Kai: „wie so ein klassischer Maulschlüssel, was da reinpasst“): Sechskant mit ganzer Schlüsselweite
+    case hex = "Sechskant"
 
     var id: Self { self }
+}
+
+/// Build 193 (Kai: „die Form der Röhre noch ein bisschen einstellen … so 8 verschiedene Formen“): Außenform des
+/// Rohrs unterhalb des Verschlusses. Innen bleibt das Rohr rund, der Verschluss sitzt auf einem runden Stück.
+enum ClosureTubeShape: String, CaseIterable, Identifiable {
+    case round = "Rund"
+    case hex = "Sechskant"
+    case octagon = "Achtkant"
+    case square = "Vierkant"
+    case triangle = "Dreikant"
+    case fluted = "Geriffelt"
+    case wavy = "Gewellt"
+    case cone = "Konisch"
+
+    var id: Self { self }
+
+    var purpose: String {
+        switch self {
+        case .round: return "Klassisch und am sparsamsten im Material."
+        case .hex: return "Rollt nicht weg und lässt sich gut festhalten – auch im Schraubstock oder mit dem Schlüssel."
+        case .octagon: return "Rollt nicht weg, wirkt dabei fast rund."
+        case .square: return "Steht und liegt ruhig, lässt sich dicht an dicht stapeln."
+        case .triangle: return "Liegt sicher und greift sich wie ein dicker Stift."
+        case .fluted: return "Feine Längsrillen geben Halt beim Aufdrehen, auch mit nassen Händen."
+        case .wavy: return "Breite Mulden für die Finger – das Rohr dreht sich nicht in der Hand."
+        case .cone: return "Unten breiter: steht fest und kippt nicht so leicht."
+        }
+    }
+}
+
+/// Konturen für die Außenformen des Rohrs, als Profil für PCKShape.prism(profileWires:) – gegen den Uhrzeigersinn,
+/// in der Ebene z = center.z. Eine Ecke bzw. Rille zeigt nach +X, so bleibt die Form beim Drehen um die X-Achse gleich.
+enum ClosureProfile {
+    private static func add(_ code: inout [NSNumber], _ kind: Int, _ points: [SIMD3<Double>]) {
+        code.append(NSNumber(value: kind))
+        for point in points {
+            code.append(NSNumber(value: point.x))
+            code.append(NSNumber(value: point.y))
+            code.append(NSNumber(value: point.z))
+        }
+    }
+
+    private static func at(_ center: SIMD3<Double>, _ distance: Double, _ angle: Double) -> SIMD3<Double> {
+        center + SIMD3<Double>(distance * cos(angle), distance * sin(angle), 0)
+    }
+
+    /// Vieleck mit gerundeten Ecken. inradius = Abstand der Flächen von der Mitte, corner = Radius der Ecken.
+    static func roundedPolygon(center: SIMD3<Double>, sides: Int, inradius: Double, corner: Double) -> [NSNumber] {
+        let count: Int = max(sides, 3)
+        let half: Double = Double.pi / Double(count)
+        let radius: Double = min(max(corner, 0.3), inradius * 0.9)
+        // Mitten der Eckbögen liegen auf den Strahlen zu den Ecken
+        let reach: Double = (inradius - radius) / cos(half)
+        var code: [NSNumber] = []
+        for index in 0..<count {
+            let angle: Double = 2 * half * Double(index)
+            let next: Double = 2 * half * Double(index + 1)
+            let middle: SIMD3<Double> = at(center, reach, angle)
+            let end: SIMD3<Double> = at(middle, radius, angle + half)
+            add(&code, 1, [at(middle, radius, angle - half), at(middle, radius, angle), end])
+            add(&code, 0, [end, at(at(center, reach, next), radius, next - half)])
+        }
+        return code
+    }
+
+    /// Kreis mit Längsrillen: count Rillen, jede ein Kreisbogen (Radius cutter), der depth tief einschneidet.
+    /// nil, wenn die Rillen ineinanderlaufen würden.
+    static func fluted(center: SIMD3<Double>, radius: Double, count: Int, cutter: Double, depth: Double) -> [NSNumber]? {
+        guard count >= 3, radius > 0, cutter > depth, depth > 0 else { return nil }
+        let distance: Double = radius + cutter - depth
+        let cosine: Double = (radius * radius + distance * distance - cutter * cutter) / (2 * radius * distance)
+        guard cosine > -1, cosine < 1 else { return nil }
+        // Halber Winkel einer Rille am Umfang
+        let beta: Double = acos(cosine)
+        let step: Double = 2 * Double.pi / Double(count)
+        guard beta < step / 2 * 0.95 else { return nil }
+        var code: [NSNumber] = []
+        for index in 0..<count {
+            let angle: Double = step * Double(index)
+            let next: Double = step * Double(index + 1)
+            add(&code, 1, [at(center, radius, angle - beta), at(center, distance - cutter, angle), at(center, radius, angle + beta)])
+            add(&code, 1, [at(center, radius, angle + beta), at(center, radius, angle + step / 2), at(center, radius, next - beta)])
+        }
+        return code
+    }
 }
 
 /// Wo der Deckel steht
@@ -170,43 +259,115 @@ struct ClosureSpec: Equatable {
     /// Build 189 (Kai: „Option Testdruck … nur das Gewinde“): nur der Verschluss – ein kurzes Rohrstück mit dem
     /// Gewinde bzw. Absatz und der Deckel dazu (Schraubdeckel als offener Ring), um das Spiel zu prüfen
     var testPrint = false
+    /// Build 193: Außenform des Rohrs unter dem Verschluss
+    var tubeShape: ClosureTubeShape = .round
+    /// Build 193 (Kai: „von beiden Seiten Deckel draufschrauben“): Verschluss an beiden Enden, zwei Deckel
+    var bothEnds = false
+    /// Build 193 (Kai: „Option Loch im Deckel … den Durchmesser möchte ich einstellen“): Ø des Lochs mitten im
+    /// Deckel, 0 = keins
+    var capHole: Double = 0
     /// Höhe des glatten Rohrstücks unter dem Verschluss beim Testdruck (zum Anfassen)
     static let testCollar: Double = 8
+    /// So weit liegen die Flächen der Außenformen außerhalb des runden Rohrs (keine Fläche berührt den Kreis)
+    static let shapeMargin: Double = 0.4
 
     var wall: Double { (outer - inner) / 2 }
+    /// Zwei Verschlüsse gibt es nur am ganzen Rohr, nicht am Teststück
+    var doubled: Bool { bothEnds && !testPrint }
     /// Bodenstärke (0 = offen)
-    var floor: Double { closedBottom ? min(max(wall, 2), 4) : 0 }
-    /// Wand des Deckels (bei Griffmulden und Rändel dicker, damit nach dem Einschneiden genug bleibt)
+    var floor: Double { closedBottom && !doubled ? min(max(wall, 2), 4) : 0 }
+    /// Wand des Deckels ohne Griff
+    var capBaseWall: Double { min(max(wall, 2), 4) }
+    /// Wand des Deckels (bei Griffmulden, Wellen und Rändel dicker, damit nach dem Einschneiden genug bleibt)
     var capWall: Double {
-        let base = min(max(wall, 2), 4)
+        let base = capBaseWall
         guard kind.turns else { return base }
         switch grip {
-        case .plain: return base
+        case .plain, .hex: return base
         case .grooves: return base + 0.6
+        case .waves: return base + 1.0
         case .scallops: return base + 1.5
         }
     }
+    /// Sechskant-Deckel: Schlüsselweite in ganzen mm um eine Öffnung mit Radius ring
+    func hexAcrossFlats(around ring: Double) -> Double {
+        (2 * (ring + capBaseWall)).rounded(.up)
+    }
+    /// Außenradius des Deckels um eine Öffnung mit Radius ring. Beim Sechskant der Radius, an dem die Ecken leicht
+    /// gebrochen sind (97 % des Eckmaßes).
+    func capRadius(around ring: Double) -> Double {
+        guard kind.turns, grip == .hex else { return ring + capWall }
+        return 0.97 * hexAcrossFlats(around: ring) / 3.0.squareRoot()
+    }
+    /// Konisch: so viel ist das Rohr unten im Radius breiter
+    var coneFoot: Double { min(max(outer * 0.15, 3), 15) }
+    /// Außenform gilt nur am ganzen Rohr
+    var shaped: Bool { tubeShape != .round && !testPrint }
+    /// Größter Abstand der Außenform von der Rohrachse
+    var tubeReach: Double {
+        let radius: Double = outer / 2
+        guard shaped else { return radius }
+        let inradius: Double = radius + Self.shapeMargin
+        switch tubeShape {
+        case .round: return radius
+        case .hex: return inradius / cos(Double.pi / 6)
+        case .octagon: return inradius / cos(Double.pi / 8)
+        case .square: return inradius * 2.0.squareRoot()
+        case .triangle: return inradius * 2
+        case .fluted: return inradius + 0.8
+        case .wavy: return inradius + waveDepth
+        case .cone: return radius + coneFoot
+        }
+    }
+    /// Gewellt: Tiefe der Mulden
+    var waveDepth: Double { min(max(outer * 0.04, 1.2), 2.5) }
     /// Länge des Gewindes bzw. Höhe des Absatzes, auf dem der Deckel sitzt
     var neck: Double {
+        // Mit zwei Verschlüssen teilt sich jeder die halbe Länge
+        let room: Double = doubled ? length / 2 : length
         switch kind {
-        case .screw: return min(max(14, 4 * pitch), length * 0.6)
-        case .bayonet: return min(10, length * 0.5)
-        case .slip: return min(12, length * 0.4)
-        case .snap: return min(8, length * 0.4)
-        case .plug: return min(10, length * 0.4)
+        case .screw: return min(max(14, 4 * pitch), room * 0.6)
+        case .bayonet: return min(10, room * 0.5)
+        case .slip: return min(12, room * 0.4)
+        case .snap: return min(8, room * 0.4)
+        case .plug: return min(10, room * 0.4)
         }
     }
     /// Inhalt in mm³ (beim Stopfen bis zu dessen Unterkante)
     var innerVolume: Double {
-        let height: Double = length - floor - (kind == .plug ? neck : 0)
+        let plugs: Double = kind == .plug ? (doubled ? 2 : 1) : 0
+        let height: Double = length - floor - plugs * neck
         return Double.pi * inner * inner / 4 * max(height, 0)
     }
+}
+
+/// Rohr und Deckel, bevor der Deckel an seinen Platz gesetzt wird (Deckel daneben, Öffnung nach oben)
+struct ClosureParts {
+    var tube: PCKShape
+    var cap: PCKShape
+    var capRadius: Double
+    var capHeight: Double
+    var capBase: SIMD3<Double>
+    /// Dicke der geschlossenen Seite des Deckels
+    var capFloor: Double
+    /// Drehung um die Rohrachse, mit der der aufgesetzte Deckel zu ist
+    var seatTurn: Double
+    /// Länge des Rohrs (beim Testdruck das Teststück)
+    var length: Double
+    var threadDepth: Double
+    var engaged: Double
+    /// Sechskant-Deckel: Schlüsselweite (0 = kein Sechskant)
+    var acrossFlats: Double
 }
 
 /// Ergebnis des Generators
 struct ClosureResult {
     var tube: PCKShape
     var cap: PCKShape
+    /// Zweiter Deckel für das untere Ende (nur bei zwei Verschlüssen)
+    var secondCap: PCKShape?
+    /// Sechskant-Deckel: Schlüsselweite (0 = kein Sechskant)
+    var acrossFlats: Double = 0
     /// Außen-Ø des Deckels
     var capDiameter: Double
     /// Gewindetiefe (0 ohne Gewinde)
@@ -216,8 +377,122 @@ struct ClosureResult {
 }
 
 extension ModelStore {
-    /// Rohr und Deckel rechnen. origin = Mitte des Rohrbodens; der Deckel steht in +X daneben.
+    /// Zuletzt gerechnete Rohre samt Deckel, ohne dessen Lage (Build 193, Kai: „Das dauert teilweise echt lange“):
+    /// „Deckel zeigen“, die Schnittansicht und das Zurückstellen eines Werts rechnen nicht noch einmal.
+    private static var closureMemo: [(spec: ClosureSpec, origin: SIMD3<Double>, parts: ClosureParts)] = []
+
+    /// Rohr und Deckel rechnen und den Deckel an seinen Platz setzen. origin = Mitte des Rohrbodens.
     func closureShapes(_ spec: ClosureSpec, at origin: SIMD3<Double>) -> (result: ClosureResult?, error: String?) {
+        var key = spec
+        key.place = .beside
+        let parts: ClosureParts
+        if let hit = ModelStore.closureMemo.first(where: { $0.spec == key && $0.origin == origin }) {
+            parts = hit.parts
+        } else {
+            let built = closureParts(key, at: origin)
+            guard let fresh = built.parts else { return (nil, built.error) }
+            ModelStore.closureMemo.insert((spec: key, origin: origin, parts: fresh), at: 0)
+            if ModelStore.closureMemo.count > 6 { ModelStore.closureMemo.removeLast() }
+            parts = fresh
+        }
+        let up = SIMD3<Double>(0, 0, 1)
+        let across = SIMD3<Double>(1, 0, 0)
+        let failed = "Rohr und Deckel ließen sich so nicht rechnen – Maße etwas ändern."
+        var cap: PCKShape = parts.cap
+        var second: PCKShape?
+        if spec.place == .beside {
+            // Der zweite Deckel liegt neben dem ersten
+            if spec.doubled {
+                guard let copy = cap.translated(by: SIMD3<Double>(2 * parts.capRadius + 8, 0, 0)) else { return (nil, failed) }
+                second = copy
+            }
+        } else {
+            // Umdrehen (Öffnung nach unten) und über das Rohr setzen: mit Abstand, oder so, dass die geschlossene
+            // Seite auf dem Rohrrand liegt
+            let seated: Bool = spec.place == .seated
+            let center: SIMD3<Double> = parts.capBase + up * (parts.capHeight / 2)
+            let lift: Double = seated ? parts.length - (parts.capHeight - parts.capFloor) : parts.length + 8
+            let shift = SIMD3<Double>(origin.x - parts.capBase.x, origin.y - parts.capBase.y, lift)
+            guard let turned = cap.rotated(origin: center, axis: across, angle: Double.pi),
+                  var placed = turned.translated(by: shift) else { return (nil, failed) }
+            if seated, abs(parts.seatTurn) > 1e-9 {
+                guard let closed = placed.rotated(origin: origin, axis: up, angle: parts.seatTurn) else { return (nil, failed) }
+                placed = closed
+            }
+            cap = placed
+            // Der zweite Deckel sitzt genauso am unteren Ende: um die Querachse durch die Rohrmitte gedreht
+            if spec.doubled {
+                let middle: SIMD3<Double> = origin + up * (parts.length / 2)
+                guard let below = placed.rotated(origin: middle, axis: across, angle: Double.pi) else { return (nil, failed) }
+                second = below
+            }
+        }
+        return (ClosureResult(tube: parts.tube, cap: cap, secondCap: second, acrossFlats: parts.acrossFlats,
+                              capDiameter: 2 * parts.capRadius, threadDepth: parts.threadDepth, engaged: parts.engaged), nil)
+    }
+
+    /// Voller Stab in der gewählten Außenform, Höhe height ab base. Ab roundFrom (Höhe über base) ist er rund mit dem
+    /// Außen-Ø des Rohrs – dort sitzt der Verschluss. Alle Formen umschließen das runde Rohr, die Bohrung kommt danach.
+    private func closureBar(_ spec: ClosureSpec, base: SIMD3<Double>, height: Double, roundFrom: Double?) -> PCKShape? {
+        let up = SIMD3<Double>(0, 0, 1)
+        let radius: Double = spec.outer / 2
+        guard spec.shaped else { return PCKShape.cylinder(base: base, axis: up, radius: radius, height: height) }
+        let inradius: Double = radius + ClosureSpec.shapeMargin
+        let lift: SIMD3<Double> = up * height
+        var bar: PCKShape?
+        switch spec.tubeShape {
+        case .round:
+            bar = PCKShape.cylinder(base: base, axis: up, radius: radius, height: height)
+        case .hex:
+            let wire = ClosureProfile.roundedPolygon(center: base, sides: 6, inradius: inradius, corner: 1.5)
+            bar = PCKShape.prism(profileWires: [wire], direction: lift)
+        case .octagon:
+            let wire = ClosureProfile.roundedPolygon(center: base, sides: 8, inradius: inradius, corner: 1.5)
+            bar = PCKShape.prism(profileWires: [wire], direction: lift)
+        case .square:
+            let wire = ClosureProfile.roundedPolygon(center: base, sides: 4, inradius: inradius, corner: max(radius * 0.3, 3))
+            bar = PCKShape.prism(profileWires: [wire], direction: lift)
+        case .triangle:
+            let wire = ClosureProfile.roundedPolygon(center: base, sides: 3, inradius: inradius, corner: max(radius * 0.35, 3))
+            bar = PCKShape.prism(profileWires: [wire], direction: lift)
+        case .fluted:
+            // Feine Rillen alle rund 4 mm; passt die Zahl nicht auf einen kleinen Umfang, werden es weniger
+            let depth: Double = 0.8
+            let outline: Double = inradius + depth
+            var count: Int = min(max(12, Int((2 * Double.pi * outline / 4).rounded())), 72)
+            while count >= 6, bar == nil {
+                if let wire = ClosureProfile.fluted(center: base, radius: outline, count: count, cutter: 1.2, depth: depth) {
+                    bar = PCKShape.prism(profileWires: [wire], direction: lift)
+                }
+                count -= 2
+            }
+        case .wavy:
+            // Breite Mulden: jede nimmt etwa 70 % ihrer Teilung ein
+            let depth: Double = spec.waveDepth
+            let outline: Double = inradius + depth
+            let count: Int = min(max(Int((2 * Double.pi * outline / 16).rounded()), 6), 16)
+            let halfChord: Double = outline * sin(0.7 * Double.pi / Double(count))
+            let cutter: Double = (halfChord * halfChord + depth * depth) / (2 * depth)
+            if let wire = ClosureProfile.fluted(center: base, radius: outline, count: count, cutter: cutter, depth: depth) {
+                bar = PCKShape.prism(profileWires: [wire], direction: lift)
+            }
+        case .cone:
+            bar = PCKShape.cone(base: base, axis: up, bottomRadius: radius + spec.coneFoot, topRadius: inradius,
+                                height: height)
+        }
+        guard let solid = bar else { return nil }
+        guard let from = roundFrom, from < height - 0.01 else { return solid }
+        // Oben rund abdrehen: ein Ring, dessen Innenfläche den Außen-Ø des Rohrs hat
+        guard let ringOuter = PCKShape.cylinder(base: base + up * from, axis: up, radius: spec.tubeReach + 2,
+                                                height: height - from + 1),
+              let ringInner = PCKShape.cylinder(base: base + up * (from - 1), axis: up, radius: radius,
+                                                height: height - from + 3),
+              let ring = ringOuter.cutting(ringInner) else { return nil }
+        return solid.cutting(ring)
+    }
+
+    /// Rohr und Deckel rechnen; der Deckel steht in +X daneben, mit der Öffnung nach oben.
+    private func closureParts(_ spec: ClosureSpec, at origin: SIMD3<Double>) -> (parts: ClosureParts?, error: String?) {
         let up = SIMD3<Double>(0, 0, 1)
         let outerRadius = spec.outer / 2, innerRadius = spec.inner / 2
         let wall = spec.wall, gap = spec.clearance
@@ -232,8 +507,17 @@ extension ModelStore {
         let bottom: Double = test ? 0 : spec.floor
         let capWall = spec.capWall
         let failed = "Rohr und Deckel ließen sich so nicht rechnen – Maße etwas ändern."
-        guard let blank = PCKShape.cylinder(base: origin, axis: up, radius: outerRadius, height: length) else {
-            return (nil, failed)
+        if spec.doubled {
+            guard spec.length >= 40 else { return (nil, "Für zwei Verschlüsse muss das Rohr mindestens 40 mm lang sein.") }
+        }
+        // Größter Abstand der Außenform von der Achse; unter roundFrom hat das Rohr seine Form, darüber ist es rund
+        let reach: Double = spec.tubeReach
+        let roundFrom: Double? = spec.kind == .plug ? nil : max(length - neck - 1, 1)
+        // Steck- und Schnappdeckel bauen ihr Rohr aus zwei Teilen und brauchen den Stab nicht
+        let stacked: Bool = spec.kind == .slip || spec.kind == .snap
+        guard let blank = stacked ? PCKShape.cylinder(base: origin, axis: up, radius: outerRadius, height: length)
+                                  : closureBar(spec, base: origin, height: length, roundFrom: roundFrom) else {
+            return (nil, "Diese Außenform ließ sich für die Maße nicht bilden – andere Form oder größeren Ø wählen.")
         }
         // Bohrung: bei geschlossenem Boden ab der Bodenstärke, sonst durch
         let boreStart: Double = bottom > 0 ? bottom : -1
@@ -253,6 +537,7 @@ extension ModelStore {
         // er zu ist (Gewindegänge greifen ineinander, Bajonett-Nocken stehen in der Endlage)
         var capFloor = 0.0
         var seatTurn = 0.0
+        var acrossFlats = 0.0
 
         switch spec.kind {
         case .screw:
@@ -283,12 +568,13 @@ extension ModelStore {
             guard let hollow = bar.cutting(bore) else { return (nil, failed) }
             tube = hollow
             // Deckel: Öffnung oben, Innengewinde von der Öffnung bis zum Grund
-            capRadius = outerRadius + gap / 2 + capWall
+            capRadius = spec.capRadius(around: outerRadius + gap / 2)
+            if spec.grip == .hex { acrossFlats = spec.hexAcrossFlats(around: outerRadius + gap / 2) }
             // Der Deckel greift nur so weit, wie die Gewindenut am Rohr reicht (sie endet 0,3 P vor dem Absatz) –
             // so liegt sein Boden auf dem Rohrrand auf, statt vorher am glatten Rohr anzustoßen
             let depthInside: Double = neck - max(0.3 * spec.pitch, 0.2) - 0.3
             engaged = depthInside
-            capBase = origin + SIMD3<Double>(outerRadius + capRadius + 12, 0, 0)
+            capBase = origin + SIMD3<Double>(reach + capRadius + 12, 0, 0)
             let holeRadius: Double = outerRadius + gap / 2 - depth
             // Testdruck: der Deckel ist nur der Gewindering (ohne Boden, beidseitig offen)
             let floorHeight: Double = test ? 0 : capWall
@@ -309,22 +595,25 @@ extension ModelStore {
                                       length: depthInside, external: false, lowOpen: test, highOpen: true)
             let tapped = threadedBody(cup, spec: thread, target: inside)
             guard let finished = tapped.shape else { return (nil, tapped.error ?? failed) }
-            cap = closureGrip(finished, spec: spec, base: capBase, radius: capRadius, height: capHeight)
+            cap = closureGrip(finished, spec: spec, base: capBase, radius: capRadius, height: capHeight,
+                              across: acrossFlats)
         case .bayonet:
             guard spec.length >= 20 else { return (nil, "Für das Bajonett muss das Rohr mindestens 20 mm lang sein.") }
             let layout = ClosureBayonet(lugs: spec.lugs)
-            capRadius = outerRadius + ClosureBayonet.rise + gap + capWall
+            capRadius = spec.capRadius(around: outerRadius + ClosureBayonet.rise + gap)
+            if spec.grip == .hex { acrossFlats = spec.hexAcrossFlats(around: outerRadius + ClosureBayonet.rise + gap) }
             capHeight = capWall + neck
             engaged = neck
             capFloor = capWall
             seatTurn = -layout.turn
-            capBase = origin + SIMD3<Double>(outerRadius + capRadius + 12, 0, 0)
+            capBase = origin + SIMD3<Double>(reach + capRadius + 12, 0, 0)
             guard let lugged = bayonetTube(blank, bore: bore, origin: origin, outerRadius: outerRadius, length: length,
                                            layout: layout),
                   let slotted = bayonetCap(base: capBase, outerRadius: outerRadius, gap: gap, capWall: capWall,
-                                           depth: neck, layout: layout) else { return (nil, failed) }
+                                           lidRadius: capRadius, depth: neck, layout: layout) else { return (nil, failed) }
             tube = lugged
-            cap = closureGrip(slotted, spec: spec, base: capBase, radius: capRadius, height: capHeight)
+            cap = closureGrip(slotted, spec: spec, base: capBase, radius: capRadius, height: capHeight,
+                              across: acrossFlats)
         case .slip, .snap:
             let snaps = spec.kind == .snap
             guard wall >= (snaps ? 3 : 2) else {
@@ -336,7 +625,7 @@ extension ModelStore {
             // Schnappdeckel: Wulst am Absatz, passende Rille im Deckel. Der Deckel muss sich um das Übermaß dehnen
             // (rund 1 % vom Radius, das hält PLA aus), dazu das halbe Spiel.
             let bead: Double = min(0.35, max(0.15, 0.01 * outerRadius)) + gap / 2
-            guard let lower = PCKShape.cylinder(base: origin, axis: up, radius: outerRadius, height: length - neck),
+            guard let lower = closureBar(spec, base: origin, height: length - neck, roundFrom: nil),
                   let upper = PCKShape.cylinder(base: origin, axis: up, radius: neckRadius, height: length),
                   var stepped = lower.fusing(upper) else { return (nil, failed) }
             if snaps {
@@ -352,7 +641,7 @@ extension ModelStore {
             engaged = depthInside
             capHeight = capWall + depthInside
             capFloor = capWall
-            capBase = origin + SIMD3<Double>(2 * outerRadius + 12, 0, 0)
+            capBase = origin + SIMD3<Double>(reach + outerRadius + 12, 0, 0)
             // Steckpassung: halbes Spiel je Seite, damit der Deckel durch Reibung hält
             guard let lid = PCKShape.cylinder(base: capBase, axis: up, radius: capRadius, height: capHeight),
                   let hole = PCKShape.cylinder(base: capBase + up * capWall, axis: up, radius: neckRadius + gap / 2,
@@ -374,7 +663,7 @@ extension ModelStore {
             capHeight = plate + neck
             engaged = neck
             capFloor = plate
-            capBase = origin + SIMD3<Double>(2 * outerRadius + 12, 0, 0)
+            capBase = origin + SIMD3<Double>(reach + outerRadius + 12, 0, 0)
             let plugRadius: Double = innerRadius - gap / 2
             guard plugRadius > 1.5,
                   let flange = PCKShape.cylinder(base: capBase, axis: up, radius: capRadius, height: plate),
@@ -388,26 +677,41 @@ extension ModelStore {
             }
             cap = stopper
         }
-        guard let checkedTube = tube.validatedSolid(), var checkedCap = cap.validatedSolid() else {
+        // Build 193: Loch mitten im Deckel (beim Testring des Schraubdeckels ist er ohnehin offen)
+        var drilledCap: PCKShape = cap
+        if spec.capHole > 0.01, !(test && spec.kind == .screw) {
+            let room: Double = spec.kind == .plug ? 2 * (innerRadius - gap / 2) - 4 : spec.inner - 2
+            let most: Double = (room * 2).rounded(.down) / 2
+            guard most >= 1 else { return (nil, "Für ein Loch im Deckel ist das Rohr zu klein.") }
+            guard spec.capHole >= 1, spec.capHole <= most else {
+                let text: String = most.formatted(.number.precision(.fractionLength(0...1)))
+                return (nil, "Das Loch im Deckel muss zwischen 1 und \(text) mm groß sein.")
+            }
+            guard let drill = PCKShape.cylinder(base: capBase - up * 1, axis: up, radius: spec.capHole / 2,
+                                                height: capHeight + 2),
+                  let drilled = cap.cutting(drill) else { return (nil, failed) }
+            drilledCap = drilled
+        }
+        guard var checkedTube = tube.validatedSolid(), let checkedCap = drilledCap.validatedSolid() else {
             return (nil, failed)
         }
-        if spec.place != .beside {
-            // Umdrehen (Öffnung nach unten) und über das Rohr setzen: mit Abstand, oder so, dass die geschlossene
-            // Seite auf dem Rohrrand liegt
-            let seated = spec.place == .seated
-            let middle: SIMD3<Double> = capBase + up * (capHeight / 2)
-            let lift: Double = seated ? length - (capHeight - capFloor) : length + 8
-            let shift = SIMD3<Double>(origin.x - capBase.x, origin.y - capBase.y, lift)
-            guard let turned = checkedCap.rotated(origin: middle, axis: SIMD3<Double>(1, 0, 0), angle: Double.pi),
-                  var placed = turned.translated(by: shift) else { return (nil, failed) }
-            if seated, abs(seatTurn) > 1e-9 {
-                guard let closed = placed.rotated(origin: origin, axis: up, angle: seatTurn) else { return (nil, failed) }
-                placed = closed
+        // Build 193: zwei Verschlüsse – die obere Hälfte behalten, um die Querachse nach unten drehen (so bleibt das
+        // Gewinde rechtsgängig) und beide Hälften vereinen
+        if spec.doubled {
+            let middle: SIMD3<Double> = origin + up * (length / 2)
+            guard let remover = PCKShape.cylinder(base: origin - up * 1, axis: up, radius: reach + 12,
+                                                  height: length / 2 + 1),
+                  let upper = checkedTube.cutting(remover),
+                  let lower = upper.rotated(origin: middle, axis: SIMD3<Double>(1, 0, 0), angle: Double.pi),
+                  let joined = upper.fusing(lower),
+                  let whole = joined.validatedSolid() else {
+                return (nil, "Die zweite Seite ließ sich nicht anfügen – Maße etwas ändern.")
             }
-            checkedCap = placed
+            checkedTube = whole
         }
-        return (ClosureResult(tube: checkedTube, cap: checkedCap, capDiameter: 2 * capRadius,
-                              threadDepth: threadDepth, engaged: engaged), nil)
+        return (ClosureParts(tube: checkedTube, cap: checkedCap, capRadius: capRadius, capHeight: capHeight,
+                             capBase: capBase, capFloor: capFloor, seatTurn: seatTurn, length: length,
+                             threadDepth: threadDepth, engaged: engaged, acrossFlats: acrossFlats), nil)
     }
 
     /// Tortenstück um eine senkrechte Achse durch center: von Winkel from bis to (Bogenmaß), Höhe height nach oben.
@@ -453,8 +757,8 @@ extension ModelStore {
     /// und daneben die Rastnut. Zugedreht wird im Uhrzeigersinn – in dieser Lage (Deckel liegt umgedreht) läuft die
     /// Rastnut darum zu kleineren Winkeln. Vor der Endlage steht ein runder Höcker (Build 188: Ausschnitt eines
     /// Rundstabs statt einer eckigen Stufe – die Nocke gleitet darüber und fällt dahinter ein, auf wie zu).
-    private func bayonetCap(base: SIMD3<Double>, outerRadius: Double, gap: Double, capWall: Double, depth: Double,
-                            layout: ClosureBayonet) -> PCKShape? {
+    private func bayonetCap(base: SIMD3<Double>, outerRadius: Double, gap: Double, capWall: Double, lidRadius: Double,
+                            depth: Double, layout: ClosureBayonet) -> PCKShape? {
         let up = SIMD3<Double>(0, 0, 1)
         let rise = ClosureBayonet.rise, thick = ClosureBayonet.thickness, margin = ClosureBayonet.topMargin
         let boreRadius: Double = outerRadius + gap / 2
@@ -466,7 +770,7 @@ extension ModelStore {
         let low: Double = capWall + margin - 0.3
         let flat: Double = capWall + margin + thick + 0.15 - gap
         guard flat + (slotRadius - boreRadius) + 1.5 <= height,
-              let lid = PCKShape.cylinder(base: base, axis: up, radius: slotRadius + capWall, height: height),
+              let lid = PCKShape.cylinder(base: base, axis: up, radius: lidRadius, height: height),
               let hole = PCKShape.cylinder(base: base + up * capWall, axis: up, radius: boreRadius, height: depth + 1),
               var cap = lid.cutting(hole),
               let band = PCKShape.cylinder(base: base + up * low, axis: up, radius: slotRadius, height: flat - low),
@@ -511,14 +815,31 @@ extension ModelStore {
     /// Griff in den Deckel schneiden: Rändel bzw. Griffmulden längs am Umfang, zur Öffnung hin offen (druckt ohne
     /// Überhang). Geht das nicht, bleibt er glatt.
     private func closureGrip(_ cap: PCKShape, spec: ClosureSpec, base: SIMD3<Double>, radius: Double,
-                             height: Double) -> PCKShape {
+                             height: Double, across: Double) -> PCKShape {
         guard spec.grip != .plain, height > 6 else { return cap }
         let up = SIMD3<Double>(0, 0, 1)
-        let scallops = spec.grip == .scallops
-        // Griffmulden passen sich kleinen Deckeln an (sonst würden sie ineinanderlaufen)
-        let cutterRadius: Double = scallops ? min(6, max(2.5, radius * 0.45)) : 0.9
-        let depth: Double = scallops ? min(1.4, cutterRadius * 0.3) : 0.55
-        let spacing: Double = scallops ? cutterRadius * 2.5 : 3.6
+        if spec.grip == .hex {
+            // Build 193: Sechskant über die ganze Höhe – der Deckel wird mit einem Sechskant-Prisma verschnitten.
+            // Sein Rund ist etwas kleiner als das Eckmaß, so sind die Ecken leicht gebrochen.
+            guard across > 0 else { return cap }
+            let corner: Double = across / 3.0.squareRoot()
+            var xyz: [NSNumber] = []
+            for index in 0..<6 {
+                let angle: Double = Double.pi / 3 * Double(index)
+                xyz.append(NSNumber(value: base.x + corner * cos(angle)))
+                xyz.append(NSNumber(value: base.y + corner * sin(angle)))
+                xyz.append(NSNumber(value: base.z - 1))
+            }
+            guard let prism = PCKShape.prism(pointsXYZ: xyz, direction: up * (height + 2)),
+                  let shaped = cap.intersecting(prism), shaped.validatedSolid() != nil else { return cap }
+            return shaped
+        }
+        let scallops: Bool = spec.grip == .scallops
+        let waves: Bool = spec.grip == .waves
+        // Griffmulden passen sich kleinen Deckeln an (sonst würden sie ineinanderlaufen); Wellen liegen dicht an dicht
+        let cutterRadius: Double = scallops ? min(6, max(2.5, radius * 0.45)) : (waves ? 3 : 0.9)
+        let depth: Double = scallops ? min(1.4, cutterRadius * 0.3) : (waves ? 0.9 : 0.55)
+        let spacing: Double = scallops ? cutterRadius * 2.5 : (waves ? 4.4 : 3.6)
         let count = min(max(Int((2 * Double.pi * radius / spacing).rounded()), 6), 48)
         // Am geschlossenen Ende bleiben 1,5 mm stehen, zur Öffnung hin laufen die Schnitte aus
         let from: Double = 1.5, cutHeight: Double = height - from + 1
@@ -542,23 +863,5 @@ extension ModelStore {
             result = next
         }
         return result.validatedSolid() != nil ? result : cap
-    }
-
-    /// Vorschau: Rohr und Deckel als zwei neue Körper; bei Fehler nil und der Grund.
-    func previewClosure(_ spec: ClosureSpec, at origin: SIMD3<Double>) -> (result: ClosureResult?, error: String?) {
-        guard requireKernel() else { return (nil, message) }
-        let built = closureShapes(spec, at: origin)
-        guard let result = built.result else {
-            dropPreview()
-            return (nil, built.error ?? "Maße ungültig.")
-        }
-        let prefix: String = spec.testPrint ? "Test " : ""
-        var tube = newBody(result.tube, name: "Rohr")
-        tube.name = "\(prefix)Rohr Ø \(LengthUnit.current.format(spec.outer))"
-        var cap = newBody(result.cap, name: "Deckel")
-        cap.name = prefix + spec.kind.rawValue
-        showPreview(bodies + [tube, cap], name: spec.testPrint ? "Testdruck \(spec.kind.rawValue)"
-                                                              : "Rohr mit \(spec.kind.rawValue)")
-        return (result, nil)
     }
 }

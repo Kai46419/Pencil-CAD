@@ -1,5 +1,18 @@
 [
  {
+  "build": 193,
+  "date": "21.12.2026",
+  "title": "Verschlussgenerator: echter Schnitt, Rohrformen, Sechskant-Deckel, Loch, zwei Verschlüsse",
+  "details": [
+   "Schnittansicht schneidet jetzt wirklich: ebene, gefüllte Schnittflächen wie bei einem Vollkörper, der Deckel in eigener Farbe.",
+   "Form außen: Rund, Sechskant, Achtkant, Vierkant, Dreikant, Geriffelt, Gewellt, Konisch. Innen bleibt das Rohr rund, der Verschluss sitzt auf einem runden Stück.",
+   "Griff am Deckel: neu Wellen und Sechskant. Der Sechskant bekommt eine Schlüsselweite in ganzen Millimetern für den Maulschlüssel, sie steht im Info-Fenster.",
+   "Loch im Deckel mit einstellbarem Durchmesser – bei allen fünf Verschlüssen.",
+   "Verschluss an beiden Enden: das Rohr bekommt oben und unten denselben Verschluss, dazu zwei gleiche Deckel.",
+   "Schneller: „Deckel zeigen“, die Schnittansicht und das Zurückstellen eines Werts rechnen nicht mehr neu. Dauert eine Vorschau länger, steht im Info-Fenster, ob die Zeit beim Rechnen oder bei der Anzeige bleibt."
+  ]
+ },
+ {
   "build": 192,
   "date": "21.12.2026",
   "title": "Neu: Stapelkasten – vorn offener Kasten für Schrauben und Kleinteile",
@@ -216,17 +229,6 @@
    "Am 12.12. stürzte die App im Geometriekern ab, als die KI einen Körper skalierte. Die Ursache ließ sich aus dem Bericht nicht bestimmen, weil er nur Adressen enthielt.",
    "Ab jetzt bleiben die Funktionsnamen in der App: Der nächste Absturzbericht nennt die Stelle beim Namen.",
    "Skalieren schreibt seine Zwischenschritte in den Bericht und rechnet leichter: Die Mitte kommt aus dem Hüllquader statt aus einem eigens gerechneten feinen Netz."
-  ]
- },
- {
-  "build": 173,
-  "date": "12.12.2026",
-  "title": "KI: Erneut senden mit den Bildern",
-  "details": [
-   "Scheitert eine Anweisung (kein Internet, Ausgabengrenze), bleiben ihre Bilder erhalten: Sie liegen jetzt verkleinert im Projekt, auch nach einem Neustart der App.",
-   "„Erneut senden“ steht jetzt auch im aufgeklappten Verlauf unter jeder gescheiterten Anweisung und schickt Text und Bilder wieder mit.",
-   "Schreibst du nach einem Fehlschlag einfach „Versuche es erneut“, gehen die Bilder der gescheiterten Anweisung automatisch wieder mit.",
-   "Bilder von Anweisungen aus älteren Builds sind nicht gespeichert; dort sagt der Knopf, dass sie neu angehängt werden müssen."
   ]
  }
 ]
