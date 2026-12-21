@@ -187,6 +187,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genBox)
             },
+            CommandItem(id: "genBin", title: "Stapelkasten", subtitle: "Vorn offener Kasten für Schrauben und Kleinteile – stapelbar, mit Schild",
+                        systemImage: "tray.2",
+                        keywords: "stapelkasten sichtlagerkasten lagerkasten schraubendose schraubenkasten kleinteile sortierkasten stapelbox regal werkstatt schild etikett bin stackable generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genBin)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

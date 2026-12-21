@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genBin":
+            return n("genBin", "Breite, Tiefe und Höhe eingeben", "Frontlippe, Schild und Stapelnasen wählen",
+                     "OK – Kasten und Schild liegen druckfertig nebeneinander")
         case "closure":
             return n("closure", "Innen-Ø, Außen-Ø und Länge eingeben", "Verschluss wählen: Schraubdeckel, Bajonett, Steck-, Schnappdeckel oder Stopfen",
                      "OK – Rohr und passender Deckel liegen druckfertig nebeneinander")
@@ -1535,6 +1538,44 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genBin":
+            // Build 192: Kasten wächst, das Schild schiebt sich in den Halter, ein zweiter Kasten senkt sich auf die Nasen
+            let grow = e(0.05, 0.24)
+            let slide = e(0.3, 0.46)
+            let down = e(0.58, 0.8)
+            let wide = 34.0, deep = 46.0, lip = 7.0
+            let high = 10 + 13 * grow
+            let x0 = 14.0, y0 = 8.0
+            let x1 = x0 + wide, y1 = y0 + deep
+            let reach = y0 + deep * 0.42
+            for level in 0..<2 {
+                let alpha: Double = level == 0 ? f : e(0.5, 0.58) * f
+                guard alpha > 0.01 else { continue }
+                let z0: Double = level == 0 ? 0 : high + 22 * (1 - down)
+                let z1: Double = z0 + high
+                let tint: Color = level == 0 ? Color.secondary : blue
+                // Rückwand innen, linke Seitenwand innen, rechte Seitenwand außen, Frontlippe
+                poly([V(x0, y0, z0), V(x1, y0, z0), V(x1, y0, z1), V(x0, y0, z1)], fill: tint.opacity(0.07), stroke: line,
+                     opacity: alpha)
+                poly([V(x0, y0, z0), V(x0, y1, z0), V(x0, y1, z0 + lip), V(x0, reach, z1), V(x0, y0, z1)],
+                     fill: tint.opacity(0.1), stroke: line, opacity: alpha)
+                poly([V(x1, y0, z0), V(x1, y1, z0), V(x1, y1, z0 + lip), V(x1, reach, z1), V(x1, y0, z1)],
+                     fill: tint.opacity(0.2), stroke: line, opacity: alpha)
+                poly([V(x0, y1, z0), V(x1, y1, z0), V(x1, y1, z0 + lip), V(x0, y1, z0 + lip)], fill: tint.opacity(0.14),
+                     stroke: line, opacity: alpha)
+            }
+            // Stapelnasen auf dem Rand hinten
+            let tabs = e(0.46, 0.54) * f
+            path3([V(x0 + 6, y0, high + 1), V(x0 + 12, y0, high + 1)], color: blue, width: 3, opacity: tabs)
+            path3([V(x1 - 12, y0, high + 1), V(x1 - 6, y0, high + 1)], color: blue, width: 3, opacity: tabs)
+            // Schild schiebt sich von oben in den Halter
+            let drop = 12 * (1 - slide)
+            poly([V(x0 + 7, y1, 1.5 + drop), V(x1 - 7, y1, 1.5 + drop), V(x1 - 7, y1, lip - 1 + drop),
+                  V(x0 + 7, y1, lip - 1 + drop)], fill: blue.opacity(0.35), stroke: blue, opacity: e(0.28, 0.34) * f)
+            pill("Breite · Tiefe · Höhe", at: sp(0.5, 0.1), opacity: e(0.03, 0.09) * (1 - e(0.24, 0.3)) * f)
+            pill("Schild", at: sp(0.5, 0.1), opacity: e(0.3, 0.36) * (1 - e(0.46, 0.52)) * f)
+            pill("Stapeln", at: sp(0.5, 0.1), opacity: e(0.54, 0.6) * (1 - e(0.8, 0.86)) * f)
+            pill("Sitzt ✓", at: sp(0.72, 0.86), color: Color.green, opacity: e(0.82, 0.88) * f)
         case "genBox":
             // Build 191: Box wächst, Trennwände erscheinen, der Deckel senkt sich darauf
             let grow = e(0.06, 0.28)

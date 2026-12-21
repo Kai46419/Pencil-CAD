@@ -1,0 +1,412 @@
+import Foundation
+import simd
+
+// Build 192 (Kai: „Schraubendosen … dafür möchte ich auch so eine Art Generator haben“): Stapelkasten – ein vorn
+// offener Kasten für Kleinteile, wie man ihn als Sichtlagerkasten kennt. Eigene Form, kein Nachbau eines Produkts.
+//
+// Aufbau: ein Block mit gerundeten Ecken (vorn mit dem Vorsprung für den Etikettenhalter), aus dem in EINEM Schritt
+// alles ausgeschnitten wird – Fächer, die Schräge der Öffnung, der Raum über dem Rand bis auf die Stapelnasen, die
+// Kerben für die Nasen des unteren Kastens, Schlitz und Fenster des Etikettenhalters. Kein Vereinen, keine Fläche
+// liegt auf einer anderen.
+//
+// Lage: Tiefe entlang X (vorn = −X), Breite entlang Y, damit die Schnittansicht (Ebene quer zu Y) das Seitenprofil
+// zeigt. origin = Mitte der Grundfläche. Alle Maße in mm.
+
+/// Maße und Wahl des Stapelkasten-Generators
+struct BinSpec: Equatable {
+    var width: Double = 100
+    var depth: Double = 160
+    var height: Double = 75
+    var wall: Double = 2.4
+    var floor: Double = 1.6
+    /// Eckenradius außen (0 = eckig)
+    var radius: Double = 3
+    /// Höhe der Frontlippe
+    var lip: Double = 28
+    /// Neigung der Seitenwände nach vorn, in Grad gegen die Waagerechte
+    var slope: Double = 55
+    /// Fächer nebeneinander
+    var cells = 1
+    /// Stapelnasen oben und Kerben unten
+    var tabs = true
+    /// Spiel je Seite zwischen Nase und Kerbe
+    var clearance: Double = 0.3
+    /// Etikettenhalter vorn mit Schild als eigenem Körper
+    var label = true
+    /// Lose Einlage für den Boden (zweite Farbe)
+    var liner = false
+    /// Schild und Einlage eingesetzt zeigen (sonst druckfertig daneben)
+    var seated = false
+    /// Vorschau: ein zweiter Kasten gestapelt darüber
+    var stacked = false
+
+    static let divider: Double = 1.2
+    /// Etikettenhalter: Stärke der vorderen Leisten und Breite des Schlitzes
+    static let skin: Double = 1.0
+    static let slot: Double = 1.2
+    static let labelThickness: Double = 0.8
+    /// Unterkante des Schilds über dem Boden
+    static let labelBottom: Double = 2
+    /// Halter: Leiste links und rechts neben dem Schild, Luft des Schilds je Seite
+    static let rail: Double = 1.6
+    static let labelGap: Double = 0.3
+    static let tabLength: Double = 12
+    static let tabHeight: Double = 2
+    /// So weit stehen die Nasen hinter der Außenfläche zurück
+    static let tabInset: Double = 0.2
+    /// Abstand der Nasen auf den Seitenwänden, von hinten gezählt
+    static let tabPitch: Double = 40
+    static let linerThickness: Double = 0.8
+
+    /// Tiefe des Etikettenhalters vor der Frontwand
+    var holder: Double { label ? Self.skin + Self.slot : 0 }
+    /// X der Frontwand außen und der Rückwand außen (von der Mitte aus)
+    var front: Double { -depth / 2 + holder }
+    var back: Double { depth / 2 }
+    var bodyLength: Double { depth - holder }
+    var innerLength: Double { bodyLength - 2 * wall }
+    var innerWidth: Double { width - 2 * wall }
+    var innerRadius: Double { max(radius - wall, 0) }
+    var cellWidth: Double { (innerWidth - Double(cells - 1) * Self.divider) / Double(cells) }
+    /// Eckenradius der Fächer
+    var cellRadius: Double {
+        let limit: Double = min(cellWidth, innerLength) / 2 - 0.1
+        let wanted: Double = cells > 1 ? max(innerRadius, 1) : innerRadius
+        return max(min(wanted, limit), 0)
+    }
+    /// X, an dem die Schräge an der Frontlippe beginnt, und X, an dem sie die volle Höhe erreicht
+    var slopeStart: Double { front + wall + 0.4 }
+    var slopeEnd: Double { slopeStart + (height - lip) / tan(slope * Double.pi / 180) }
+    /// Länge des geraden Rands oben, von der Rückwand aus
+    var flat: Double { back - slopeEnd }
+    /// Kerbe: Tiefe in der Wand (dahinter bleiben mindestens 0,6 mm stehen)
+    var notchDepth: Double { min(wall - 0.6, 2.0) }
+    var tabThickness: Double { notchDepth - Self.tabInset - clearance }
+    /// Abstand der Nasen von den Ecken
+    var tabMargin: Double { max(radius, 4) + 4 }
+
+    private func sidePlace(_ index: Int) -> Double {
+        back - tabMargin - Self.tabLength / 2 - Double(index) * Self.tabPitch
+    }
+    /// Mitten der Stapelnasen auf den Seitenwänden (X): von hinten gezählt, so viele auf dem geraden Rand Platz haben
+    var sideTabs: [Double] {
+        guard tabs else { return [] }
+        var list: [Double] = []
+        for index in 0..<2 {
+            let x: Double = sidePlace(index)
+            if x - Self.tabLength / 2 >= slopeEnd + 3 { list.append(x) }
+        }
+        return list
+    }
+    /// Kerben unten in den Seitenwänden: alle Plätze, an denen ein Kasten darunter Nasen haben kann
+    var sideNotches: [Double] {
+        guard tabs else { return [] }
+        var list: [Double] = []
+        for index in 0..<2 {
+            let x: Double = sidePlace(index)
+            if x - Self.tabLength / 2 - 1 >= front + tabMargin { list.append(x) }
+        }
+        return list
+    }
+    /// Mitten der Nasen (und Kerben) an der Rückwand (Y)
+    var backTabs: [Double] {
+        guard tabs else { return [] }
+        let y: Double = width / 2 - tabMargin - Self.tabLength / 2
+        if y >= Self.tabLength / 2 + 3 { return [-y, y] }
+        if width - 2 * tabMargin >= Self.tabLength { return [0] }
+        return []
+    }
+
+    /// Schild: Breite (höchstens 80 mm) und Höhe
+    var labelWidth: Double {
+        let room: Double = width - 2 * (radius + 1) - 2 * (Self.rail + Self.labelGap)
+        return min(room, 80).rounded(.down)
+    }
+    var holderWidth: Double { labelWidth + 2 * (Self.rail + Self.labelGap) }
+    var labelHeight: Double { ((lip - Self.labelBottom) * 2).rounded(.down) / 2 }
+
+    /// Inhalt bis zur Oberkante der Frontlippe in mm³
+    var volume: Double {
+        let r: Double = cellRadius
+        let area: Double = innerLength * cellWidth - (4 - Double.pi) * r * r
+        return max(area, 0) * max(lip - floor, 0) * Double(cells)
+    }
+}
+
+/// Ergebnis des Generators
+struct BinResult {
+    var body: PCKShape
+    var label: PCKShape?
+    var liners: [PCKShape]
+    /// Zweiter Kasten der Stapel-Vorschau
+    var upper: PCKShape?
+}
+
+enum BinProfile {
+    /// Grundriss des Kastens für PCKShape.prism(profileWires:): Rechteck x0…x1 × ±halfY mit gerundeten Ecken, gegen
+    /// den Uhrzeigersinn. bump > 0 setzt vorn (bei x0) mittig einen Vorsprung der Breite bumpWidth an – der
+    /// Etikettenhalter. Die Kontur liegt auf der Höhe origin.z.
+    static func outline(origin: SIMD3<Double>, x0: Double, x1: Double, halfY: Double, radius: Double, bump: Double,
+                        bumpWidth: Double) -> [NSNumber] {
+        let r: Double = max(min(radius, min((x1 - x0) / 2, halfY) - 0.05), 0)
+        var code: [NSNumber] = []
+        func point(_ x: Double, _ y: Double) -> [NSNumber] {
+            [NSNumber(value: origin.x + x), NSNumber(value: origin.y + y), NSNumber(value: origin.z)]
+        }
+        func line(_ ax: Double, _ ay: Double, _ bx: Double, _ by: Double) {
+            code.append(NSNumber(value: 0))
+            code += point(ax, ay)
+            code += point(bx, by)
+        }
+        func arc(_ ax: Double, _ ay: Double, _ mx: Double, _ my: Double, _ bx: Double, _ by: Double) {
+            code.append(NSNumber(value: 1))
+            code += point(ax, ay)
+            code += point(mx, my)
+            code += point(bx, by)
+        }
+        let rounded: Bool = r > 0.02
+        let c: Double = rounded ? r : 0
+        // Punkt auf dem Bogen: von der Ecke aus um r·(1 − 1/√2) nach innen
+        let k: Double = c * (1 - 0.5.squareRoot())
+        line(x0 + c, -halfY, x1 - c, -halfY)
+        if rounded { arc(x1 - c, -halfY, x1 - k, -halfY + k, x1, -halfY + c) }
+        line(x1, -halfY + c, x1, halfY - c)
+        if rounded { arc(x1, halfY - c, x1 - k, halfY - k, x1 - c, halfY) }
+        line(x1 - c, halfY, x0 + c, halfY)
+        if rounded { arc(x0 + c, halfY, x0 + k, halfY - k, x0, halfY - c) }
+        // Vorderseite von +Y nach −Y, mit dem Vorsprung in der Mitte
+        let half: Double = bumpWidth / 2
+        if bump > 0.01, half > 0.5, half < halfY - c - 0.2 {
+            line(x0, halfY - c, x0, half)
+            line(x0, half, x0 - bump, half)
+            line(x0 - bump, half, x0 - bump, -half)
+            line(x0 - bump, -half, x0, -half)
+            line(x0, -half, x0, -halfY + c)
+        } else {
+            line(x0, halfY - c, x0, -halfY + c)
+        }
+        if rounded { arc(x0, -halfY + c, x0 + k, -halfY + k, x0 + c, -halfY) }
+        return code
+    }
+}
+
+extension ModelStore {
+    /// Quader zwischen zwei Ecken
+    private func binBlock(from low: SIMD3<Double>, to high: SIMD3<Double>) -> PCKShape? {
+        let size: SIMD3<Double> = high - low
+        guard size.x > 1e-6, size.y > 1e-6, size.z > 1e-6 else { return nil }
+        let shift = SIMD3<Double>((low.x + high.x) / 2, (low.y + high.y) / 2, low.z)
+        return PCKShape.box(width: size.x, depth: size.y, height: size.z).translated(by: shift)
+    }
+
+    /// Stapelkasten rechnen. origin = Mitte der Grundfläche; vorn ist −X.
+    func binShapes(_ spec: BinSpec, at origin: SIMD3<Double>) -> (result: BinResult?, error: String?) {
+        let up = SIMD3<Double>(0, 0, 1)
+        let failed = "Der Kasten ließ sich so nicht rechnen – Maße etwas ändern."
+        guard spec.width >= 40, spec.depth >= 60 else {
+            return (nil, "Breite mindestens 40 mm, Tiefe mindestens 60 mm.")
+        }
+        guard spec.height >= 25 else { return (nil, "Die Höhe muss mindestens 25 mm sein.") }
+        guard spec.wall >= 1.2, spec.floor >= 0.8 else { return (nil, "Wand mindestens 1,2 mm, Boden mindestens 0,8 mm.") }
+        guard spec.lip >= spec.floor + 6, spec.lip <= spec.height - 8 else {
+            return (nil, "Die Frontlippe muss zwischen Boden + 6 mm und Höhe − 8 mm liegen.")
+        }
+        guard spec.slope >= 30, spec.slope <= 85 else { return (nil, "Neigung zwischen 30° und 85° wählen.") }
+        guard spec.radius >= 0, spec.radius <= min(spec.width, spec.bodyLength) / 2 - 1 else {
+            return (nil, "Der Eckenradius ist zu groß für diesen Kasten.")
+        }
+        guard spec.cells >= 1, spec.cellWidth >= 8 else {
+            return (nil, "Die Fächer werden schmaler als 8 mm – weniger Fächer oder einen breiteren Kasten wählen.")
+        }
+        if spec.cells > 1 {
+            // Die Rundung der Öffnung muss in ein Fach passen, sonst schnitte das Eckfach durch die Außenwand
+            let most: Double = min(spec.cellWidth, spec.innerLength) / 2 - 0.1 + spec.wall
+            guard spec.radius <= most + 1e-9 else {
+                let limit: Double = (most * 10).rounded(.down) / 10
+                let text: String = limit.formatted(.number.precision(.fractionLength(0...1)))
+                return (nil, "Mit diesen Fächern darf der Eckenradius höchstens \(text) mm sein.")
+            }
+        }
+        guard spec.clearance >= 0, spec.clearance <= 1 else { return (nil, "Spiel zwischen 0 und 1 mm wählen.") }
+        if spec.tabs {
+            guard spec.tabThickness >= 0.7 else {
+                let need: Double = 0.6 + BinSpec.tabInset + spec.clearance + 0.7
+                let text: String = need.formatted(.number.precision(.fractionLength(0...1)))
+                return (nil, "Für Stapelnasen muss die Wand mindestens \(text) mm dick sein.")
+            }
+            guard spec.flat >= spec.tabMargin + BinSpec.tabLength + 3 else {
+                return (nil, "Für Stapelnasen ist der gerade Rand oben zu kurz – Neigung steiler, Frontlippe höher oder "
+                    + "den Kasten tiefer wählen.")
+            }
+        } else {
+            guard spec.flat >= 10 else {
+                return (nil, "Die Schräge reicht bis an die Rückwand – Neigung steiler oder Frontlippe höher wählen.")
+            }
+        }
+        if spec.label {
+            guard spec.labelWidth >= 20 else { return (nil, "Für den Etikettenhalter ist der Kasten zu schmal.") }
+            guard spec.lip >= 14 else { return (nil, "Für den Etikettenhalter muss die Frontlippe mindestens 14 mm hoch sein.") }
+        }
+
+        let height: Double = spec.height
+        let sideTabs: [Double] = spec.sideTabs
+        let backTabs: [Double] = spec.backTabs
+        let hasTabs: Bool = !sideTabs.isEmpty || !backTabs.isEmpty
+        // Der Block ist um die Nasenhöhe höher; über dem Rand wird alles bis auf die Nasen weggeschnitten
+        let extra: Double = hasTabs ? BinSpec.tabHeight : 0
+        let top: Double = height + extra
+        func xyz(_ x: Double, _ y: Double, _ z: Double) -> [NSNumber] {
+            [NSNumber(value: origin.x + x), NSNumber(value: origin.y + y), NSNumber(value: origin.z + z)]
+        }
+
+        let outline = BinProfile.outline(origin: origin, x0: spec.front, x1: spec.back, halfY: spec.width / 2,
+                                         radius: spec.radius, bump: spec.holder, bumpWidth: spec.holderWidth)
+        guard let block = PCKShape.prism(profileWires: [outline], direction: up * top) else { return (nil, failed) }
+        var tools: [PCKShape] = []
+
+        // Fächer nebeneinander, bis über die Oberkante
+        let cellX: Double = spec.innerLength
+        let cellY: Double = spec.cellWidth
+        let middleX: Double = (spec.front + spec.back) / 2
+        var cellCenters: [SIMD3<Double>] = []
+        for index in 0..<spec.cells {
+            let y: Double = -spec.innerWidth / 2 + cellY / 2 + Double(index) * (cellY + BinSpec.divider)
+            let center: SIMD3<Double> = origin + SIMD3<Double>(middleX, y, spec.floor)
+            cellCenters.append(center)
+            let wire = BoxProfile.roundedRect(center: center, sizeX: cellX, sizeY: cellY, radius: spec.cellRadius)
+            guard let pocket = PCKShape.prism(profileWires: [wire], direction: up * (top + 1 - spec.floor)) else {
+                return (nil, failed)
+            }
+            tools.append(pocket)
+        }
+
+        // Schräge der Öffnung: alles über der Frontlippe und über der schrägen Linie nach hinten oben
+        let angle: Double = spec.slope * Double.pi / 180
+        let wedgeTop: Double = top + 2
+        let startX: Double = spec.slopeStart
+        let endX: Double = startX + (wedgeTop - spec.lip) / tan(angle)
+        let frontX: Double = -spec.depth / 2 - 3
+        let sideY: Double = -spec.width / 2 - 2
+        var wedge: [NSNumber] = []
+        wedge += xyz(frontX, sideY, spec.lip)
+        wedge += xyz(startX, sideY, spec.lip)
+        wedge += xyz(endX, sideY, wedgeTop)
+        wedge += xyz(frontX, sideY, wedgeTop)
+        guard let slopeTool = PCKShape.prism(pointsXYZ: wedge, direction: SIMD3<Double>(0, spec.width + 4, 0)) else {
+            return (nil, failed)
+        }
+        tools.append(slopeTool)
+
+        // Über dem Rand: eine Platte mit Löchern an den Stellen der Nasen – was in den Löchern steht, bleibt
+        if hasTabs {
+            let level: SIMD3<Double> = origin + up * height
+            var wires: [[NSNumber]] = [BoxProfile.roundedRect(center: level, sizeX: spec.depth + 12,
+                                                              sizeY: spec.width + 12, radius: 0)]
+            let thick: Double = spec.tabThickness
+            let offsetY: Double = spec.width / 2 - BinSpec.tabInset - thick / 2
+            for x in sideTabs {
+                for side in [-1.0, 1.0] {
+                    let center: SIMD3<Double> = level + SIMD3<Double>(x, side * offsetY, 0)
+                    wires.append(BoxProfile.roundedRect(center: center, sizeX: BinSpec.tabLength, sizeY: thick, radius: 0))
+                }
+            }
+            let backX: Double = spec.back - BinSpec.tabInset - thick / 2
+            for y in backTabs {
+                let center: SIMD3<Double> = level + SIMD3<Double>(backX, y, 0)
+                wires.append(BoxProfile.roundedRect(center: center, sizeX: thick, sizeY: BinSpec.tabLength, radius: 0))
+            }
+            guard let rim = PCKShape.prism(profileWires: wires, direction: up * (extra + 1.5)) else { return (nil, failed) }
+            tools.append(rim)
+        }
+
+        // Kerben unten für die Nasen des Kastens darunter. Querschnitt: u = Abstand von der Außenfläche nach innen;
+        // die Decke steigt mit 45° nach außen und druckt deshalb ohne Stützen.
+        if spec.tabs {
+            let deep: Double = spec.notchDepth
+            let high: Double = BinSpec.tabHeight + 0.4
+            let long: Double = BinSpec.tabLength + 2 * (spec.clearance + 0.2)
+            let profile: [(Double, Double)] = [(-1, -1), (deep, -1), (deep, high), (-1, high + deep + 1)]
+            for x in spec.sideNotches {
+                for side in [-1.0, 1.0] {
+                    var points: [NSNumber] = []
+                    for (u, z) in profile {
+                        points += xyz(x - long / 2, side * (spec.width / 2 - u), z)
+                    }
+                    guard let notch = PCKShape.prism(pointsXYZ: points, direction: SIMD3<Double>(long, 0, 0)) else {
+                        return (nil, failed)
+                    }
+                    tools.append(notch)
+                }
+            }
+            for y in spec.backTabs {
+                var points: [NSNumber] = []
+                for (u, z) in profile {
+                    points += xyz(spec.back - u, y - long / 2, z)
+                }
+                guard let notch = PCKShape.prism(pointsXYZ: points, direction: SIMD3<Double>(0, long, 0)) else {
+                    return (nil, failed)
+                }
+                tools.append(notch)
+            }
+        }
+
+        // Etikettenhalter: Schlitz von oben für das Schild, davor ein Fenster, das oben offen ist – es bleiben
+        // links, rechts und unten Leisten stehen, die das Schild halten
+        let outer: Double = -spec.depth / 2
+        let labelHalf: Double = spec.labelWidth / 2
+        let slotFront: Double = outer + BinSpec.skin
+        if spec.label {
+            let slotLow: SIMD3<Double> = origin + SIMD3<Double>(slotFront, -labelHalf - BinSpec.labelGap, BinSpec.labelBottom)
+            let slotHigh: SIMD3<Double> = origin + SIMD3<Double>(slotFront + BinSpec.slot, labelHalf + BinSpec.labelGap,
+                                                                 spec.lip + 4.3)
+            let windowLow: SIMD3<Double> = origin + SIMD3<Double>(outer - 1, -labelHalf + 3, BinSpec.labelBottom + 3)
+            let windowHigh: SIMD3<Double> = origin + SIMD3<Double>(slotFront + BinSpec.slot / 2, labelHalf - 3, spec.lip + 5.1)
+            guard let slot = binBlock(from: slotLow, to: slotHigh),
+                  let window = binBlock(from: windowLow, to: windowHigh) else { return (nil, failed) }
+            tools.append(slot)
+            tools.append(window)
+        }
+
+        guard let tool = PCKShape.compound(tools),
+              let cut = block.cutting(tool, fuzzy: 0),
+              let body = cut.validatedSolid() else { return (nil, failed) }
+
+        // Lose Teile liegen druckfertig neben dem Kasten (in +Y) oder sitzen an ihrem Platz
+        var beside: Double = spec.width / 2 + 12
+        var labelShape: PCKShape?
+        if spec.label {
+            let plateHeight: Double = spec.labelHeight
+            let low: SIMD3<Double>
+            let high: SIMD3<Double>
+            if spec.seated {
+                let x: Double = slotFront + (BinSpec.slot - BinSpec.labelThickness) / 2
+                low = origin + SIMD3<Double>(x, -labelHalf, BinSpec.labelBottom)
+                high = origin + SIMD3<Double>(x + BinSpec.labelThickness, labelHalf, BinSpec.labelBottom + plateHeight)
+            } else {
+                low = origin + SIMD3<Double>(-labelHalf, beside, 0)
+                high = origin + SIMD3<Double>(labelHalf, beside + plateHeight, BinSpec.labelThickness)
+                beside += plateHeight + 12
+            }
+            guard let plate = binBlock(from: low, to: high) else { return (nil, failed) }
+            labelShape = plate
+        }
+        var liners: [PCKShape] = []
+        if spec.liner {
+            let shift: SIMD3<Double> = spec.seated ? .zero : SIMD3<Double>(0, beside + spec.width / 2, -spec.floor)
+            for center in cellCenters {
+                let wire = BoxProfile.roundedRect(center: center + shift, sizeX: cellX - 1, sizeY: cellY - 1,
+                                                  radius: max(spec.cellRadius - 0.5, 0))
+                guard let plate = PCKShape.prism(profileWires: [wire], direction: up * BinSpec.linerThickness) else {
+                    return (nil, failed)
+                }
+                liners.append(plate)
+            }
+        }
+        var upper: PCKShape?
+        if spec.stacked {
+            guard let second = body.translated(by: up * height) else { return (nil, failed) }
+            upper = second
+        }
+        return (BinResult(body: body, label: labelShape, liners: liners, upper: upper), nil)
+    }
+}

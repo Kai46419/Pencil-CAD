@@ -1,5 +1,18 @@
 [
  {
+  "build": 192,
+  "date": "21.12.2026",
+  "title": "Neu: Stapelkasten – vorn offener Kasten für Schrauben und Kleinteile",
+  "details": [
+   "ERSTELLEN › Stapelkasten (oder in der Suche „Stapelkasten“): Breite, Tiefe, Höhe, Wand, Boden und Eckenradius eingeben, dazu die Höhe der Frontlippe und die Neigung der Öffnung.",
+   "Stapeln: Nasen oben auf dem Rand greifen in Kerben unten im nächsten Kasten. Kästen gleicher Breite passen aufeinander, auch mit verschiedener Tiefe – sie stehen hinten bündig.",
+   "Etikettenhalter vorn: Das Schild wird von oben eingeschoben und entsteht als eigener Körper. Text auf dem Schild kommt mit dem Schilder-Generator.",
+   "Bis zu vier Fächer nebeneinander, auf Wunsch eine lose Einlage für den Boden (zweite Farbe).",
+   "Anzeige: Schild und Einlage daneben oder eingesetzt, ein zweiter Kasten als Stapel-Vorschau, Schnittansicht durch das Seitenprofil.",
+   "Alles druckt ohne Stützen. Das Reliefmuster an den Seiten folgt mit dem Mustergenerator."
+  ]
+ },
+ {
   "build": 191,
   "date": "21.12.2026",
   "title": "Neu: Boxen-Generator – Box mit Fächern und Deckel",
@@ -214,14 +227,6 @@
    "„Erneut senden“ steht jetzt auch im aufgeklappten Verlauf unter jeder gescheiterten Anweisung und schickt Text und Bilder wieder mit.",
    "Schreibst du nach einem Fehlschlag einfach „Versuche es erneut“, gehen die Bilder der gescheiterten Anweisung automatisch wieder mit.",
    "Bilder von Anweisungen aus älteren Builds sind nicht gespeichert; dort sagt der Knopf, dass sie neu angehängt werden müssen."
-  ]
- },
- {
-  "build": 172,
-  "date": "12.12.2026",
-  "title": "KI: Ausgabengrenze verständlich gemeldet",
-  "details": [
-   "Meldet die Claude-API, dass die monatliche Ausgabengrenze erreicht ist, erklärt die App das jetzt auf Deutsch und nennt die Stelle in der Claude Console, an der man die Grenze ändert."
   ]
  }
 ]
