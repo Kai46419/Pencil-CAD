@@ -67,6 +67,8 @@ enum ModelCommandID: String, CaseIterable {
     case genHinge
     // Build 198: Rohrverbinder (PipeGenCommand.swift)
     case genPipe
+    // Build 199: Knauf-Generator (KnobGenCommand.swift)
+    case genKnob
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList

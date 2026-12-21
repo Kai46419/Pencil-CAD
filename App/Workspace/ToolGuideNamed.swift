@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genKnob":
+            return n("genKnob", "Form wählen, Durchmesser und Höhe eingeben", "Befestigung wählen: Mutter, Schraubenkopf, Loch oder D-Welle",
+                     "OK – der Knauf liegt mit der Außenseite unten und druckt ohne Stützen")
         case "genPipe":
             return n("genPipe", "Für jedes Ende die Art wählen und das Maß des Gegenstücks eingeben", "Wand, Spiel und Konus einstellen",
                      "OK – der Verbinder steht aufrecht und druckt ohne Stützen")
@@ -1550,6 +1553,34 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genKnob":
+            // Build 199: Sterngriff erscheint, die Mutter fällt in die Tasche, der Griff dreht sich
+            let appear = e(0.03, 0.12) * f
+            let drop = e(0.26, 0.46)
+            let spin: Double = 2 * Double.pi * e(0.56, 0.9) / 5
+            let c = V(34, 28, 0)
+            let top = 8.0
+            // Umriss des Sterns: fünf Lappen
+            var star: [V] = []
+            for step in 0..<60 {
+                let angle: Double = 2 * Double.pi * Double(step) / 60 + spin
+                let radius: Double = 15 + 3.2 * cos(5 * (angle - spin))
+                star.append(V(c.x + radius * cos(angle), c.y + radius * sin(angle), top))
+            }
+            path3(star.map { V($0.x, $0.y, 0) }, closed: true, color: line, width: 1, opacity: appear * 0.6)
+            path3(star, closed: true, color: blue, width: 1.8, opacity: appear)
+            // Sechskant-Tasche und Mutter
+            var pocket: [V] = []
+            var nut: [V] = []
+            for corner in 0..<6 {
+                let angle: Double = Double.pi / 3 * Double(corner) + spin
+                pocket.append(V(c.x + 5 * cos(angle), c.y + 5 * sin(angle), top))
+                nut.append(V(c.x + 4.4 * cos(angle), c.y + 4.4 * sin(angle), top + 14 * (1 - drop)))
+            }
+            path3(pocket, closed: true, color: line, width: 1.2, opacity: appear)
+            path3(nut, closed: true, color: blue, width: 2.2, opacity: e(0.22, 0.3) * f)
+            pill("Stern · Rändel · Glatt", at: sp(0.5, 0.1), opacity: e(0.04, 0.1) * (1 - e(0.22, 0.28)) * f)
+            pill("Mutter M6", at: sp(0.5, 0.1), opacity: e(0.3, 0.36) * (1 - e(0.5, 0.56)) * f)
         case "genPipe":
             // Build 198: Verbinder steht aufrecht, unten steckt er in ein Rohr, von oben schiebt sich eines darüber
             let appear = e(0.03, 0.12) * f

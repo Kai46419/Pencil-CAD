@@ -217,6 +217,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genPipe)
             },
+            CommandItem(id: "genKnob", title: "Knauf-Generator", subtitle: "Drehknauf für Schraube oder Mutter: Stern, Rändel oder glatt, auch für D-Welle",
+                        systemImage: "seal",
+                        keywords: "knauf knäufe knopf drehknopf drehgriff sterngriff griff rändel rändelknopf flügelmutter mutter schraube klemmhebel potiknopf knob handle generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genKnob)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

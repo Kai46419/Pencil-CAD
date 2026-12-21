@@ -1,5 +1,17 @@
 [
  {
+  "build": 199,
+  "date": "22.12.2026",
+  "title": "Neu: Knauf-Generator – Sterngriff, Rändelknopf, glatter Knopf",
+  "details": [
+   "ERSTELLEN › Knauf (oder in der Suche „Knauf“): Form Stern (3 bis 12 Lappen), Rändel oder glatt, Durchmesser und Höhe frei.",
+   "Befestigung: Tasche für eine Sechskantmutter, Tasche für einen Sechskantkopf (Knauf mit Gewindestift), nur ein Loch, oder ein Sackloch für eine D-Welle.",
+   "Schrauben M3 bis M10 mit den Maßen für Loch, Schlüsselweite und Taschentiefe.",
+   "Nabe in wählbarer Höhe, Kanten auf Wunsch angefast.",
+   "Der Knauf liegt mit der Außenseite auf dem Druckbett und druckt ohne Stützen. Die Schnittansicht zeigt Loch und Tasche."
+  ]
+ },
+ {
   "build": 198,
   "date": "22.12.2026",
   "title": "Neu: Rohrverbinder – Adapter, Muffe, Reduzierung, Schlauchtülle",
@@ -228,18 +240,6 @@
    "Einsetzen: als eigenes Teil lassen oder in der Karte „Mit Körper verschmelzen“.",
    "Die KI kann Freiformen ebenfalls anlegen und verformen.",
    "Noch nicht dabei: eigener Umriss aus einer Skizze als Startform, zusätzliche Kanten in den Käfig einfügen, scharfe Kanten, Auswahl drehen."
-  ]
- },
- {
-  "build": 179,
-  "date": "13.12.2026",
-  "title": "Text: mehr Werkzeuge wie in Illustrator",
-  "details": [
-   "Textzeile (Text gewählt) hat drei neue Knöpfe: „Zeichen“, „Verformen“ und „In Kurven“.",
-   "Zeichen: Laufweite (Buchstaben auseinanderziehen oder enger), Zeichendrehung, Großbuchstaben und „Überlappungen vereinen“ – ineinanderlaufende Buchstaben einer Schreibschrift werden ein gemeinsamer Umriss.",
-   "Verformen: Frei transformieren, Verzerren, Perspektive, Hülle mit Vorlagen und „An Kurve ausrichten“ direkt aus der Textzeile (bisher nur im rechten Fenster).",
-   "In Kurven: wandelt den Text in gewöhnliche Linien und Kurven um. Danach lassen sich Buchstaben beschneiden, einzeln verschieben und löschen; Inhalt und Schrift sind dann nicht mehr änderbar.",
-   "Noch nicht dabei: mehrzeiliger Text mit Zeilenabstand und Abstand zwischen einzelnen Buchstabenpaaren."
   ]
  }
 ]
