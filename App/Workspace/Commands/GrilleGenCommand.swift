@@ -6,7 +6,10 @@ import simd
 //
 // Maße im Eigenschaften-Fenster, die Vorschau ist das echte Modell (GrilleGenerator.swift). Links das Info-Fenster
 // mit Zahl der Öffnungen, offener Fläche, Material und Gewicht. OK legt die Platte als einen Körper an.
-// Der zweite Teil (Muster in eine vorhandene Form oder Fläche legen) folgt als eigener Build.
+//
+// Build 195, zweiter Teil (Kai: „ich habe jetzt einen viereckigen Rahmen und ich möchte das da reinmachen … vielleicht
+// auch ein Kreis“ und „ich möchte die auch schneiden können“): Ziel „Form oder Fläche“. Eine geschlossene
+// Skizzenform wird zur Gitterplatte; in eine ebene Fläche eines Körpers wird das Muster hineingeschnitten.
 
 enum GrilleKey {
     static let frame = "frame"
@@ -23,6 +26,12 @@ enum GrilleKey {
     static let angle = "angle"
     static let rounding = "rounding"
     static let edge = "edge"
+    /// Build 195: Ziel („plate“ = neue Platte, „shape“ = Form oder Fläche), Schnitt durch den ganzen Körper, Tiefe
+    static let target = "target"
+    static let through = "through"
+    static let depth = "depth"
+    /// Auswahlfeld für die Form bzw. Fläche
+    static let shape = "shape"
 }
 
 enum GrilleGenCommand: ModelCommandDriver {
@@ -60,6 +69,9 @@ enum GrilleGenCommand: ModelCommandDriver {
         cmd.choices[GrilleKey.frame] = GrilleFrame.rectangle.rawValue
         cmd.choices[GrilleKey.kind] = GrilleKind.honeycomb.rawValue
         cmd.choices[GrilleKey.edge] = "whole"
+        cmd.choices[GrilleKey.target] = "plate"
+        cmd.putNumber(GrilleKey.depth, 2)
+        cmd.flags[GrilleKey.through] = true
         GeneratorPlacement.remember(cmd, ws)
         cmd.autoOperation = false
         ws.model.resetSelection()
@@ -91,6 +103,24 @@ enum GrilleGenCommand: ModelCommandDriver {
         GeneratorPlacement.origin(cmd, halfWidth: spec.size.x / 2)
     }
 
+    /// Liegt das Muster in einer vorhandenen Form oder Fläche (statt in einer neuen Platte)?
+    static func usesShape(_ cmd: ModelCommand) -> Bool {
+        cmd.option(GrilleKey.target, default: "plate") == "shape"
+    }
+
+    /// Auswahlfeld passend zum Ziel ein- oder ausbauen
+    static func setTarget(_ cmd: ModelCommand, shape: Bool) {
+        if shape {
+            cmd.inputs = [PickInput(id: GrilleKey.shape, title: "Form oder Fläche", accepts: [.regions, .planarFaces],
+                                    multiple: false,
+                                    hint: "Geschlossene Skizzenform oder ebene Fläche eines Körpers antippen",
+                                    isOptional: true)]
+            cmd.activeInput = 0
+        } else {
+            cmd.inputs = []
+        }
+    }
+
     static func preview(_ cmd: ModelCommand, _ ws: Workspace) -> String? {
         CommandCache.run(cmd) { compute(cmd, ws) }
     }
@@ -100,6 +130,7 @@ enum GrilleGenCommand: ModelCommandDriver {
         let spec = Self.spec(cmd)
         model.message = nil
         guard model.requireKernel() else { return model.message }
+        if usesShape(cmd) { return computeShape(cmd, spec: spec, model: model) }
         let base: SIMD3<Double> = origin(cmd, spec: spec)
         let started = Date()
         let built = model.grilleShape(spec, at: base)
@@ -122,6 +153,71 @@ enum GrilleGenCommand: ModelCommandDriver {
         cmd.choices[GeneratorKey.blocks] = "\(spec.kind.rawValue)\t\(spec.kind.purpose)"
         cmd.choices[GeneratorKey.info] = lines.joined(separator: "\n")
         cmd.choices[GeneratorKey.advice] = advice(spec, layout: layout)
+        return nil
+    }
+
+    /// Ziel „Form oder Fläche“: Skizzenform → neue Gitterplatte, Körperfläche → Muster hineinschneiden
+    private static func computeShape(_ cmd: ModelCommand, spec: GrilleSpec, model: ModelStore) -> String? {
+        let regions: [RegionRef] = CommandPicks.regions(cmd, GrilleKey.shape)
+        let faces: [FaceRef] = CommandPicks.faces(cmd, GrilleKey.shape)
+        let started = Date()
+        var lines: [String] = []
+        var layout: GrilleLayoutResult?
+        var area: Double = 0
+        var volume: Double = 0
+        if let region = regions.first {
+            let built = model.grillePlate(in: region, spec: spec)
+            guard let plate = built.shape, let cells = built.layout else {
+                model.dropPreview()
+                cmd.choices[GeneratorKey.info] = nil
+                cmd.choices[GeneratorKey.advice] = nil
+                return built.error ?? "Maße ungültig."
+            }
+            let name: String = "Gitter \(spec.kind.rawValue)"
+            model.showGenerator([GeneratorPart(shape: plate, name: name, cutColor: nil)], title: name, cut: false, planeY: 0)
+            layout = cells
+            area = built.area
+            volume = plate.volume
+            lines.append("Skizzenform als Platte, \(number(spec.thickness)) mm dick")
+        } else if let face = faces.first {
+            let depth: Double = cmd.isOn(GrilleKey.through, default: true) ? 0 : cmd.number(GrilleKey.depth, default: 2)
+            let built = model.grilleCut(face, spec: spec, depth: depth)
+            guard let cut = built.shape, let cells = built.layout, model.bodies.indices.contains(face.body) else {
+                model.dropPreview()
+                cmd.choices[GeneratorKey.info] = nil
+                cmd.choices[GeneratorKey.advice] = nil
+                return built.error ?? "Maße ungültig."
+            }
+            var preview: [SceneBody] = model.bodies
+            preview[face.body] = preview[face.body].with(cut)
+            model.showPreview(preview, name: "Muster schneiden")
+            layout = cells
+            area = built.area
+            volume = cut.volume
+            lines.append(depth > 0 ? "In die Fläche geschnitten, \(number(depth)) mm tief" : "Durch den ganzen Körper geschnitten")
+        } else {
+            model.dropPreview()
+            cmd.choices[GeneratorKey.blocks] = "\(spec.kind.rawValue)\t\(spec.kind.purpose)"
+            cmd.choices[GeneratorKey.info] = "Noch nichts gewählt: eine geschlossene Skizzenform oder eine ebene Fläche antippen."
+            cmd.choices[GeneratorKey.advice] = nil
+            return nil
+        }
+        guard let cells = layout else { return nil }
+        let seconds: Double = Date().timeIntervalSince(started)
+        if cells.cut > 0 {
+            lines.append("\(cells.cells.count) Öffnungen, davon \(cells.cut) am Rand angeschnitten")
+        } else {
+            lines.append("\(cells.cells.count) Öffnungen, Abstand zum Rand \(number(spec.border)) mm")
+        }
+        if area > 0 {
+            lines.append("Offene Fläche \(number(cells.open / 100)) cm² · \(number(cells.open / area * 100, 0)) % der Form")
+        }
+        lines.append("\(spec.kind.openingName) \(number(spec.opening)) mm · Steg \(number(spec.web, 2)) mm")
+        if let material = GeneratorText.material(volume) { lines.append(material) }
+        if seconds > 0.4 { lines.append("Rechenzeit \(number(seconds)) s") }
+        cmd.choices[GeneratorKey.blocks] = "\(spec.kind.rawValue)\t\(spec.kind.purpose)"
+        cmd.choices[GeneratorKey.info] = lines.joined(separator: "\n")
+        cmd.choices[GeneratorKey.advice] = advice(spec, layout: cells)
         return nil
     }
 
@@ -170,9 +266,9 @@ enum GrilleGenCommand: ModelCommandDriver {
         return nil
     }
 
-    /// Antippen im Modell ändert nichts: die Vorschau soll man gefahrlos drehen und antippen können.
+    /// Neue Platte: Antippen im Modell ändert nichts. Form oder Fläche: das Antippen füllt das Auswahlfeld.
     static func tapped(_ tap: CommandTap, _ cmd: ModelCommand, _ ws: Workspace) -> Bool {
-        true
+        !usesShape(cmd)
     }
 
     static func canCommit(_ cmd: ModelCommand, _ ws: Workspace) -> Bool {
@@ -181,8 +277,14 @@ enum GrilleGenCommand: ModelCommandDriver {
 
     static func commit(_ cmd: ModelCommand, _ ws: Workspace) {
         let spec = Self.spec(cmd)
+        let cutting: Bool = usesShape(cmd) && !CommandPicks.faces(cmd, GrilleKey.shape).isEmpty
+            && CommandPicks.regions(cmd, GrilleKey.shape).isEmpty
         ws.model.commitPreview()
-        ws.model.message = "Gitterplatte mit \(spec.kind.rawValue) angelegt – sie liegt flach und druckt ohne Stützen."
+        if cutting {
+            ws.model.message = "Muster \(spec.kind.rawValue) in den Körper geschnitten."
+        } else {
+            ws.model.message = "Gitterplatte mit \(spec.kind.rawValue) angelegt."
+        }
     }
 
     static func rows(_ cmd: ModelCommand, _ ws: Workspace) -> AnyView {
@@ -207,6 +309,13 @@ private struct GrilleRows: View {
     private static let frames = GrilleFrame.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let kinds = GrilleKind.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let edges = [CommandChoice(id: "whole", title: "Nur ganze"), CommandChoice(id: "clipped", title: "Anschneiden")]
+    private static let targets = [CommandChoice(id: "plate", title: "Neue Platte"), CommandChoice(id: "shape", title: "Form oder Fläche")]
+
+    private var usesShape: Bool { GrilleGenCommand.usesShape(cmd) }
+    /// Ist eine Körperfläche gewählt (dann wird geschnitten statt eine Platte angelegt)?
+    private var cutsFace: Bool {
+        CommandPicks.regions(cmd, Key.shape).isEmpty && !CommandPicks.faces(cmd, Key.shape).isEmpty
+    }
 
     private var plateForm: GrilleFrame {
         GrilleFrame(rawValue: cmd.option(Key.frame, default: "")) ?? .rectangle
@@ -219,7 +328,15 @@ private struct GrilleRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             GeneratorPresetMenu(cmd: cmd, workspace: ws, store: GrilleGenCommand.presets) { GrilleGenCommand.presetName(cmd) }
-            PaletteSection("Platte", collapsible: false) { plate }
+            CommandOptionRow(title: "Muster kommt in", cmd: cmd, key: Key.target, options: Self.targets, fallback: "plate",
+                             workspace: ws) { id in
+                GrilleGenCommand.setTarget(cmd, shape: id == "shape")
+            }
+            if usesShape {
+                PaletteSection("Form oder Fläche", collapsible: false) { shapeRows }
+            } else {
+                PaletteSection("Platte", collapsible: false) { plate }
+            }
             PaletteSection("Muster", collapsible: false) { pattern }
             PaletteSection("Feinheiten", collapsible: false) { details }
         }
@@ -241,6 +358,23 @@ private struct GrilleRows: View {
                          adjust: { min(max($0, 0.4), 50) })
         CommandNumberRow(title: "Rahmen", cmd: cmd, key: Key.border, fallback: 6, workspace: ws,
                          adjust: { min(max($0, 0.8), 100) })
+    }
+
+    @ViewBuilder private var shapeRows: some View {
+        PaletteHint(text: "Eine geschlossene Skizzenform antippen: sie wird zur Gitterplatte. Oder eine ebene Fläche "
+                    + "eines Körpers antippen: das Muster wird hineingeschnitten.")
+        CommandNumberRow(title: "Abstand zum Rand", cmd: cmd, key: Key.border, fallback: 6, workspace: ws,
+                         adjust: { min(max($0, 0.8), 100) })
+        if cutsFace {
+            CommandFlagRow(title: "Durch den ganzen Körper", cmd: cmd, key: Key.through, fallback: true, workspace: ws)
+            if !cmd.isOn(Key.through, default: true) {
+                CommandNumberRow(title: "Tiefe", cmd: cmd, key: Key.depth, fallback: 2, workspace: ws,
+                                 adjust: { min(max($0, 0.2), 200) })
+            }
+        } else {
+            CommandNumberRow(title: "Dicke der Platte", cmd: cmd, key: Key.thickness, fallback: 2, workspace: ws,
+                             adjust: { min(max($0, 0.4), 50) })
+        }
     }
 
     @ViewBuilder private var pattern: some View {
@@ -266,7 +400,7 @@ private struct GrilleRows: View {
             CommandNumberRow(title: "Ecken der Öffnungen runden", cmd: cmd, key: Key.rounding, fallback: 0, workspace: ws,
                              adjust: { min(max($0, 0), 20) })
         }
-        if kind.polygonal, kind != .louver {
+        if kind.polygonal, kind != .louver, !usesShape {
             CommandOptionRow(title: "Öffnungen am Rand", cmd: cmd, key: Key.edge, options: Self.edges, fallback: "whole",
                              workspace: ws)
         }

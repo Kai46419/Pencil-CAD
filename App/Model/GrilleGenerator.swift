@@ -218,6 +218,164 @@ struct GrilleWindow {
     }
 }
 
+/// Ebene, in der ein Muster liegt: Ursprung und zwei Achsen im Raum
+struct GrilleAxes {
+    var origin: SIMD3<Double>
+    var u: SIMD3<Double>
+    var v: SIMD3<Double>
+
+    var normal: SIMD3<Double> { simd_normalize(simd_cross(u, v)) }
+
+    func world(_ point: SIMD2<Double>) -> SIMD3<Double> {
+        origin + u * point.x + v * point.y
+    }
+
+    func local(_ point: SIMD3<Double>) -> SIMD2<Double> {
+        let offset: SIMD3<Double> = point - origin
+        return SIMD2<Double>(simd_dot(offset, u), simd_dot(offset, v))
+    }
+}
+
+/// Build 195 (Kai: „ich habe jetzt einen viereckigen Rahmen und ich möchte das da reinmachen … vielleicht auch ein
+/// Kreis“): eine beliebige ebene Form als Feld für das Muster. Der Rand liegt als Strecken vor, das Innere als
+/// Dreiecke (Körperfläche) oder Vielecke (Skizzenform mit Löchern).
+struct GrilleOutline {
+    /// Randstrecken: Außenrand und Löcher
+    var segments: [(a: SIMD2<Double>, b: SIMD2<Double>)] = []
+    /// Inneres als Dreiecke (je drei Punkte) – oder als Außenvieleck mit Löchern
+    var triangles: [SIMD2<Double>] = []
+    var outer: [SIMD2<Double>] = []
+    var holes: [[SIMD2<Double>]] = []
+    /// Hüllrechteck
+    var low = SIMD2<Double>(0, 0)
+    var high = SIMD2<Double>(0, 0)
+
+    /// Fläche der Form in mm²
+    var area: Double {
+        if !triangles.isEmpty {
+            var sum: Double = 0
+            for index in stride(from: 0, to: triangles.count - 2, by: 3) {
+                let a: SIMD2<Double> = triangles[index], b: SIMD2<Double> = triangles[index + 1], c: SIMD2<Double> = triangles[index + 2]
+                sum += abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2
+            }
+            return sum
+        }
+        var sum: Double = abs(GrilleLayout.area(outer))
+        for hole in holes { sum -= abs(GrilleLayout.area(hole)) }
+        return max(sum, 0)
+    }
+
+    /// Hüllrechteck aus den Randstrecken setzen
+    mutating func measure() {
+        guard let first = segments.first else { return }
+        var least: SIMD2<Double> = first.a
+        var most: SIMD2<Double> = first.a
+        for segment in segments {
+            least = simd_min(least, simd_min(segment.a, segment.b))
+            most = simd_max(most, simd_max(segment.a, segment.b))
+        }
+        low = least
+        high = most
+    }
+
+    private static func inPolygon(_ polygon: [SIMD2<Double>], _ point: SIMD2<Double>) -> Bool {
+        var inside = false
+        var j: Int = polygon.count - 1
+        for i in 0..<polygon.count {
+            let a: SIMD2<Double> = polygon[i]
+            let b: SIMD2<Double> = polygon[j]
+            if (a.y > point.y) != (b.y > point.y) {
+                let x: Double = (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x
+                if point.x < x { inside.toggle() }
+            }
+            j = i
+        }
+        return inside
+    }
+
+    func contains(_ point: SIMD2<Double>) -> Bool {
+        guard point.x >= low.x, point.x <= high.x, point.y >= low.y, point.y <= high.y else { return false }
+        if !triangles.isEmpty {
+            for index in stride(from: 0, to: triangles.count - 2, by: 3) {
+                let a: SIMD2<Double> = triangles[index], b: SIMD2<Double> = triangles[index + 1], c: SIMD2<Double> = triangles[index + 2]
+                let d1: Double = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x)
+                let d2: Double = (c.x - b.x) * (point.y - b.y) - (c.y - b.y) * (point.x - b.x)
+                let d3: Double = (a.x - c.x) * (point.y - c.y) - (a.y - c.y) * (point.x - c.x)
+                let negative: Bool = d1 < 0 || d2 < 0 || d3 < 0
+                let positive: Bool = d1 > 0 || d2 > 0 || d3 > 0
+                if !(negative && positive) { return true }
+            }
+            return false
+        }
+        guard Self.inPolygon(outer, point) else { return false }
+        for hole in holes where Self.inPolygon(hole, point) { return false }
+        return true
+    }
+
+    private static func pointDistance(_ point: SIMD2<Double>, _ a: SIMD2<Double>, _ b: SIMD2<Double>) -> Double {
+        let edge: SIMD2<Double> = b - a
+        let squared: Double = simd_length_squared(edge)
+        guard squared > 1e-18 else { return simd_distance(point, a) }
+        let t: Double = min(max(simd_dot(point - a, edge) / squared, 0), 1)
+        return simd_distance(point, a + edge * t)
+    }
+
+    private static func side(_ a: SIMD2<Double>, _ b: SIMD2<Double>, _ c: SIMD2<Double>) -> Double {
+        (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+    }
+
+    /// Abstand zweier Strecken (0, wenn sie sich kreuzen)
+    static func segmentDistance(_ a: SIMD2<Double>, _ b: SIMD2<Double>, _ c: SIMD2<Double>, _ d: SIMD2<Double>) -> Double {
+        let s1: Double = side(a, b, c), s2: Double = side(a, b, d), s3: Double = side(c, d, a), s4: Double = side(c, d, b)
+        if (s1 > 0) != (s2 > 0), (s3 > 0) != (s4 > 0) { return 0 }
+        return min(min(pointDistance(a, c, d), pointDistance(b, c, d)), min(pointDistance(c, a, b), pointDistance(d, a, b)))
+    }
+
+    /// Kleinster Abstand eines Streckenzugs zum Rand; bricht ab, sobald er unter limit fällt
+    private func clearance(_ points: [SIMD2<Double>], closed: Bool, limit: Double) -> Bool {
+        guard let first = points.first else { return false }
+        var least: SIMD2<Double> = first
+        var most: SIMD2<Double> = first
+        for point in points {
+            least = simd_min(least, point)
+            most = simd_max(most, point)
+        }
+        least -= SIMD2<Double>(limit, limit)
+        most += SIMD2<Double>(limit, limit)
+        let last: Int = closed ? points.count : points.count - 1
+        for segment in segments {
+            // Strecken des Rands, die weit weg liegen, überspringen
+            if max(segment.a.x, segment.b.x) < least.x || min(segment.a.x, segment.b.x) > most.x { continue }
+            if max(segment.a.y, segment.b.y) < least.y || min(segment.a.y, segment.b.y) > most.y { continue }
+            if points.count == 1 {
+                if Self.pointDistance(first, segment.a, segment.b) < limit { return false }
+                continue
+            }
+            for index in 0..<last {
+                let p: SIMD2<Double> = points[index]
+                let q: SIMD2<Double> = points[(index + 1) % points.count]
+                if Self.segmentDistance(p, q, segment.a, segment.b) < limit { return false }
+            }
+        }
+        return true
+    }
+
+    /// Liegt die Öffnung ganz in der Form und hält rundum margin Abstand zum Rand?
+    func fits(_ cell: GrilleCell, margin: Double) -> Bool {
+        switch cell {
+        case .polygon(let points):
+            for point in points where !contains(point) { return false }
+            return clearance(points, closed: true, limit: margin)
+        case .circle(let center, let radius):
+            guard contains(center) else { return false }
+            return clearance([center], closed: false, limit: margin + radius)
+        case .slot(let from, let to, let radius):
+            guard contains(from), contains(to) else { return false }
+            return clearance([from, to], closed: false, limit: margin + radius)
+        }
+    }
+}
+
 /// Ergebnis: die Öffnungen und Zahlen dazu
 struct GrilleLayoutResult {
     var cells: [GrilleCell]
@@ -330,9 +488,44 @@ enum GrilleLayout {
                             radius: max(spec.corner - spec.border, 0))
     }
 
-    /// Alle Öffnungen des Musters im Feld. error = Grund, warum es nicht geht.
+    /// Alle Öffnungen des Musters in einer neuen Platte (Feld = Rechteck oder Kreis innerhalb des Rahmens).
+    /// error = Grund, warum es nicht geht.
     static func cells(_ spec: GrilleSpec) -> (result: GrilleLayoutResult?, error: String?) {
         let field = window(spec)
+        let turn: Double = spec.angle * Double.pi / 180
+        // Lamellen laufen immer bis an den Rahmen
+        let clips: Bool = spec.kind.polygonal && (spec.clipped || spec.kind == .louver)
+        let span: Double = 2 * field.extent(along: SIMD2<Double>(cos(turn), sin(turn)))
+        return cells(spec, center: .zero, reach: field.reach, span: span, boundary: clips ? field.polygon : []) { cell in
+            switch cell {
+            case .polygon(let points):
+                return points.allSatisfy { field.contains($0) }
+            case .circle(let center, let radius):
+                return field.contains(center, margin: radius)
+            case .slot(let from, let to, let radius):
+                return field.contains(from, margin: radius) && field.contains(to, margin: radius)
+            }
+        }
+    }
+
+    /// Build 195: alle Öffnungen des Musters in einer beliebigen ebenen Form – nur ganze Öffnungen, die rundum
+    /// margin Abstand zum Rand der Form halten.
+    static func cells(_ spec: GrilleSpec, in outline: GrilleOutline, margin: Double) -> (result: GrilleLayoutResult?, error: String?) {
+        guard spec.kind != .louver else {
+            return (nil, "Lamellen gibt es bisher nur in der neuen Platte – für eine vorhandene Form ein anderes Muster wählen.")
+        }
+        let middle: SIMD2<Double> = (outline.low + outline.high) / 2
+        let reach: Double = simd_distance(outline.low, outline.high) / 2
+        return cells(spec, center: middle, reach: reach, span: 2 * reach, boundary: []) { cell in
+            outline.fits(cell, margin: margin)
+        }
+    }
+
+    /// Kern: Raster, Stege, Auswahl. center = Mitte des Felds, fieldReach = sein größter Abstand davon, span = seine
+    /// Ausdehnung in Längsrichtung des Musters (für Lamellen), boundary = Rand zum Anschneiden (leer = nur ganze
+    /// Öffnungen), fits = liegt die Öffnung ganz im Feld?
+    private static func cells(_ spec: GrilleSpec, center: SIMD2<Double>, reach fieldReach: Double, span: Double,
+                              boundary: [SIMD2<Double>], fits: (GrilleCell) -> Bool) -> (result: GrilleLayoutResult?, error: String?) {
         let a: Double = spec.opening
         let w: Double = spec.web
         let pitch: Double = a + w
@@ -402,7 +595,6 @@ enum GrilleLayout {
             staggered = true
         case .louver:
             // Schlitze quer über das Feld; ab 60 mm Länge teilen Querstege sie gleichmäßig
-            let span: Double = 2 * field.extent(along: axisU)
             let parts: Int = max(1, Int((span / 60).rounded(.up)))
             stepU = span / Double(parts)
             stepV = pitch
@@ -422,17 +614,14 @@ enum GrilleLayout {
         }
         let fullArea: Double = shapes.first.map { area($0) } ?? 0
 
-        let reach: Double = field.reach + max(stepU, stepV) * 1.5
+        let reach: Double = fieldReach + max(stepU, stepV) * 1.5
         let rangeU: Int = Int((reach / stepU).rounded(.up)) + 1
         let rangeV: Int = Int((reach / stepV).rounded(.up))
         guard (2 * rangeU + 1) * (2 * rangeV + 1) <= 60000 else {
             return (nil, "Zu viele Öffnungen – Öffnung oder Steg größer wählen.")
         }
-        // Lamellen laufen immer bis an den Rahmen
-        let clips: Bool = spec.kind.polygonal && (spec.clipped || spec.kind == .louver)
-        let boundary: [SIMD2<Double>] = clips ? field.polygon : []
         func place(_ point: SIMD2<Double>, _ u: Double, _ v: Double) -> SIMD2<Double> {
-            axisU * (u + point.x) + axisV * (v + point.y)
+            center + axisU * (u + point.x) + axisV * (v + point.y)
         }
         var cells: [GrilleCell] = []
         var cut = 0
@@ -444,25 +633,21 @@ enum GrilleLayout {
                 let u: Double = Double(column) * stepU + offset + shiftU
                 switch spec.kind {
                 case .roundStaggered, .roundStraight:
-                    let center: SIMD2<Double> = place(.zero, u, v)
-                    guard field.contains(center, margin: a / 2) else { continue }
-                    let cell = GrilleCell.circle(center: center, radius: a / 2)
+                    let cell = GrilleCell.circle(center: place(.zero, u, v), radius: a / 2)
+                    guard fits(cell) else { continue }
                     cells.append(cell)
                     open += cell.area
                 case .slot:
                     let from: SIMD2<Double> = place(SIMD2<Double>(-slotHalf, 0), u, v)
                     let to: SIMD2<Double> = place(SIMD2<Double>(slotHalf, 0), u, v)
-                    guard field.contains(from, margin: a / 2), field.contains(to, margin: a / 2) else { continue }
                     let cell = GrilleCell.slot(from: from, to: to, radius: a / 2)
+                    guard fits(cell) else { continue }
                     cells.append(cell)
                     open += cell.area
                 case .honeycomb, .diamond, .triangle, .square, .brick, .louver:
                     for shape in shapes {
                         let placed: [SIMD2<Double>] = shape.map { place($0, u, v) }
-                        // Grobe Prüfung: liegt die Zelle überhaupt in der Nähe des Felds?
-                        var inside = 0
-                        for point in placed where field.contains(point) { inside += 1 }
-                        if inside == placed.count {
+                        if fits(.polygon(placed)) {
                             cells.append(.polygon(placed))
                             open += area(placed)
                             continue
@@ -491,27 +676,36 @@ enum GrilleLayout {
 
     // MARK: Konturen für den Kernel
 
-    private static func append(_ code: inout [NSNumber], _ kind: Int, _ points: [SIMD2<Double>], _ origin: SIMD3<Double>) {
+    private static func append(_ code: inout [NSNumber], _ kind: Int, _ points: [SIMD2<Double>], _ origin: GrilleAxes) {
         code.append(NSNumber(value: kind))
         for point in points {
-            code.append(NSNumber(value: origin.x + point.x))
-            code.append(NSNumber(value: origin.y + point.y))
-            code.append(NSNumber(value: origin.z))
+            let world: SIMD3<Double> = origin.world(point)
+            code.append(NSNumber(value: world.x))
+            code.append(NSNumber(value: world.y))
+            code.append(NSNumber(value: world.z))
         }
     }
 
-    /// Kontur einer Öffnung als Profil (Strecken, Bögen bzw. Vollkreis). rounding rundet die Ecken eines Vielecks.
+    /// Kontur einer Öffnung in der waagerechten Ebene durch origin
     static func wire(_ cell: GrilleCell, origin: SIMD3<Double>, rounding: Double) -> [NSNumber] {
+        wire(cell, axes: GrilleAxes(origin: origin, u: SIMD3<Double>(1, 0, 0), v: SIMD3<Double>(0, 1, 0)), rounding: rounding)
+    }
+
+    /// Kontur einer Öffnung als Profil (Strecken, Bögen bzw. Vollkreis) in der Ebene axes. rounding rundet die Ecken
+    /// eines Vielecks.
+    static func wire(_ cell: GrilleCell, axes origin: GrilleAxes, rounding: Double) -> [NSNumber] {
         var code: [NSNumber] = []
         switch cell {
         case .circle(let center, let radius):
-            code = [NSNumber(value: 3), NSNumber(value: origin.x + center.x), NSNumber(value: origin.y + center.y),
-                    NSNumber(value: origin.z), NSNumber(value: 0), NSNumber(value: 0), NSNumber(value: 1),
+            let middle: SIMD3<Double> = origin.world(center)
+            let normal: SIMD3<Double> = origin.normal
+            code = [NSNumber(value: 3), NSNumber(value: middle.x), NSNumber(value: middle.y), NSNumber(value: middle.z),
+                    NSNumber(value: normal.x), NSNumber(value: normal.y), NSNumber(value: normal.z),
                     NSNumber(value: radius)]
         case .slot(let from, let to, let radius):
             let length: Double = simd_distance(from, to)
             guard length > 1e-6 else {
-                return wire(.circle(center: from, radius: radius), origin: origin, rounding: 0)
+                return wire(.circle(center: from, radius: radius), axes: origin, rounding: 0)
             }
             let along: SIMD2<Double> = (to - from) / length
             let side = SIMD2<Double>(-along.y, along.x)
@@ -609,5 +803,147 @@ extension ModelStore {
         guard let plate = PCKShape.prism(profileWires: wires, direction: SIMD3<Double>(0, 0, spec.thickness)),
               plate.volume > 1e-6 else { return (nil, nil, failed) }
         return (plate, layout, nil)
+    }
+}
+
+// MARK: - Build 195: Muster in eine vorhandene Form oder Fläche
+
+extension ModelStore {
+    /// Muster in eine geschlossene Skizzenform legen (Kai: „wenn ich diesen Kreis dann ausgewählt habe, möchte ich
+    /// sagen können: da möchte ich eine Wabenstruktur drin haben“). Die Form wird zur Platte, das Muster hält rundum
+    /// spec.border Abstand zu ihrem Rand. area = Fläche der Form.
+    func grillePlate(in ref: RegionRef, spec: GrilleSpec) -> (shape: PCKShape?, layout: GrilleLayoutResult?, area: Double, error: String?) {
+        let failed = "Die Platte ließ sich so nicht rechnen – Maße etwas ändern."
+        guard sketches.indices.contains(ref.sketch), sketches[ref.sketch].regions.indices.contains(ref.region) else {
+            return (nil, nil, 0, "Die gewählte Skizzenform gibt es nicht mehr – bitte neu antippen.")
+        }
+        guard spec.thickness >= 0.4, spec.thickness <= 50 else { return (nil, nil, 0, "Dicke zwischen 0,4 und 50 mm wählen.") }
+        guard spec.border >= 0.8 else { return (nil, nil, 0, "Der Abstand zum Rand muss mindestens 0,8 mm sein.") }
+        guard spec.opening >= 1 else { return (nil, nil, 0, "Die Öffnung muss mindestens 1 mm groß sein.") }
+        guard spec.web >= 0.4 else { return (nil, nil, 0, "Der Steg muss mindestens 0,4 mm breit sein.") }
+        let sketch = sketches[ref.sketch]
+        let region = sketch.regions[ref.region]
+        let plane = sketch.plane
+        var outline = GrilleOutline()
+        outline.outer = region.polygon
+        outline.holes = region.holes.map { $0.polygon }
+        for loop in [outline.outer] + outline.holes {
+            for index in 0..<loop.count {
+                outline.segments.append((a: loop[index], b: loop[(index + 1) % loop.count]))
+            }
+        }
+        outline.measure()
+        guard outline.outer.count >= 3 else { return (nil, nil, 0, "Die Skizzenform ist nicht geschlossen.") }
+        let built = GrilleLayout.cells(spec, in: outline, margin: spec.border)
+        guard let layout = built.result else { return (nil, nil, 0, built.error ?? failed) }
+        let axes = GrilleAxes(origin: plane.origin, u: plane.u, v: plane.v)
+        var wires: [[NSNumber]] = profileWires(region, plane: plane)
+        let rounding: Double = spec.kind.polygonal ? spec.rounding : 0
+        for cell in layout.cells {
+            let code = GrilleLayout.wire(cell, axes: axes, rounding: rounding)
+            if !code.isEmpty { wires.append(code) }
+        }
+        guard let plate = PCKShape.prism(profileWires: wires, direction: plane.normal * spec.thickness),
+              plate.volume > 1e-6 else { return (nil, nil, 0, failed) }
+        return (plate, layout, outline.area, nil)
+    }
+
+    /// Muster in eine ebene Fläche eines Körpers schneiden (Kai: „Ja, ich möchte die auch schneiden können“).
+    /// depth = Tiefe ab der Fläche, 0 = durch den ganzen Körper. Liefert den geänderten Körper.
+    func grilleCut(_ face: FaceRef, spec: GrilleSpec, depth: Double) -> (shape: PCKShape?, layout: GrilleLayoutResult?, area: Double, error: String?) {
+        let failed = "Das Muster ließ sich nicht in den Körper schneiden – Öffnung, Steg oder Abstand etwas ändern."
+        guard bodies.indices.contains(face.body) else {
+            return (nil, nil, 0, "Den gewählten Körper gibt es nicht mehr – Fläche neu antippen.")
+        }
+        guard spec.border >= 0.8 else { return (nil, nil, 0, "Der Abstand zum Rand muss mindestens 0,8 mm sein.") }
+        guard spec.opening >= 1 else { return (nil, nil, 0, "Die Öffnung muss mindestens 1 mm groß sein.") }
+        guard spec.web >= 0.4 else { return (nil, nil, 0, "Der Steg muss mindestens 0,4 mm breit sein.") }
+        let shape: PCKShape = bodies[face.body].shape
+        guard let numbers = shape.plane(ofFace: face.face)?.map(\.doubleValue), numbers.count == 6 else {
+            return (nil, nil, 0, "Das Muster braucht eine ebene Fläche.")
+        }
+        let point = SIMD3<Double>(numbers[0], numbers[1], numbers[2])
+        let normal: SIMD3<Double> = simd_normalize(SIMD3<Double>(numbers[3], numbers[4], numbers[5]))
+        let plane = SketchPlane(point: point, normal: normal, isOnFace: true)
+        let axes = GrilleAxes(origin: plane.origin, u: plane.u, v: plane.v)
+
+        // Form der Fläche aus dem Netz des Körpers: ihre Dreiecke, und als Rand alle Dreieckskanten, die nur
+        // einmal vorkommen
+        let faceMesh = Mesh(shape.triangulate(deflection: 0.05), body: face.body)
+        var outline = GrilleOutline()
+        var uses: [SIMD4<Int32>: Int] = [:]
+        var ends: [SIMD4<Int32>: (a: SIMD2<Double>, b: SIMD2<Double>)] = [:]
+        func key(_ p: SIMD2<Double>, _ q: SIMD2<Double>) -> SIMD4<Int32> {
+            let px = Int32((p.x * 1000).rounded()), py = Int32((p.y * 1000).rounded())
+            let qx = Int32((q.x * 1000).rounded()), qy = Int32((q.y * 1000).rounded())
+            let swapped: Bool = px > qx || (px == qx && py > qy)
+            return swapped ? SIMD4<Int32>(qx, qy, px, py) : SIMD4<Int32>(px, py, qx, qy)
+        }
+        let triangleCount: Int = min(faceMesh.triangleCount, faceMesh.triangleFaces.count)
+        for triangle in 0..<triangleCount where faceMesh.triangleFaces[triangle].face == face.face {
+            var corners: [SIMD2<Double>] = []
+            for offset in 0..<3 {
+                let index = Int(faceMesh.indices[triangle * 3 + offset])
+                guard faceMesh.vertices.indices.contains(index) else { break }
+                let position: SIMD3<Float> = faceMesh.vertices[index].position
+                let local: SIMD2<Double> = axes.local(SIMD3<Double>(Double(position.x), Double(position.y), Double(position.z)))
+                // Nur endliche Punkte in vernünftiger Entfernung (die Kanten werden auf 1/1000 mm gerastert)
+                guard local.x.isFinite, local.y.isFinite, abs(local.x) < 1e6, abs(local.y) < 1e6 else { break }
+                corners.append(local)
+            }
+            guard corners.count == 3 else { continue }
+            outline.triangles += corners
+            for offset in 0..<3 {
+                let a: SIMD2<Double> = corners[offset]
+                let b: SIMD2<Double> = corners[(offset + 1) % 3]
+                let id = key(a, b)
+                uses[id, default: 0] += 1
+                ends[id] = (a: a, b: b)
+            }
+        }
+        for (id, count) in uses where count == 1 {
+            if let segment = ends[id] { outline.segments.append(segment) }
+        }
+        outline.measure()
+        guard outline.triangles.count >= 3, outline.segments.count >= 3 else {
+            return (nil, nil, 0, "Die Fläche ließ sich nicht auswerten – eine andere ebene Fläche antippen.")
+        }
+        let built = GrilleLayout.cells(spec, in: outline, margin: spec.border)
+        guard let layout = built.result else { return (nil, nil, 0, built.error ?? failed) }
+        guard layout.cells.count <= 300 else {
+            return (nil, nil, 0, "In eine Körperfläche schneidet der Generator höchstens 300 Öffnungen, hier wären es "
+                + "\(layout.cells.count) – Öffnung oder Steg größer wählen.")
+        }
+        // Tiefe: ein Maß, oder durch den ganzen Körper (der liegt hinter der Fläche)
+        var reach: Double = depth
+        if depth <= 0 {
+            guard let box = shape.boundingBox?.map(\.doubleValue), box.count == 6 else { return (nil, nil, 0, failed) }
+            var deepest: Double = 0
+            for x in [box[0], box[3]] {
+                for y in [box[1], box[4]] {
+                    for z in [box[2], box[5]] {
+                        deepest = min(deepest, simd_dot(SIMD3<Double>(x, y, z) - point, normal))
+                    }
+                }
+            }
+            reach = -deepest + 1
+        }
+        guard reach > 0.05 else { return (nil, nil, 0, "Die Tiefe muss größer als 0 sein.") }
+        // Die Werkzeuge beginnen 0,5 mm vor der Fläche, damit keine Fläche auf ihr liegt
+        let start = GrilleAxes(origin: axes.origin + normal * 0.5, u: axes.u, v: axes.v)
+        let direction: SIMD3<Double> = normal * -(reach + 0.5)
+        let rounding: Double = spec.kind.polygonal ? spec.rounding : 0
+        var tools: [PCKShape] = []
+        for cell in layout.cells {
+            let code = GrilleLayout.wire(cell, axes: start, rounding: rounding)
+            guard !code.isEmpty, let tool = PCKShape.prism(profileWires: [code], direction: direction) else {
+                return (nil, nil, 0, failed)
+            }
+            tools.append(tool)
+        }
+        guard let tool = tools.count == 1 ? tools[0] : PCKShape.compound(tools),
+              let cut = shape.cutting(tool, fuzzy: 0),
+              let checked = cut.validatedSolid() else { return (nil, nil, 0, failed) }
+        return (checked, layout, outline.area, nil)
     }
 }
