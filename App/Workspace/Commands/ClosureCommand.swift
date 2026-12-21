@@ -21,6 +21,7 @@ enum ClosureKey {
     static let bottom = "bottom"
     static let place = "place"
     static let seal = "seal"
+    static let lugs = "lugs"
     /// Fußpunkt des Rohrs: rechte Kante der vorhandenen Körper (leer = Ursprung)
     static let edgeX = "edgeX"
     static let baseY = "baseY"
@@ -40,7 +41,7 @@ enum ClosureCommand: ModelCommandDriver {
     static let title = "Verschlussgenerator"
     static let icon = "cylinder.split.1x2"
     static var explanation: String? {
-        "Maße des Rohrs eingeben, Verschluss wählen – Rohr und passender Deckel entstehen als zwei Körper. Der Deckel "
+        "Maße des Rohrs eingeben, Verschluss wählen (Schraubdeckel, Bajonett, Steckdeckel, Schnappdeckel, Stopfen) – Rohr und passender Deckel entstehen als zwei Körper. Der Deckel "
             + "liegt druckfertig daneben (Öffnung nach oben). Eine Fläche oder Ecke antippen setzt das Rohr dorthin. "
             + "Das Spiel ist der Abstand zwischen Rohr und Deckel für "
             + "den 3D-Druck: 0,3 mm passt bei den meisten Druckern, bei strammem Sitz 0,4 wählen."
@@ -63,6 +64,7 @@ enum ClosureCommand: ModelCommandDriver {
         cmd.choices[ClosureKey.clearance] = "0.3"
         cmd.choices[ClosureKey.bottom] = "closed"
         cmd.choices[ClosureKey.place] = "beside"
+        cmd.choices[ClosureKey.lugs] = "3"
         // Neben die vorhandenen Körper stellen (rechte Kante gemerkt, damit die Vorschau selbst nichts verschiebt)
         if model.bodies.contains(where: { !$0.isHidden }), let box = model.mesh.bounds {
             cmd.putNumber(ClosureKey.edgeX, Double(box.max.x) + 12)
@@ -90,6 +92,7 @@ enum ClosureCommand: ModelCommandDriver {
         spec.closedBottom = cmd.option(ClosureKey.bottom, default: "closed") == "closed"
         spec.capAbove = cmd.option(ClosureKey.place, default: "beside") == "above"
         spec.seal = cmd.isOn(ClosureKey.seal, default: false)
+        spec.lugs = Int(cmd.option(ClosureKey.lugs, default: "3")) ?? 3
         return spec
     }
 
@@ -135,6 +138,11 @@ enum ClosureCommand: ModelCommandDriver {
             lines.append("Gewinde \(number(result.engaged)) mm im Eingriff, \(number(result.threadDepth, 2)) mm tief · "
                          + "zu nach \(number(turns)) Umdrehungen")
         }
+        if spec.kind == .bayonet {
+            let layout = ClosureBayonet(lugs: spec.lugs)
+            let degrees: Double = layout.turn * 180 / Double.pi
+            lines.append("Bajonett mit \(layout.lugs) Nocken · zu nach \(number(degrees, 0))° Drehung im Uhrzeigersinn")
+        }
         let content: Double = spec.innerVolume / 1000
         lines.append(spec.closedBottom ? "Inhalt \(number(content, content < 20 ? 1 : 0)) ml"
                                        : "Inhalt \(number(content, content < 20 ? 1 : 0)) ml (Boden offen)")
@@ -160,6 +168,12 @@ enum ClosureCommand: ModelCommandDriver {
             if spec.thread == .metric {
                 return "Metrisch 60° druckt mit 60° Überhang – klappt mit 0,2 mm Schichthöhe, „Druck 45°“ ist unempfindlicher."
             }
+        }
+        if spec.kind == .bayonet {
+            return "Rastet die Nocke zu streng oder gar nicht ein: Spiel eine Stufe ändern und nur den Deckel neu drucken."
+        }
+        if spec.kind == .snap {
+            return "Der Deckel muss sich beim Aufdrücken leicht dehnen – PETG schnappt besser als PLA. Zu stramm: Spiel 0,4 wählen."
         }
         if spec.kind == .slip, spec.wall < 2.4 {
             return "Die Deckelwand wird \(number(spec.wall / 2 - spec.clearance / 2, 2)) mm dünn – ab 3 mm Rohrwand hält der Steckdeckel besser."
@@ -260,6 +274,7 @@ private struct ClosureRows: View {
     private static let threads = ClosureThread.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let grips = ClosureGrip.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let starts = ["1", "2", "3", "4"].map { CommandChoice(id: $0, title: $0) }
+    private static let lugs = ["2", "3", "4"].map { CommandChoice(id: $0, title: $0) }
     private static let clearances = [("0.2", "0,2"), ("0.3", "0,3"), ("0.4", "0,4"), ("0.5", "0,5")]
         .map { CommandChoice(id: $0.0, title: $0.1) }
     private static let bottoms = [CommandChoice(id: "closed", title: "Geschlossen"), CommandChoice(id: "open", title: "Offen")]
@@ -296,8 +311,15 @@ private struct ClosureRows: View {
             CommandOptionRow(title: "Gänge", cmd: cmd, key: Key.starts, options: Self.starts, fallback: "2", workspace: ws)
             CommandOptionRow(title: "Griff am Deckel", cmd: cmd, key: Key.grip, options: Self.grips,
                              fallback: ClosureGrip.scallops.rawValue, workspace: ws)
+        case .bayonet:
+            CommandOptionRow(title: "Nocken", cmd: cmd, key: Key.lugs, options: Self.lugs, fallback: "3", workspace: ws)
+            CommandOptionRow(title: "Griff am Deckel", cmd: cmd, key: Key.grip, options: Self.grips,
+                             fallback: ClosureGrip.scallops.rawValue, workspace: ws)
+            PaletteHint(text: "Deckel aufsetzen und im Uhrzeigersinn drehen, bis die Nocken einrasten.")
         case .slip:
             PaletteHint(text: "Das Rohr bekommt oben einen Absatz, der Deckel sitzt außen bündig und hält durch Reibung.")
+        case .snap:
+            PaletteHint(text: "Wie der Steckdeckel, dazu eine Wulst am Rohr und eine Rille im Deckel: er schnappt hörbar ein.")
         case .plug:
             CommandFlagRow(title: "Nut für Dichtring (2 mm Schnur)", cmd: cmd, key: Key.seal, workspace: ws)
             PaletteHint(text: "Der Stopfen steckt im Rohr, sein Rand liegt oben auf.")

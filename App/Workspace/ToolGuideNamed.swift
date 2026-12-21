@@ -230,7 +230,7 @@ extension ToolGuides {
             return n("assembly", "Regler eines Gelenks ziehen", "Alles, was daran hängt, bewegt sich mit",
                      "Rot = Kollision · OK übernimmt die Stellung")
         case "closure":
-            return n("closure", "Innen-Ø, Außen-Ø und Länge eingeben", "Verschluss wählen: Schraubdeckel, Steckdeckel oder Stopfen",
+            return n("closure", "Innen-Ø, Außen-Ø und Länge eingeben", "Verschluss wählen: Schraubdeckel, Bajonett, Steck-, Schnappdeckel oder Stopfen",
                      "OK – Rohr und passender Deckel liegen druckfertig nebeneinander")
         case "start.freeform":
             return n("startFreeform", "Grundform einfügen: Kugel, Mandel, Scheibe, Quader …",

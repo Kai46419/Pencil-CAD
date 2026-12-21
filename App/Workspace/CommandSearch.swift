@@ -175,9 +175,9 @@ extension Workspace {
                         systemImage: "scalemass", keywords: "stress belastung festigkeit kraft simulation fem last") { [weak self] in
                 self?.startCommand(.stress)
             },
-            CommandItem(id: "closure", title: "Verschlussgenerator", subtitle: "Rohr mit Schraubdeckel, Steckdeckel oder Stopfen – passend für den 3D-Druck",
+            CommandItem(id: "closure", title: "Verschlussgenerator", subtitle: "Rohr mit Schraub-, Bajonett-, Steck- oder Schnappdeckel – passend für den 3D-Druck",
                         systemImage: "cylinder.split.1x2",
-                        keywords: "verschluss röhre rohr röhrengenerator dose behälter deckel schraubdeckel kappe stopfen gewinde tube cap container") { [weak self] in
+                        keywords: "verschluss röhre rohr röhrengenerator dose behälter deckel schraubdeckel bajonett schnappdeckel steckdeckel kappe stopfen gewinde tube cap container") { [weak self] in
                 self?.showsCommandSearch = false
                 self?.startCommand(.closure)
             },

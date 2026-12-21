@@ -1,5 +1,16 @@
 [
  {
+  "build": 187,
+  "date": "21.12.2026",
+  "title": "Verschlussgenerator: Bajonett und Schnappdeckel",
+  "details": [
+   "Bajonett: 2, 3 oder 4 Nocken außen am Rohr, unten mit 45° angeschrägt (druckt ohne Stützen). Der Deckel hat je Nocke eine Einführnut und eine Rastnut; zugedreht wird im Uhrzeigersinn, kurz vor dem Anschlag rastet die Nocke über einen kleinen Höcker.",
+   "Schnappdeckel: wie der Steckdeckel, dazu eine Wulst am Rohr und eine Rille im Deckel.",
+   "Griff (Rändel, Griffmulden) gibt es jetzt auch am Bajonett-Deckel.",
+   "Wie stark Rastung und Schnappen sind, hängt vom Drucker ab – das Spiel lässt sich in vier Stufen wählen."
+  ]
+ },
+ {
   "build": 186,
   "date": "21.12.2026",
   "title": "Neu: Verschlussgenerator – Rohr mit passendem Deckel aus wenigen Maßen",
@@ -210,16 +221,6 @@
   "details": [
    "Dein Diagnosebericht hat es gezeigt: Die Turbine wurde mit 7,4 Millionen Dreiecken dargestellt und belegte dafür 2 GB Arbeitsspeicher. Jetzt hat jeder Körper ein Budget von 400.000 Dreiecken; schwere Körper werden für die Anzeige gröber vernetzt.",
    "Normale Teile bleiben so fein wie bisher. Die Form selbst, Maße und der Export sind nicht betroffen – nur das Bild am Schirm."
-  ]
- },
- {
-  "build": 165,
-  "date": "12.12.2026",
-  "title": "Schlanker bei schweren Modellen",
-  "details": [
-   "Ersetzt ein Schritt einen Körper, gibt die App das Netz des alten Körpers frei. Bisher hielt jeder Schritt im Verlauf ein weiteres volles Netz im Arbeitsspeicher – bei vielen KI-Schritten an einem schweren Modell lief der Speicher voll.",
-   "Speicherwächter: Wird der Arbeitsspeicher knapp, verwirft die App ältere Rückgängig-Schritte und sagt das, statt abzustürzen.",
-   "Während die KI baut, wird das Modell einmal je Runde gespeichert statt nach jedem Einzelschritt."
   ]
  }
 ]

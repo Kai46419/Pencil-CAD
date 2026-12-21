@@ -12,10 +12,37 @@ import simd
 /// Art des Verschlusses
 enum ClosureKind: String, CaseIterable, Identifiable {
     case screw = "Schraubdeckel"
+    case bayonet = "Bajonett"
     case slip = "Steckdeckel"
+    case snap = "Schnappdeckel"
     case plug = "Stopfen"
 
     var id: Self { self }
+
+    /// Deckel wird gedreht (Griff am Umfang sinnvoll)
+    var turns: Bool { self == .screw || self == .bayonet }
+}
+
+/// Build 187: Maße des Bajonetts. Die Nocken sitzen außen am Rohr, unten mit 45° angeschrägt (druckt am stehenden
+/// Rohr ohne Stützen); der Deckel hat je Nocke eine Einführnut und eine Rastnut mit der gleichen Schräge.
+struct ClosureBayonet: Equatable {
+    let lugs: Int
+    /// Breite einer Nocke und Drehwinkel bis zum Anschlag (Bogenmaß)
+    let width: Double
+    let turn: Double
+
+    /// Höhe der Nocke über der Rohrwand, ihre Dicke entlang der Achse und der Abstand zum Rohrrand
+    static let rise: Double = 1.6
+    static let thickness: Double = 2.5
+    static let topMargin: Double = 2
+
+    init(lugs: Int) {
+        let count = min(max(lugs, 2), 4)
+        self.lugs = count
+        let degrees: (width: Double, turn: Double) = count == 2 ? (40, 60) : (count == 3 ? (30, 45) : (22, 35))
+        width = degrees.width * Double.pi / 180
+        turn = degrees.turn * Double.pi / 180
+    }
 }
 
 /// Gewindeprofil des Schraubdeckels
@@ -89,6 +116,8 @@ struct ClosureSpec: Equatable {
     var capAbove = false
     /// Stopfen: Nut für einen Dichtring
     var seal = false
+    /// Bajonett: Zahl der Nocken (2–4)
+    var lugs = 3
 
     var wall: Double { (outer - inner) / 2 }
     /// Bodenstärke (0 = offen)
@@ -96,7 +125,7 @@ struct ClosureSpec: Equatable {
     /// Wand des Deckels (bei Griffmulden und Rändel dicker, damit nach dem Einschneiden genug bleibt)
     var capWall: Double {
         let base = min(max(wall, 2), 4)
-        guard kind == .screw else { return base }
+        guard kind.turns else { return base }
         switch grip {
         case .plain: return base
         case .grooves: return base + 0.6
@@ -107,7 +136,9 @@ struct ClosureSpec: Equatable {
     var neck: Double {
         switch kind {
         case .screw: return min(max(14, 4 * pitch), length * 0.6)
+        case .bayonet: return min(10, length * 0.5)
         case .slip: return min(12, length * 0.4)
+        case .snap: return min(8, length * 0.4)
         case .plug: return min(10, length * 0.4)
         }
     }
@@ -210,15 +241,40 @@ extension ModelStore {
             let tapped = threadedBody(cup, spec: thread, target: inside)
             guard let finished = tapped.shape else { return (nil, tapped.error ?? failed) }
             cap = closureGrip(finished, spec: spec, base: capBase, radius: capRadius, height: capHeight)
-        case .slip:
-            guard wall >= 2 else {
-                return (nil, "Für den Steckdeckel muss die Wand mindestens 2 mm dick sein (Absatz am Rohr).")
+        case .bayonet:
+            guard length >= 20 else { return (nil, "Für das Bajonett muss das Rohr mindestens 20 mm lang sein.") }
+            let layout = ClosureBayonet(lugs: spec.lugs)
+            capRadius = outerRadius + ClosureBayonet.rise + gap + capWall
+            capHeight = capWall + neck
+            engaged = neck
+            capBase = origin + SIMD3<Double>(outerRadius + capRadius + 12, 0, 0)
+            guard let lugged = bayonetTube(blank, bore: bore, origin: origin, outerRadius: outerRadius, length: length,
+                                           layout: layout),
+                  let slotted = bayonetCap(base: capBase, outerRadius: outerRadius, gap: gap, capWall: capWall,
+                                           depth: neck, layout: layout) else { return (nil, failed) }
+            tube = lugged
+            cap = closureGrip(slotted, spec: spec, base: capBase, radius: capRadius, height: capHeight)
+        case .slip, .snap:
+            let snaps = spec.kind == .snap
+            guard wall >= (snaps ? 3 : 2) else {
+                return (nil, snaps ? "Für den Schnappdeckel muss die Wand mindestens 3 mm dick sein."
+                                   : "Für den Steckdeckel muss die Wand mindestens 2 mm dick sein (Absatz am Rohr).")
             }
             // Absatz: oben ist das Rohr außen um die halbe Wand schmaler, der Deckel sitzt bündig
             let neckRadius: Double = outerRadius - wall / 2
+            // Schnappdeckel: Wulst am Absatz, passende Rille im Deckel. Der Deckel muss sich um das Übermaß dehnen
+            // (rund 1 % vom Radius, das hält PLA aus), dazu das halbe Spiel.
+            let bead: Double = min(0.35, max(0.15, 0.01 * outerRadius)) + gap / 2
             guard let lower = PCKShape.cylinder(base: origin, axis: up, radius: outerRadius, height: length - neck),
                   let upper = PCKShape.cylinder(base: origin, axis: up, radius: neckRadius, height: length),
-                  let stepped = lower.fusing(upper), let hollow = stepped.cutting(bore) else { return (nil, failed) }
+                  var stepped = lower.fusing(upper) else { return (nil, failed) }
+            if snaps {
+                guard let ridge = PCKShape.torus(center: origin + up * (length - neck / 2), axis: up,
+                                                 majorRadius: neckRadius, minorRadius: bead),
+                      let beaded = stepped.fusing(ridge) else { return (nil, failed) }
+                stepped = beaded
+            }
+            guard let hollow = stepped.cutting(bore) else { return (nil, failed) }
             tube = hollow
             capRadius = outerRadius
             let depthInside: Double = neck - 0.3
@@ -229,7 +285,14 @@ extension ModelStore {
             guard let lid = PCKShape.cylinder(base: capBase, axis: up, radius: capRadius, height: capHeight),
                   let hole = PCKShape.cylinder(base: capBase + up * capWall, axis: up, radius: neckRadius + gap / 2,
                                                height: depthInside + 1),
-                  let cup = lid.cutting(hole) else { return (nil, failed) }
+                  var cup = lid.cutting(hole) else { return (nil, failed) }
+            if snaps {
+                // Rille dort, wo die Wulst bei aufgesetztem Deckel sitzt (Deckelboden liegt auf dem Rohrrand)
+                guard let channel = PCKShape.torus(center: capBase + up * (capWall + neck / 2), axis: up,
+                                                   majorRadius: neckRadius + gap / 2, minorRadius: bead + 0.1),
+                      let grooved = cup.cutting(channel) else { return (nil, failed) }
+                cup = grooved
+            }
             cap = cup
         case .plug:
             guard let hollow = blank.cutting(bore) else { return (nil, failed) }
@@ -265,6 +328,100 @@ extension ModelStore {
         }
         return (ClosureResult(tube: checkedTube, cap: checkedCap, capDiameter: 2 * capRadius,
                               threadDepth: threadDepth, engaged: engaged), nil)
+    }
+
+    /// Tortenstück um eine senkrechte Achse durch center: von Winkel from bis to (Bogenmaß), Höhe height nach oben.
+    /// radius großzügig wählen – der Bogen ist ein Vieleck, die runde Außenkante kommt vom Zylinder, mit dem
+    /// geschnitten wird.
+    private func closureWedge(center: SIMD3<Double>, from: Double, to: Double, radius: Double,
+                              height: Double) -> PCKShape? {
+        guard to > from, radius > 0, height > 0 else { return nil }
+        let steps = max(2, Int(((to - from) / (Double.pi / 18)).rounded(.up)))
+        var xyz: [NSNumber] = [NSNumber(value: center.x), NSNumber(value: center.y), NSNumber(value: center.z)]
+        for step in 0...steps {
+            let angle: Double = from + (to - from) * Double(step) / Double(steps)
+            xyz.append(NSNumber(value: center.x + radius * cos(angle)))
+            xyz.append(NSNumber(value: center.y + radius * sin(angle)))
+            xyz.append(NSNumber(value: center.z))
+        }
+        return PCKShape.prism(pointsXYZ: xyz, direction: SIMD3<Double>(0, 0, height))
+    }
+
+    /// Rohr mit Bajonett-Nocken: Ring mit 45°-Schräge nach unten, je Nocke ein Tortenstück davon, danach die Bohrung.
+    private func bayonetTube(_ blank: PCKShape, bore: PCKShape, origin: SIMD3<Double>, outerRadius: Double,
+                             length: Double, layout: ClosureBayonet) -> PCKShape? {
+        let up = SIMD3<Double>(0, 0, 1)
+        let rise = ClosureBayonet.rise, thick = ClosureBayonet.thickness
+        let flat: Double = length - ClosureBayonet.topMargin - thick
+        guard let band = PCKShape.cylinder(base: origin + up * flat, axis: up, radius: outerRadius + rise, height: thick),
+              let slope = PCKShape.cone(base: origin + up * (flat - rise - 0.3), axis: up, bottomRadius: outerRadius - 0.3,
+                                        topRadius: outerRadius + rise, height: rise + 0.3),
+              let ring = band.fusing(slope) else { return nil }
+        var bar = blank
+        let reach: Double = (outerRadius + rise) * 1.1 + 2
+        for index in 0..<layout.lugs {
+            let middle: Double = 2 * Double.pi * Double(index) / Double(layout.lugs)
+            guard let wedge = closureWedge(center: origin + up * (flat - rise - 1), from: middle - layout.width / 2,
+                                           to: middle + layout.width / 2, radius: reach, height: rise + thick + 2),
+                  let lug = ring.intersecting(wedge), let joined = bar.fusing(lug) else { return nil }
+            bar = joined
+        }
+        return bar.cutting(bore)?.validatedSolid()
+    }
+
+    /// Bajonett-Deckel (Öffnung oben, base = Mitte der geschlossenen Seite): je Nocke eine Einführnut bis zur Öffnung
+    /// und daneben die Rastnut. Zugedreht wird im Uhrzeigersinn – in dieser Lage (Deckel liegt umgedreht) läuft die
+    /// Rastnut darum zu kleineren Winkeln. Vor der Endlage steht ein kleiner Höcker, über den die Nocke einrastet.
+    private func bayonetCap(base: SIMD3<Double>, outerRadius: Double, gap: Double, capWall: Double, depth: Double,
+                            layout: ClosureBayonet) -> PCKShape? {
+        let up = SIMD3<Double>(0, 0, 1)
+        let rise = ClosureBayonet.rise, thick = ClosureBayonet.thickness, margin = ClosureBayonet.topMargin
+        let boreRadius: Double = outerRadius + gap / 2
+        let slotRadius: Double = outerRadius + rise + gap
+        let height: Double = capWall + depth
+        // Nut entlang der Achse, vom Deckelboden aus gemessen: 0,3 mm Luft über der Nocke. Die Schräge der Nut liegt
+        // 0,15 mm unter der Schräge der Nocke – so viel kann der zugedrehte Deckel noch angehoben werden. (Weil die
+        // Nut im Radius um das Spiel größer ist, beginnt ihre Schräge entsprechend früher.)
+        let low: Double = capWall + margin - 0.3
+        let flat: Double = capWall + margin + thick + 0.15 - gap
+        guard flat + (slotRadius - boreRadius) + 1.5 <= height,
+              let lid = PCKShape.cylinder(base: base, axis: up, radius: slotRadius + capWall, height: height),
+              let hole = PCKShape.cylinder(base: base + up * capWall, axis: up, radius: boreRadius, height: depth + 1),
+              var cap = lid.cutting(hole),
+              let band = PCKShape.cylinder(base: base + up * low, axis: up, radius: slotRadius, height: flat - low),
+              let slope = PCKShape.cone(base: base + up * flat, axis: up, bottomRadius: slotRadius,
+                                        topRadius: boreRadius - 0.3, height: slotRadius - boreRadius + 0.3),
+              let pocket = band.fusing(slope),
+              let shaft = PCKShape.cylinder(base: base + up * low, axis: up, radius: slotRadius, height: height - low + 1),
+              let core = PCKShape.cylinder(base: base + up * (low - 1), axis: up, radius: outerRadius + rise - 0.15,
+                                           height: height) else { return nil }
+        let degree: Double = Double.pi / 180
+        let entry: Double = layout.width + 4 * degree
+        let reach: Double = slotRadius * 1.1 + 2
+        let wedgeBase: SIMD3<Double> = base + up * (low - 1)
+        let wedgeHeight: Double = height - low + 3
+        for index in 0..<layout.lugs {
+            let middle: Double = 2 * Double.pi * Double(index) / Double(layout.lugs)
+            let near: Double = middle - entry / 2
+            let far: Double = near - layout.turn
+            // Höcker direkt vor der Endlage der Nocke (sie liegt dann zwischen far und far + Breite + 2°)
+            let bumpFrom: Double = middle - layout.turn + layout.width / 2 + degree
+            let bumpTo: Double = bumpFrom + 5 * degree
+            guard let entryWedge = closureWedge(center: wedgeBase, from: near, to: middle + entry / 2, radius: reach,
+                                                height: wedgeHeight),
+                  let entryCut = shaft.intersecting(entryWedge),
+                  let lockWedge = closureWedge(center: wedgeBase, from: far, to: near + degree, radius: reach,
+                                               height: wedgeHeight),
+                  let lockFull = pocket.intersecting(lockWedge),
+                  let bumpWedge = closureWedge(center: wedgeBase, from: bumpFrom, to: bumpTo, radius: reach,
+                                               height: wedgeHeight),
+                  let bump = bumpWedge.cutting(core),
+                  let lockCut = lockFull.cutting(bump),
+                  let opened = cap.cutting(entryCut),
+                  let locked = opened.cutting(lockCut) else { return nil }
+            cap = locked
+        }
+        return cap.validatedSolid()
     }
 
     /// Griff in den Deckel schneiden: Rändel bzw. Griffmulden längs am Umfang, zur Öffnung hin offen (druckt ohne
