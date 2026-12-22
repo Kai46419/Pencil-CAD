@@ -1,5 +1,17 @@
 [
  {
+  "build": 213,
+  "date": "22.12.2026",
+  "title": "Box: Schiebedeckel mit Vierkant-Führung, Griff nach Wahl, Einrasten",
+  "details": [
+   "Fehler behoben: An den hinteren Ecken stieß die Nut durch die gerundete Außenwand. Nut und Deckel folgen dort jetzt der Rundung, die Wand bleibt überall gleich dick.",
+   "Führung wählbar: Vierkant (ebene Platte in rechteckiger Nut, neue Vorgabe) oder Schräge 45°.",
+   "Griff wählbar: Mulde, aufgesetzte Leiste, Fingerloch mit einstellbarem Durchmesser oder ohne.",
+   "Einrasten: ein flacher Wulst auf dem vorderen Rand der Box und eine Rille im Deckel – der geschlossene Deckel schnappt ein.",
+   "Vorn läuft die Nut weiter bis zur Vorderkante aus, dort wird der Deckel eingeschoben. Bei stark gerundeten Ecken sieht man das Nutende an der Ecke; das gehört zur Bauart."
+  ]
+ },
+ {
   "build": 212,
   "date": "22.12.2026",
   "title": "Generatoren: Bauteil verschwindet nicht mehr bei unpassenden Maßen",
@@ -226,19 +238,6 @@
    "Am Rand bleiben nur ganze Öffnungen, oder sie werden am Rahmen angeschnitten.",
    "Info-Fenster links: Zahl der Öffnungen, offene Fläche in cm² und Prozent, Material und Gewicht.",
    "Dies ist der erste Teil. Das Muster in eine vorhandene Form oder Fläche zu legen folgt als nächster Build."
-  ]
- },
- {
-  "build": 193,
-  "date": "21.12.2026",
-  "title": "Verschlussgenerator: echter Schnitt, Rohrformen, Sechskant-Deckel, Loch, zwei Verschlüsse",
-  "details": [
-   "Schnittansicht schneidet jetzt wirklich: ebene, gefüllte Schnittflächen wie bei einem Vollkörper, der Deckel in eigener Farbe.",
-   "Form außen: Rund, Sechskant, Achtkant, Vierkant, Dreikant, Geriffelt, Gewellt, Konisch. Innen bleibt das Rohr rund, der Verschluss sitzt auf einem runden Stück.",
-   "Griff am Deckel: neu Wellen und Sechskant. Der Sechskant bekommt eine Schlüsselweite in ganzen Millimetern für den Maulschlüssel, sie steht im Info-Fenster.",
-   "Loch im Deckel mit einstellbarem Durchmesser – bei allen fünf Verschlüssen.",
-   "Verschluss an beiden Enden: das Rohr bekommt oben und unten denselben Verschluss, dazu zwei gleiche Deckel.",
-   "Schneller: „Deckel zeigen“, die Schnittansicht und das Zurückstellen eines Werts rechnen nicht mehr neu. Dauert eine Vorschau länger, steht im Info-Fenster, ob die Zeit beim Rechnen oder bei der Anzeige bleibt."
   ]
  }
 ]

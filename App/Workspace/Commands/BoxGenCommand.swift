@@ -23,6 +23,10 @@ enum BoxKey {
     static let clearance = "clearance"
     static let place = "place"
     static let notch = "notch"
+    static let rail = "rail"
+    static let grip = "grip"
+    static let gripHole = "gripHole"
+    static let snap = "snap"
     static let test = "test"
 }
 
@@ -40,9 +44,9 @@ enum BoxGenCommand: ModelCommandDriver {
     static let presets = GeneratorPresetStore(
         storageKey: "box.presets",
         valueKeys: [BoxKey.length, BoxKey.width, BoxKey.height, BoxKey.wall, BoxKey.floor, BoxKey.radius, BoxKey.columns,
-                    BoxKey.rows, BoxKey.lidHeight],
-        choiceKeys: [BoxKey.mode, BoxKey.dividers, BoxKey.lid, BoxKey.clearance],
-        flagKeys: [BoxKey.notch])
+                    BoxKey.rows, BoxKey.lidHeight, BoxKey.gripHole],
+        choiceKeys: [BoxKey.mode, BoxKey.dividers, BoxKey.lid, BoxKey.clearance, BoxKey.rail, BoxKey.grip],
+        flagKeys: [BoxKey.notch, BoxKey.snap])
 
     static func make(_ ws: Workspace) -> ModelCommand {
         let cmd = ModelCommand(id, inputs: [])
@@ -62,6 +66,10 @@ enum BoxGenCommand: ModelCommandDriver {
         cmd.choices[BoxKey.place] = BoxPlace.beside.rawValue
         cmd.choices[GeneratorKey.view] = "full"
         cmd.flags[BoxKey.notch] = true
+        cmd.choices[BoxKey.rail] = BoxRail.square.rawValue
+        cmd.choices[BoxKey.grip] = BoxGrip.notch.rawValue
+        cmd.putNumber(BoxKey.gripHole, 18)
+        cmd.flags[BoxKey.snap] = true
         GeneratorPlacement.remember(cmd, ws)
         cmd.autoOperation = false
         ws.model.resetSelection()
@@ -86,6 +94,10 @@ enum BoxGenCommand: ModelCommandDriver {
         spec.lidHeight = cmd.number(BoxKey.lidHeight, default: 10)
         spec.place = BoxPlace(rawValue: cmd.option(BoxKey.place, default: "beside")) ?? .beside
         spec.notch = cmd.isOn(BoxKey.notch, default: true)
+        spec.rail = BoxRail(rawValue: cmd.option(BoxKey.rail, default: "")) ?? .square
+        spec.grip = BoxGrip(rawValue: cmd.option(BoxKey.grip, default: "")) ?? .notch
+        spec.gripHole = cmd.number(BoxKey.gripHole, default: 18)
+        spec.snap = cmd.isOn(BoxKey.snap, default: true)
         spec.testPrint = cmd.isOn(BoxKey.test, default: false)
         // Testdruck: nur Rand und Deckel, ohne Fächer
         if spec.testPrint {
@@ -98,7 +110,7 @@ enum BoxGenCommand: ModelCommandDriver {
             // Innenhöhe = nutzbare Höhe: Boden und der Platz für Einlege- oder Schiebedeckel kommen dazu
             spec.height += spec.floor
             if spec.lid == .inset { spec.height += BoxSpec.lipHeight }
-            if spec.lid == .slide { spec.height += spec.slideThickness }
+            if spec.lid == .slide { spec.height += spec.slideThickness + spec.slideDrop }
             // Der Radius meint dann die Innenecke
             spec.radius += spec.radius > 0 ? spec.wall : 0
         }
@@ -178,6 +190,9 @@ enum BoxGenCommand: ModelCommandDriver {
         if spec.wall < 1.2 {
             return "Unter 1,2 mm Wand sind es mit der 0,4er Düse weniger als drei Bahnen – die Box wird weich."
         }
+        if spec.lid == .slide, spec.rail == .square, spec.grooveDepth >= 1.2 {
+            return "Die Vierkant-Nut hat oben einen kleinen waagrechten Überhang (\(number(spec.grooveDepth, 1)) mm). Das druckt in der Regel sauber; hängt es durch, die Führung „Schräge 45°“ nehmen."
+        }
         if spec.lid == .slide, spec.grooveDepth < 1.2 {
             return "Die Nut ist nur \(number(spec.grooveDepth, 2)) mm tief. Ab 2 mm Wand hält der Schiebedeckel sicherer."
         }
@@ -244,6 +259,8 @@ private struct BoxRows: View {
     private static let modes = [CommandChoice(id: "outer", title: "Außenmaße"), CommandChoice(id: "inner", title: "Innenmaße")]
     private static let lids = BoxLid.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let dividers = BoxDividers.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let rails = BoxRail.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let grips = BoxGrip.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let clearances = [("0.2", "0,2"), ("0.3", "0,3"), ("0.4", "0,4"), ("0.5", "0,5")]
         .map { CommandChoice(id: $0.0, title: $0.1) }
     private static let places = [CommandChoice(id: "beside", title: "Daneben"), CommandChoice(id: "above", title: "Über der Box"),
@@ -304,14 +321,30 @@ private struct BoxRows: View {
             CommandNumberRow(title: "Rand des Deckels", cmd: cmd, key: Key.lidHeight, fallback: 10, workspace: ws,
                              adjust: { min(max($0, 3), 60) })
         }
-        if lid == .inset || lid == .slide {
+        if lid == .inset {
             CommandFlagRow(title: "Griffmulde", cmd: cmd, key: Key.notch, fallback: true, workspace: ws)
+        }
+        if lid == .slide {
+            slideRows
         }
         if lid != .none {
             CommandOptionRow(title: "Spiel je Seite (mm)", cmd: cmd, key: Key.clearance, options: Self.clearances,
                              fallback: "0.3", workspace: ws)
             CommandFlagRow(title: "Testdruck – nur Rand und Deckel", cmd: cmd, key: Key.test, workspace: ws)
         }
+    }
+
+    /// Build 213 (Kai): Führung, Griff und Einrasten des Schiebedeckels
+    @ViewBuilder private var slideRows: some View {
+        CommandOptionRow(title: "Führung", cmd: cmd, key: Key.rail, options: Self.rails, fallback: BoxRail.square.rawValue,
+                         workspace: ws)
+        CommandOptionRow(title: "Griff", cmd: cmd, key: Key.grip, options: Self.grips, fallback: BoxGrip.notch.rawValue,
+                         workspace: ws)
+        if cmd.option(Key.grip, default: "") == BoxGrip.hole.rawValue {
+            CommandNumberRow(title: "Fingerloch Ø", cmd: cmd, key: Key.gripHole, fallback: 18, workspace: ws,
+                             adjust: { min(max($0, 6), 40) })
+        }
+        CommandFlagRow(title: "Einrasten, wenn der Deckel zu ist", cmd: cmd, key: Key.snap, fallback: true, workspace: ws)
     }
 
     @ViewBuilder private var display: some View {

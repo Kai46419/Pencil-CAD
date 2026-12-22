@@ -27,8 +27,8 @@ enum BoxLid: String, CaseIterable, Identifiable {
             return "Der Deckel schließt außen bündig ab und hat innen einen Rand, der in die Öffnung greift. "
                 + "Sieht sauber aus und lässt sich stapeln."
         case .slide:
-            return "Der Deckel läuft in einer schrägen Nut (45°, druckt ohne Stützen) und wird von vorn eingeschoben. "
-                + "Er kann nicht abfallen – gut für Kleinteile und Spiele."
+            return "Der Deckel läuft in einer Nut und wird von vorn eingeschoben. Er kann nicht abfallen – gut für "
+                + "Kleinteile und Spiele. Führung als Vierkant oder als Schräge (45°, druckt ganz ohne Überhang)."
         }
     }
 }
@@ -46,6 +46,24 @@ enum BoxPlace: String {
     case beside
     case above
     case seated
+}
+
+/// Build 213 (Kai: „Macht doch lieber massives Vierkant“): Führung des Schiebedeckels
+enum BoxRail: String, CaseIterable, Identifiable {
+    case square = "Vierkant"
+    case bevel = "Schräge 45°"
+
+    var id: Self { self }
+}
+
+/// Build 213 (Kai: Mulde, nach außen gestülpt oder ein Loch für den Finger): Griff am Schiebedeckel
+enum BoxGrip: String, CaseIterable, Identifiable {
+    case notch = "Mulde"
+    case ridge = "Leiste"
+    case hole = "Fingerloch"
+    case none = "Ohne"
+
+    var id: Self { self }
 }
 
 /// Maße und Wahl des Boxen-Generators
@@ -73,6 +91,16 @@ struct BoxSpec: Equatable {
     var notch = true
     /// Nur der obere Rand der Box mit Deckel, um die Passung zu prüfen
     var testPrint = false
+    /// Schiebedeckel: Führung, Griff, Durchmesser des Fingerlochs, Rastnase am vorderen Rand
+    var rail: BoxRail = .square
+    var grip: BoxGrip = .notch
+    var gripHole: Double = 18
+    var snap = true
+
+    /// Schiebedeckel mit Vierkant-Führung: Dicke der Platte, Wand über der Nut, Luft in der Höhe
+    static let slidePlate: Double = 2
+    static let slideLip: Double = 1.6
+    static let slidePlay: Double = 0.25
 
     /// Einlegedeckel: Höhe und Stärke des Rands, der in die Öffnung greift
     static let lipHeight: Double = 4
@@ -86,9 +114,11 @@ struct BoxSpec: Equatable {
     /// Schneiden keine Fläche auf einer Wandfläche liegt)
     static let slideInset: Double = 0.3
     /// Schiebedeckel: Dicke des Deckels (Schräge der Nut plus ein gerader Rand)
-    var slideThickness: Double { grooveDepth + Self.slideInset + 0.7 }
-    /// Schiebedeckel: Unterkante des Deckels über dem Boden der Box – er schließt oben bündig ab
-    var slideBottom: Double { bodyHeight - slideThickness }
+    var slideThickness: Double { rail == .square ? Self.slidePlate : grooveDepth + Self.slideInset + 0.7 }
+    /// Schiebedeckel: so weit liegt die Oberseite des Deckels unter dem Rand der Box (Vierkant: Wand über der Nut)
+    var slideDrop: Double { rail == .square ? Self.slideLip + Self.slidePlay : 0 }
+    /// Schiebedeckel: Unterkante des Deckels über dem Boden der Box (Schräge: er schließt oben bündig ab)
+    var slideBottom: Double { bodyHeight - slideThickness - slideDrop }
 
     var innerLength: Double { length - 2 * wall }
     var innerWidth: Double { width - 2 * wall }
@@ -295,6 +325,10 @@ extension ModelStore {
             guard let space = slideSolid(spec, origin: origin, shrink: 0, top: height + 1, front: -spec.length / 2 - 1),
                   let grooved = body.cutting(space) else { return (nil, failed) }
             body = grooved
+            // Rastnase: flacher Wulst auf dem vorderen Rand, der Deckel schnappt mit einer Rille darüber ein
+            if spec.snap, let bump = slideDetent(spec, origin: origin, extra: 0), let joined = body.fusing(bump) {
+                body = joined
+            }
         }
         // Einlegedeckel: Griffmulde im vorderen Rand, damit man unter den bündigen Deckel greifen kann
         if spec.lid == .inset, spec.notch, spec.length >= 40 {
@@ -318,16 +352,43 @@ extension ModelStore {
             guard var slider = slideSolid(spec, origin: origin, shrink: gap, top: height, front: -spec.length / 2) else {
                 return (nil, failed)
             }
-            if spec.notch, spec.length >= 40 {
-                // Kerbe quer über den Deckel, vorn: flach genug zum Drucken, tief genug für den Fingernagel
+            // Griff: Mulde, aufgesetzte Leiste oder Loch für den Finger – vorn, wo man schiebt
+            let lidTop: Double = spec.slideBottom + spec.slideThickness
+            let span: Double = min(spec.innerWidth - 12, 40)
+            switch spec.grip {
+            case .notch:
+                // Kerbe quer über den Deckel: flach genug zum Drucken, tief genug für den Fingernagel
                 let kerf: Double = 5
-                let span: Double = min(spec.innerWidth - 12, 40)
-                let kerfBase: SIMD3<Double> = origin + SIMD3<Double>(-spec.length / 2 + 12, -span / 2, height + kerf - 0.8)
-                if span >= 10,
+                let kerfBase: SIMD3<Double> = origin + SIMD3<Double>(-spec.length / 2 + 12, -span / 2, lidTop + kerf - 0.8)
+                if span >= 10, spec.length >= 40,
                    let cutter = PCKShape.cylinder(base: kerfBase, axis: SIMD3<Double>(0, 1, 0), radius: kerf, height: span),
                    let notched = slider.cutting(cutter) {
                     slider = notched
                 }
+            case .ridge:
+                // Leiste: steht 2,5 mm über dem Deckel, 0,3 mm in ihn eingelassen (keine Fläche auf Fläche)
+                if span >= 10,
+                   let bar = PCKShape.box(width: 3, depth: span, height: 2.8)
+                    .translated(by: origin + SIMD3<Double>(-spec.length / 2 + 12, 0, lidTop - 0.3)),
+                   let joined = slider.fusing(bar) {
+                    slider = joined
+                }
+            case .hole:
+                let size: Double = min(max(spec.gripHole, 6), spec.innerWidth - 8)
+                let center: SIMD3<Double> = origin + SIMD3<Double>(-spec.length / 2 + max(10, size / 2 + 6), 0,
+                                                                   spec.slideBottom - 1)
+                if size >= 6,
+                   let cutter = PCKShape.cylinder(base: center, axis: SIMD3<Double>(0, 0, 1), radius: size / 2,
+                                                  height: spec.slideThickness + 2),
+                   let holed = slider.cutting(cutter) {
+                    slider = holed
+                }
+            case .none:
+                break
+            }
+            // Rille für die Rastnase in der Unterseite
+            if spec.snap, let groove = slideDetent(spec, origin: origin, extra: 0.15), let cut = slider.cutting(groove) {
+                slider = cut
             }
             guard var checkedSlider = slider.validatedSolid() else { return (nil, failed) }
             let shift: SIMD3<Double>
@@ -392,12 +453,66 @@ extension ModelStore {
         return (BoxResult(body: checkedBody, lid: checkedLid), nil)
     }
 
+    /// Build 213 (Kai: an den Ecken stieß der Deckel durch die Wand): Grundriss des Schiebedeckels bzw. seines Raums.
+    /// Vorn gerade bei front, hinten folgt er mit einem Radius der Außenrundung der Box – hinter der Nut bleibt
+    /// überall dieselbe Wand stehen.
+    private func slidePlan(_ spec: BoxSpec, origin: SIMD3<Double>, level: Double, shrink: Double,
+                           front: Double) -> [NSNumber] {
+        let depth: Double = spec.grooveDepth
+        let wide: Double = spec.innerWidth / 2 + depth - shrink
+        let back: Double = spec.innerLength / 2 + depth - shrink
+        let corner: Double = min(max(spec.radius - (spec.wall - depth) - shrink, 0), wide - 0.5)
+        var pen = SpringProfile.Pen(start: SIMD2<Double>(front, -wide), origin: origin + SIMD3<Double>(0, 0, level))
+        if corner > 0.05 {
+            let k: Double = corner * (1 - 0.5.squareRoot())
+            pen.line(to: SIMD2<Double>(back - corner, -wide))
+            pen.arc(through: SIMD2<Double>(back - k, -wide + k), to: SIMD2<Double>(back, -wide + corner))
+            pen.line(to: SIMD2<Double>(back, wide - corner))
+            pen.arc(through: SIMD2<Double>(back - k, wide - k), to: SIMD2<Double>(back - corner, wide))
+        } else {
+            pen.line(to: SIMD2<Double>(back, -wide))
+            pen.line(to: SIMD2<Double>(back, wide))
+        }
+        pen.line(to: SIMD2<Double>(front, wide))
+        pen.line(to: SIMD2<Double>(front, -wide))
+        return pen.code
+    }
+
+    /// Rastnase des Schiebedeckels: liegender Zylinder quer auf dem vorderen Rand der Box, zum größten Teil in der
+    /// Wand versenkt. extra vergrößert den Radius (Rille im Deckel).
+    private func slideDetent(_ spec: BoxSpec, origin: SIMD3<Double>, extra: Double) -> PCKShape? {
+        let radius: Double = min(0.7, spec.wall * 0.35)
+        let long: Double = min(10, spec.innerWidth - 10)
+        guard long >= 4 else { return nil }
+        let reach: Double = long + (extra > 0 ? 1 : 0)
+        let base: SIMD3<Double> = origin + SIMD3<Double>(-spec.length / 2 + spec.wall * 0.6, -reach / 2,
+                                                         spec.slideBottom - radius * 0.57)
+        return PCKShape.cylinder(base: base, axis: SIMD3<Double>(0, 1, 0), radius: radius + extra, height: reach)
+    }
+
     /// Raum des Schiebedeckels in der Box (shrink 0) bzw. der Deckel selbst (shrink = Spiel): unten um die Nuttiefe
     /// breiter als die Öffnung, an beiden Längsseiten und hinten mit 45° nach oben schmaler, danach senkrecht bis
     /// top (Höhe über dem Boxboden). Vorn reicht er bis front (X, von der Boxmitte aus). Gebaut als Schnitt zweier
     /// Prismen: Querschnitt längs durch die Box und Querschnitt quer dazu.
     private func slideSolid(_ spec: BoxSpec, origin: SIMD3<Double>, shrink: Double, top: Double,
                             front: Double) -> PCKShape? {
+        // Vierkant-Führung: der Deckel ist eine ebene Platte, sein Raum eine etwas höhere Platte – dazu der Einschub
+        // darüber, wo die Vorderwand wegfällt
+        if spec.rail == .square {
+            let slabHeight: Double = spec.slideThickness + (shrink > 0 ? 0 : BoxSpec.slidePlay)
+            let plan = slidePlan(spec, origin: origin, level: spec.slideBottom, shrink: shrink, front: front)
+            guard let slab = PCKShape.prism(profileWires: [plan], direction: SIMD3<Double>(0, 0, slabHeight)) else {
+                return nil
+            }
+            guard shrink <= 0 else { return slab }
+            let narrowHalf: Double = spec.innerWidth / 2 - BoxSpec.slideInset
+            let narrowBack: Double = spec.innerLength / 2 - BoxSpec.slideInset
+            let low: Double = spec.slideBottom + slabHeight - 0.3
+            guard top - low > 0.2, narrowBack - front > 1,
+                  let open = PCKShape.box(width: narrowBack - front, depth: 2 * narrowHalf, height: top - low)
+                    .translated(by: origin + SIMD3<Double>((front + narrowBack) / 2, 0, low)) else { return slab }
+            return PCKShape.compound([slab, open])
+        }
         let bottom: Double = spec.slideBottom
         let depth: Double = spec.grooveDepth
         // Breite unten und oben (halb), Höhe der Schräge: 45°, also Höhe = Unterschied der Breiten
@@ -428,6 +543,11 @@ extension ModelStore {
               let second = PCKShape.prism(pointsXYZ: along, direction: SIMD3<Double>(0, 2 * wide + 4, 0)) else {
             return nil
         }
-        return first.intersecting(second)
+        guard let shaped = first.intersecting(second) else { return nil }
+        // Hinten mit dem Grundriss beschneiden: die Ecken folgen der Außenrundung
+        let plan = slidePlan(spec, origin: origin, level: bottom - 1, shrink: shrink, front: front - 2)
+        guard let column = PCKShape.prism(profileWires: [plan], direction: SIMD3<Double>(0, 0, top - bottom + 3)),
+              let trimmed = shaped.intersecting(column) else { return shaped }
+        return trimmed
     }
 }
