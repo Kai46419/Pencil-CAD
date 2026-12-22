@@ -1,5 +1,16 @@
 [
  {
+  "build": 225,
+  "date": "22.12.2026",
+  "title": "Text: Spiegeln für Stempel · in den Pfad einpassen",
+  "details": [
+   "Skizzentext, Abschnitt „Zeichen“: neuer Schalter „Spiegeln (für Stempel)“. Der ganze Schriftzug wird spiegelverkehrt gesetzt – für Stempel und Prägeformen.",
+   "Text am Pfad: neuer Schalter „In den Pfad einpassen“. Die Abstände werden so gestreckt, dass der Text vom Anfang bis zum Ende des Pfads reicht; bei einem Kreis verteilt er sich gleichmäßig rundum.",
+   "Mit „Kontur folgen“ zusammen werden beim Einpassen auch die Buchstaben selbst in die Länge gezogen.",
+   "Weitere Schriftschnitte (normal, kursiv, fett) stehen wie bisher in der Schriftauswahl unter den installierten Schriften."
+  ]
+ },
+ {
   "build": 224,
   "date": "22.12.2026",
   "title": "Box: Klappdeckel mit Scharnier, Schnappverschluss und Schlossöse · Schiebedeckel an der Seite · Text auf dem Schild",
@@ -210,18 +221,6 @@
    "Dazu das Gegenstück: ein Rahmen mit dem passenden Fenster. Das Info-Fenster nennt Fenstermaß und Wandstärke, falls du das Fenster in ein eigenes Teil schneiden willst.",
    "Info-Fenster: Dehnung beim Einrasten und Fügekraft – mit Warnung, wenn der Haken in PLA brechen würde.",
    "Schwalbenschwanz: Zinken und Nut mit einstellbarem Spiel und Flankenwinkel, zum Zusammenschieben großer Teile."
-  ]
- },
- {
-  "build": 205,
-  "date": "22.12.2026",
-  "title": "Neu: Lager-Generator – Rollenlager und Drehteller",
-  "details": [
-   "ERSTELLEN › Lager (oder in der Suche „Lager“ oder „Drehteller“).",
-   "Innenring, Außenring und Rollen werden in einem Stück gedruckt, mit Spiel dazwischen – ohne Stützen, ohne Zusammenbau. Nach dem Druck einmal kräftig drehen.",
-   "Einstellbar: Bohrung, Außen-Ø, Höhe, Wand der Ringe und Spiel. Die Zahl der Rollen ergibt sich von selbst.",
-   "Drehteller: dasselbe in groß, mit Schraublöchern in beiden Ringen und überstehendem Innenring für eine aufgeschraubte Platte.",
-   "Ansicht „Schnitt“ zeigt, wie die Rollen in den Rillen sitzen. Für wenig Last und Drehzahl gedacht – ein Stahl-Kugellager ersetzt es nicht."
   ]
  }
 ]

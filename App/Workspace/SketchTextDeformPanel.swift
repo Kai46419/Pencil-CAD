@@ -172,7 +172,11 @@ struct SketchTextPathSection: View {
             sketch.textDeformMode = sketch.textDeformMode == .path ? nil : .path
         }
         .hoverTip("Startgriff", "Zeigt den Griff am Textanfang: ziehen verschiebt den Text entlang der Kurve.")
-        CheckRow(title: "Kontur folgen", icon: "scribble.variable", isOn: binding(\.bends))
+        Group {
+            CheckRow(title: "Kontur folgen", icon: "scribble.variable", isOn: binding(\.bends))
+            // Build 225: Text über die ganze Länge des Pfads verteilen
+            CheckRow(title: "In den Pfad einpassen", icon: "arrow.left.and.right", isOn: binding(\.fits))
+        }
         CommandSegmentRow(title: "Position zum Bogen",
                           options: [CommandChoice(id: "on", title: "Auf"),
                                     CommandChoice(id: "above", title: "Über"),

@@ -167,7 +167,11 @@ struct SketchTextEditor: View {
             NumberField(title: "Zeichendrehung", value: style.charRotation, unit: "°", width: 64) { value in
                 setStyle { $0.charRotation = min(max(value, -180), 180) }
             }
-            Toggle("Großbuchstaben", isOn: styleToggle(\.allCaps))
+            Group {
+                Toggle("Großbuchstaben", isOn: styleToggle(\.allCaps))
+                // Build 225: spiegelverkehrt für Stempel und Prägeformen
+                Toggle("Spiegeln (für Stempel)", isOn: styleToggle(\.mirrored))
+            }
             Toggle("Überlappungen vereinen", isOn: styleToggle(\.unite))
             Text("Laufweite zieht alle Buchstaben auseinander (Prozent der Texthöhe, negativ = enger). „Vereinen“ macht aus ineinanderlaufenden Buchstaben einen gemeinsamen Umriss.")
                 .font(.footnote)
@@ -244,7 +248,11 @@ struct SketchTextCharacterFields: View {
             PaletteNumberRow(title: "Zeichendrehung", value: style.charRotation, unit: "°") { value in
                 setStyle { $0.charRotation = min(max(value, -180), 180) }
             }
-            CheckRow(title: "Großbuchstaben", icon: "textformat.size.larger", isOn: toggle(\.allCaps))
+            Group {
+                CheckRow(title: "Großbuchstaben", icon: "textformat.size.larger", isOn: toggle(\.allCaps))
+                CheckRow(title: "Spiegeln (für Stempel)", icon: "arrow.left.and.right.righttriangle.left.righttriangle.right",
+                         isOn: toggle(\.mirrored))
+            }
             CheckRow(title: "Überlappungen vereinen", icon: "square.on.square", isOn: toggle(\.unite))
             if !style.isDefault {
                 PrimaryWideButton(title: "Zeichen zurücksetzen", systemImage: "arrow.counterclockwise", isPrimary: false) {

@@ -82,6 +82,12 @@ struct SketchTextPath: Codable, Equatable {
     var reversed: Bool = false
     /// „Kontur folgen“: Buchstaben verbiegen sich mit der Kurve (sonst nur gedreht)
     var bends: Bool = false
+    /// Build 225: „Einpassen“ – der Text wird über die ganze Länge des Pfads verteilt; fehlt in älteren Projekten
+    var fit: Bool?
+    var fits: Bool {
+        get { fit == true }
+        set { fit = newValue ? true : nil }
+    }
 }
 
 /// Verformung eines Texts. Alle Maße in mm im System des Texts.
@@ -283,9 +289,14 @@ struct SketchTextDeformMap {
     /// jeder Punkt einzeln auf die Normale der Kurve gelegt.
     func alongPath(_ glyphs: [SketchTextGlyph], curve: SketchTextPathCurve, options: SketchTextPath,
                    piece: Double) -> [SketchLoop] {
-        let start: Double = pathStart(curve: curve, options: options)
+        let aligned: Double = pathStart(curve: curve, options: options)
         let top: Double = stretched.hi.y
         let left: Double = stretched.lo.x
+        // Build 225: Einpassen – Abstände so strecken, dass der Text vom Anfang bis zum Ende des Pfads reicht
+        let span: Double = stretched.size.x
+        let fitted: Bool = options.fits && span > 1e-9 && curve.length > 1e-9
+        let factor: Double = fitted ? curve.length / span : 1
+        let start: Double = fitted ? options.offset : aligned
         // Abstand eines Punkts von der Kurve (links = oberhalb in Laufrichtung)
         let normalOffset = { (y: Double) -> Double in
             let above: Double = y - baseline
@@ -296,7 +307,7 @@ struct SketchTextDeformMap {
             return glyphs.flatMap(\.loops).map { loop in
                 loop.subdivided(piece: piece, keepsLines: false) { p in
                     let q = shearedPoint(p)
-                    let at = curve.sample(start + (q.x - left))
+                    let at = curve.sample(start + (q.x - left) * factor)
                     return at.point + at.normal * normalOffset(q.y)
                 }
             }
@@ -305,7 +316,7 @@ struct SketchTextDeformMap {
         for glyph in glyphs {
             // Mitte des Zeichens auf dem Pfad, das Zeichen steht starr auf der Tangente
             let middle = shearedPoint(Point2(glyph.x + glyph.advance / 2, 0)).x
-            let at = curve.sample(start + (middle - left))
+            let at = curve.sample(start + (middle - left) * factor)
             for loop in glyph.loops {
                 result.append(loop.mapped { p in
                     let q = shearedPoint(p)

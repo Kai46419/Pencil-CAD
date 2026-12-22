@@ -318,9 +318,15 @@ struct SketchTextStyle: Codable, Equatable {
     var allCaps = false
     /// Überlappende Buchstaben zu einem Umriss vereinen (Illustrator „Pathfinder › Vereinen“)
     var unite = false
+    /// Build 225: spiegelverkehrt setzen (Stempel, Prägeformen); fehlt in älteren Projekten (= nicht gespiegelt)
+    var mirror: Bool?
+    var mirrored: Bool {
+        get { mirror == true }
+        set { mirror = newValue ? true : nil }
+    }
 
     var isDefault: Bool {
-        abs(tracking) < 1e-9 && abs(charRotation) < 1e-9 && !allCaps && !unite
+        abs(tracking) < 1e-9 && abs(charRotation) < 1e-9 && !allCaps && !unite && !mirrored
     }
 }
 
@@ -508,6 +514,10 @@ struct SketchText: Codable {
         case .right: -width
         }
 
+        // Build 225: Spiegeln – der ganze Schriftzug wird um seine Mitte gewendet (Reihenfolge und Buchstaben)
+        let flips: Bool = style.mirrored
+        let middleX: Double = shift + width / 2
+
         var result: [SketchTextGlyph] = []
         let runs = (CTLineGetGlyphRuns(line) as? [CTRun]) ?? []
         for run in runs {
@@ -533,14 +543,17 @@ struct SketchText: Codable {
                         px = pivotX + dx * turnCos - dy * turnSin
                         py = pivotY + dx * turnSin + dy * turnCos
                     }
-                    let x: Double = scale * (px + Double(origin.x) + shift)
+                    let along: Double = px + Double(origin.x) + shift
+                    let x: Double = scale * (flips ? 2 * middleX - along : along)
                     let y: Double = scale * (py + Double(origin.y))
                     return Point2(x, y)
                 }
                 let loops = Self.loops(of: path, map: map)
                 guard !loops.isEmpty else { continue }
-                let start: Double = scale * (Double(origin.x) + shift)
-                result.append(SketchTextGlyph(loops: loops, x: start, advance: scale * Double(advances[index].width)))
+                let step: Double = Double(advances[index].width)
+                let plain: Double = Double(origin.x) + shift
+                let start: Double = scale * (flips ? 2 * middleX - plain - step : plain)
+                result.append(SketchTextGlyph(loops: loops, x: start, advance: scale * step))
             }
         }
         return result

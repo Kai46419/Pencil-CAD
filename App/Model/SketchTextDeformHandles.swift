@@ -127,7 +127,7 @@ enum SketchTextGlyphCache {
 
     static func glyphs(for text: SketchText) -> [SketchTextGlyph] {
         let style = text.style ?? SketchTextStyle()
-        let styleKey = "\(style.tracking)|\(style.charRotation)|\(style.allCaps)"
+        let styleKey = "\(style.tracking)|\(style.charRotation)|\(style.allCaps)|\(style.mirrored)"
         let newKey = "\(text.string)|\(text.height)|\(text.fontName)|\(text.alignment.rawValue)|\(styleKey)"
         if newKey != key {
             cached = SketchText.localGlyphs(string: text.string, height: text.height, fontName: text.fontName,
