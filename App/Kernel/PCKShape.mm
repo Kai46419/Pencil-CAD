@@ -73,6 +73,7 @@
 #include <Geom_Ellipse.hxx>
 #include <Geom_TrimmedCurve.hxx>
 #include <Geom_Surface.hxx>
+#include <ShapeAnalysis.hxx>
 #include <ShapeAnalysis_Surface.hxx>
 #include <ShapeFix_Face.hxx>
 #include <ShapeFix_ShapeTolerance.hxx>
@@ -659,9 +660,24 @@ static TopoDS_Face faceFromWires(NSArray<NSArray<NSNumber *> *> *wires) {
     if (outer.IsNull()) return TopoDS_Face();
     BRepBuilderAPI_MakeFace face(outer, Standard_True);
     if (!face.IsDone()) return TopoDS_Face();
+    // Build 210 (Kai: im Mustergenerator standen die Waben als Körper da, das Gitter fehlte): ein Loch muss
+    // gegenläufig zur Außenkontur umlaufen. Läuft es gleichsinnig, zählt der Kernel es als zusätzliches Material
+    // – ShapeFix_Face korrigiert das bei vielen Löchern nicht. Deshalb hier jedes Loch prüfen und nötigenfalls
+    // umdrehen: als eigene Fläche auf derselben Ebene wäre ein gleichsinniges Loch eine Außenkontur.
+    const TopoDS_Face base = face.Face();
+    const Handle(Geom_Surface) surface = BRep_Tool::Surface(base);
     for (NSUInteger k = 1; k < wires.count; ++k) {
-        const TopoDS_Wire hole = wireFromCode(toVector(wires[k]));
-        if (!hole.IsNull()) face.Add(hole);
+        TopoDS_Wire hole = wireFromCode(toVector(wires[k]));
+        if (hole.IsNull()) continue;
+        if (!surface.IsNull()) {
+            BRepBuilderAPI_MakeFace probe(surface, hole, Standard_False);
+            if (probe.IsDone()) {
+                TopoDS_Face inner = probe.Face();
+                inner.Orientation(base.Orientation());
+                if (ShapeAnalysis::IsOuterBound(inner)) hole.Reverse();
+            }
+        }
+        face.Add(hole);
     }
     // Umlaufrichtung der Löcher passend zur Außenkontur
     ShapeFix_Face fix(face.Face());

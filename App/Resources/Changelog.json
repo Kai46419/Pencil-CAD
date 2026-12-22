@@ -1,5 +1,16 @@
 [
  {
+  "build": 210,
+  "date": "22.12.2026",
+  "title": "Behoben: Muster waren umgekehrt – jetzt entsteht ein Gitter",
+  "details": [
+   "Fehler behoben: Im Mustergenerator standen die Waben als Körper da und das Gitter dazwischen fehlte. Jetzt bleiben die Stege stehen und die Öffnungen sind offen.",
+   "Derselbe Fehler steckte in allen Bauteilen mit Löchern im Profil: Lüftungsgitter, Schild (Befestigungslöcher, ausgeschnittene Schrift), Spiralfeder mit Bohrung, Endringe der Schraubenfeder, Gegenstück des Schnapphakens. Die Ursache lag im Kernel und ist für alle zugleich behoben.",
+   "Obere Leiste: ANORDNEN und EINFÜGEN brechen nicht mehr in zwei Zeilen um.",
+   "Aus Build 209: Im Menü ERSTELLEN liegen die Generatoren hinter einer Zeile zum Aufklappen."
+  ]
+ },
+ {
   "build": 209,
   "date": "22.12.2026",
   "title": "Generatoren im Menü ERSTELLEN zum Aufklappen",
@@ -234,17 +245,6 @@
    "Anzeige: Deckel daneben, über der Box oder aufgesetzt. Die Schnittansicht schneidet jetzt wirklich: ebene Schnittflächen wie bei einem Vollkörper, der Deckel in eigener Farbe.",
    "Testdruck: nur der obere Rand mit Deckel, um die Passung zu prüfen. Eigene Vorlagen lassen sich speichern.",
    "Dies ist der erste von vierzehn Generatoren; die nächsten folgen einzeln."
-  ]
- },
- {
-  "build": 190,
-  "date": "21.12.2026",
-  "title": "Verschlussgenerator: Vorlagen, Deckel aufgesetzt, Schnittansicht",
-  "details": [
-   "Vorlagen: oben im Eigenschaften-Fenster lassen sich die aktuellen Maße samt Verschluss, Gewinde und Spiel speichern und später wieder laden.",
-   "Deckel zeigen › Aufgesetzt: der Deckel sitzt zugedreht auf dem Rohr (Schraubdeckel mit ineinandergreifenden Gängen, Bajonett in der Endlage).",
-   "Ansicht › Schnitt: schneidet Rohr und Deckel längs auf – nur in der Anzeige, die Körper bleiben ganz. Zusammen mit „Aufgesetzt“ sieht man, wie der Verschluss innen sitzt.",
-   "Zum Drucken weiter „Daneben“ wählen."
   ]
  }
 ]

@@ -2229,6 +2229,9 @@ extension ToolRail {
                     Text(title)
                         .font(.system(size: 12, weight: .bold))
                         .tracking(0.5)
+                        // Build 210: lange Namen (ANORDNEN, EINFÜGEN) nicht mehr umbrechen, sondern leicht verkleinern
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                     Image(systemName: openTopMenu == title ? "chevron.up" : "chevron.down")
                         .font(.system(size: 8, weight: .bold))
                 }
