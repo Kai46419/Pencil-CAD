@@ -12,6 +12,8 @@ private struct Uniforms {
     var clipPlane: SIMD4<Float> = .zero
     /// xyz = Kameraposition, w = Anteil, um den Überlagerungen (Kanten, Skizzen) zur Kamera rücken
     var eye: SIMD4<Float> = .zero
+    /// Build 211: xyz = Blickrichtung, w = 1 bei Parallelprojektion (Schnittfläche in der Schnittansicht)
+    var view: SIMD4<Float> = .zero
 }
 
 enum DisplayMode: String, CaseIterable, Identifiable {
@@ -610,7 +612,8 @@ final class Renderer: NSObject, MTKViewDelegate {
             lightDirection: simd_normalize(toEye + SIMD3(0.3, 0.2, 0.6)),
             baseColor: SIMD3(0.55, 0.62, 0.72),
             clipPlane: clipPlane,
-            eye: SIMD4<Float>(camera.position, 0.0015)
+            eye: SIMD4<Float>(camera.position, 0.0015),
+            view: SIMD4<Float>(camera.forward, camera.isOrthographic ? 1 : 0)
         )
 
         func setUniforms(_ u: inout Uniforms) {

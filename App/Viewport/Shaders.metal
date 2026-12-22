@@ -16,6 +16,8 @@ struct Uniforms {
     float4 clipPlane;
     /// xyz = Kameraposition, w = Anteil, um den Überlagerungen zur Kamera gezogen werden
     float4 eye;
+    /// Build 211: xyz = Blickrichtung der Kamera, w = 1 bei Parallelprojektion (für die Schnittfläche)
+    float4 view;
 };
 
 struct VertexOut {
@@ -284,20 +286,44 @@ static float3 shadeSurface(VertexOut in, constant Uniforms &uniforms, Surface s,
     return color;
 }
 
+/// Farbe und Tiefe eines Bildpunkts der Körper (die Schnittfläche setzt ihre Tiefe selbst)
+struct SolidOut {
+    float4 color [[color(0)]];
+    float depth [[depth(any)]];
+};
+
 /// Schattierte Körper in Vertexfarbe (mit Oberfläche, siehe decodeSurface).
-fragment float4 fragment_main(VertexOut in [[stage_in]],
-                              constant Uniforms &uniforms [[buffer(1)]],
-                              bool frontFacing [[front_facing]]) {
+fragment SolidOut fragment_main(VertexOut in [[stage_in]],
+                                constant Uniforms &uniforms [[buffer(1)]],
+                                bool frontFacing [[front_facing]]) {
     // Bildpunktgröße vor allen Verzweigungen (Ableitungen brauchen einheitlichen Kontrollfluss)
     float footprint = length(fwidth(in.world));
     if (clipped(in, uniforms)) discard_fragment();
     Surface s = decodeSurface(in.color);
     // Glas zeichnet fragment_glass in einem zweiten, durchsichtigen Durchgang
     if (s.transparent > 0.5f) discard_fragment();
-    // Schnittansicht: Innenseiten wirken als Schnittfläche (flach, abgedunkelt)
+    SolidOut result;
+    result.depth = in.position.z;
+    // Build 211 (Kai: „Schnittansicht als vollen Volumenkörper mit derselben Farbe, wie das Objekt ist“): wo man
+    // durch den Schnitt auf eine Innenseite blickt, liegt in Wahrheit die Schnittfläche davor. Der Bildpunkt
+    // bekommt deshalb die Farbe des Körpers, gleichmäßig wie eine ebene Fläche beleuchtet, und die Tiefe der
+    // Schnittebene – so verdeckt die Schnittfläche alles dahinter (auch Kanten), der Körper wirkt massiv.
     float3 n = uniforms.clipPlane.xyz;
-    if (dot(n, n) > 0.0 && !frontFacing) return float4(s.albedo * 0.55 + float3(0.25, 0.12, 0.02), 1.0);
-    return float4(shadeSurface(in, uniforms, s, footprint), 1.0);
+    if (dot(n, n) > 0.0 && !frontFacing) {
+        float3 ray = uniforms.view.w > 0.5f ? uniforms.view.xyz : normalize(in.world - uniforms.eye.xyz);
+        float along = dot(n, ray);
+        float back = abs(along) > 1e-5f ? (uniforms.clipPlane.w - dot(n, in.world)) / along : 1.0f;
+        // Nur wenn die Schnittebene zwischen Auge und Innenseite liegt (sonst offene Fläche von hinten)
+        if (back <= 0.0f) {
+            float4 onPlane = uniforms.viewProjection * float4(in.world + ray * back, 1.0f);
+            result.depth = saturate(onPlane.z / onPlane.w);
+            float light = 0.74f + 0.26f * abs(dot(normalize(n), normalize(uniforms.lightDirection)));
+            result.color = float4(s.albedo * light, 1.0f);
+            return result;
+        }
+    }
+    result.color = float4(shadeSurface(in, uniforms, s, footprint), 1.0);
+    return result;
 }
 
 /// Glas und klare Kunststoffe (zweiter Durchgang mit Mischung, ohne Tiefe zu schreiben): getönt durchsichtig,

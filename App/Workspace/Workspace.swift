@@ -1880,7 +1880,11 @@ final class Workspace: ObservableObject {
 
     /// Werkzeuge, in denen ein Rahmen Körper wählt.
     var acceptsBoxSelection: Bool {
-        !sketch.isActive && (tool == .select || tool.collectsBodies)
+        // Build 211 (Kai: „ziehe mit dem Stift neben dem Generator ein Feld auf, verschwinden die Bauteile“): solange
+        // ein Generator offen ist, wählt ein Rahmen nichts – er verwarf sonst die Vorschau (leerer Rahmen) oder
+        // übernahm sie ungefragt (Rahmen über einem Körper). Ziehen dreht dann die Ansicht.
+        if let running = command, running.id.isGenerator || running.id == .closure { return false }
+        return !sketch.isActive && (tool == .select || tool.collectsBodies)
     }
 
     /// Ergebnis eines Auswahlrahmens.

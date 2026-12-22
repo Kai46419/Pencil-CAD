@@ -1,5 +1,16 @@
 [
  {
+  "build": 211,
+  "date": "22.12.2026",
+  "title": "Schnittansicht zeigt volle Körper · Generator-Vorschau verschwindet nicht mehr",
+  "details": [
+   "Fehler behoben: Zog man bei offenem Generator mit dem Stift einen Rahmen auf, verschwand die Vorschau und OK wurde grau. Jetzt wählt ein Rahmen bei offenem Generator nichts mehr; Ziehen dreht die Ansicht.",
+   "Die Schnittansicht (rechts, Symbol mit dem Kreuz) zeigt die Schnittfläche jetzt geschlossen in der Farbe des Körpers. Man blickt nicht mehr in hohle Hüllen.",
+   "Kanten, die hinter der Schnittfläche liegen, sind verdeckt.",
+   "Gilt auch für den Schnitt an der Skizzenebene."
+  ]
+ },
+ {
   "build": 210,
   "date": "22.12.2026",
   "title": "Behoben: Muster waren umgekehrt – jetzt entsteht ein Gitter",
@@ -231,20 +242,6 @@
    "Bis zu vier Fächer nebeneinander, auf Wunsch eine lose Einlage für den Boden (zweite Farbe).",
    "Anzeige: Schild und Einlage daneben oder eingesetzt, ein zweiter Kasten als Stapel-Vorschau, Schnittansicht durch das Seitenprofil.",
    "Alles druckt ohne Stützen. Das Reliefmuster an den Seiten folgt mit dem Mustergenerator."
-  ]
- },
- {
-  "build": 191,
-  "date": "21.12.2026",
-  "title": "Neu: Boxen-Generator – Box mit Fächern und Deckel",
-  "details": [
-   "ERSTELLEN › Box (oder in der Suche „Box“): Länge, Breite, Höhe, Wand, Boden und Eckenradius eingeben. Die Maße gelten wahlweise außen oder innen.",
-   "Fächer: bis 10 × 10, Trennwände in voller oder halber Höhe.",
-   "Drei Deckel: Stülpdeckel (greift außen über den Rand), Einlegedeckel (bündig, mit Rand nach innen) und Schiebedeckel (läuft in einer 45°-Nut, druckt ohne Stützen). Griffmulde wählbar.",
-   "Info-Fenster links: Innenmaße, Fachgröße, Inhalt gesamt und je Fach, Deckelmaße, Material und Gewicht.",
-   "Anzeige: Deckel daneben, über der Box oder aufgesetzt. Die Schnittansicht schneidet jetzt wirklich: ebene Schnittflächen wie bei einem Vollkörper, der Deckel in eigener Farbe.",
-   "Testdruck: nur der obere Rand mit Deckel, um die Passung zu prüfen. Eigene Vorlagen lassen sich speichern.",
-   "Dies ist der erste von vierzehn Generatoren; die nächsten folgen einzeln."
   ]
  }
 ]
