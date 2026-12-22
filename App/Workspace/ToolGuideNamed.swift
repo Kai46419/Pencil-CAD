@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genSnapFit":
+            return n("genSnapFit", "Art wählen: Schnapphaken oder Schwalbenschwanz", "Maße eingeben – links steht, wie stark der Haken gedehnt wird",
+                     "OK – Teil und Gegenstück liegen druckfertig nebeneinander")
         case "genBearing":
             return n("genBearing", "Art wählen: Rollenlager oder Drehteller", "Bohrung, Außen-Ø, Höhe und Spiel eingeben",
                      "OK – drei Körper, die zusammen gedruckt werden")
@@ -1571,6 +1574,27 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genSnapFit":
+            // Build 206: Haken steht auf dem Sockel, die Wand kommt von oben, der Haken federt zurück und rastet ein
+            let appear = e(0.04, 0.14) * f
+            let down = e(0.24, 0.6)
+            let o = V(22, 24, 0)
+            // Auslenkung: am größten, während die Nase durch das Fenster geht
+            let bend: Double = sin(min(max((down - 0.25) / 0.6, 0), 1) * Double.pi) * 3
+            box(V(o.x - 8, o.y - 4, 0), V(34, 12, 3), top: Color.secondary.opacity(0.08), opacity: appear)
+            let foot = V(o.x, o.y, 3)
+            let tipX: Double = o.x - bend
+            let beam: [V] = [foot, V(tipX, o.y, 27), V(tipX + 4, o.y, 27), V(tipX + 4, o.y, 29), V(tipX + 1, o.y, 34),
+                             V(tipX - 2, o.y, 34), V(o.x - 3, o.y, 3)]
+            path3(beam, closed: true, color: blue, width: 2, opacity: appear)
+            // Wand mit Fenster, im Schnitt: zwei Blöcke links und rechts vom Haken
+            let wallZ: Double = 44 - 37 * down
+            let wall: [V] = [V(o.x + 1.2, o.y, wallZ), V(o.x + 14, o.y, wallZ), V(o.x + 14, o.y, wallZ + 20), V(o.x + 1.2, o.y, wallZ + 20)]
+            let other: [V] = [V(o.x - 16, o.y, wallZ), V(o.x - 6.5, o.y, wallZ), V(o.x - 6.5, o.y, wallZ + 20), V(o.x - 16, o.y, wallZ + 20)]
+            path3(wall, closed: true, color: line, width: 1.4, opacity: e(0.16, 0.24) * f)
+            path3(other, closed: true, color: line, width: 1.4, opacity: e(0.16, 0.24) * f)
+            pill("federt zurück …", at: sp(0.5, 0.1), opacity: e(0.3, 0.36) * (1 - e(0.58, 0.64)) * f)
+            pill("… und rastet ein", at: sp(0.5, 0.1), opacity: e(0.66, 0.72) * (1 - e(0.9, 0.96)) * f)
         case "genBearing":
             // Build 205: zwei Ringe erscheinen, die Rollen dazwischen, dann dreht sich der Innenring
             let appear = e(0.04, 0.16) * f

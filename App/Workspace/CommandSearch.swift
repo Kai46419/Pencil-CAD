@@ -259,6 +259,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genBearing)
             },
+            CommandItem(id: "genSnapFit", title: "Schnapphaken", subtitle: "Verbindungen ohne Schrauben: Schnapphaken mit Gegenstück, Schwalbenschwanz",
+                        systemImage: "arrow.turn.right.down",
+                        keywords: "schnapphaken schnappverbindung rastnase rasthaken clip steckverbindung schwalbenschwanz zinken nut verbindung snap fit dovetail generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genSnapFit)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

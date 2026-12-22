@@ -81,6 +81,8 @@ enum ModelCommandID: String, CaseIterable {
     case genSpring
     // Build 205: Lager (BearingGenCommand.swift)
     case genBearing
+    // Build 206: Schnapphaken (SnapFitGenCommand.swift)
+    case genSnapFit
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList

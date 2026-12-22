@@ -191,6 +191,9 @@ enum ModelRibbon {
             // Build 205: Lager
             list.append(command(.genBearing, "Lager", "Rollenlager und Drehteller, fertig montiert",
                                 "smallcircle.filled.circle", heading: "GENERATOREN", featured: true, ws))
+            // Build 206: Schnapphaken
+            list.append(command(.genSnapFit, "Schnapphaken", "Schnapphaken und Schwalbenschwanz",
+                                "arrow.turn.right.down", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

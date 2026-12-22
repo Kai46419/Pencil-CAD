@@ -23,6 +23,7 @@ extension ModelCommands {
         register(VentGenCommand.self)
         register(SpringGenCommand.self)
         register(BearingGenCommand.self)
+        register(SnapFitGenCommand.self)
         register(BoxCommand.self)
         register(CylinderCommand.self)
         register(SphereCommand.self)

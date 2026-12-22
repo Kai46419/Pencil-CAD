@@ -1,5 +1,17 @@
 [
  {
+  "build": 206,
+  "date": "22.12.2026",
+  "title": "Neu: Schnapphaken und Schwalbenschwanz",
+  "details": [
+   "ERSTELLEN › Schnapphaken (oder in der Suche „Schnapp“ oder „Schwalbenschwanz“).",
+   "Schnapphaken: federnder Balken mit Nase auf einem Sockel. Länge, Dicke, Breite, Nase und Verjüngung einstellbar; Rastkante lösbar (45°) oder fest (90°).",
+   "Dazu das Gegenstück: ein Rahmen mit dem passenden Fenster. Das Info-Fenster nennt Fenstermaß und Wandstärke, falls du das Fenster in ein eigenes Teil schneiden willst.",
+   "Info-Fenster: Dehnung beim Einrasten und Fügekraft – mit Warnung, wenn der Haken in PLA brechen würde.",
+   "Schwalbenschwanz: Zinken und Nut mit einstellbarem Spiel und Flankenwinkel, zum Zusammenschieben großer Teile."
+  ]
+ },
+ {
   "build": 205,
   "date": "22.12.2026",
   "title": "Neu: Lager-Generator – Rollenlager und Drehteller",
@@ -228,20 +240,6 @@
    "Schnappdeckel: wie der Steckdeckel, dazu eine Wulst am Rohr und eine Rille im Deckel.",
    "Griff (Rändel, Griffmulden) gibt es jetzt auch am Bajonett-Deckel.",
    "Wie stark Rastung und Schnappen sind, hängt vom Drucker ab – das Spiel lässt sich in vier Stufen wählen."
-  ]
- },
- {
-  "build": 186,
-  "date": "21.12.2026",
-  "title": "Neu: Verschlussgenerator – Rohr mit passendem Deckel aus wenigen Maßen",
-  "details": [
-   "ERSTELLEN › Verschluss (oder in der Suche „Verschluss“): Innen-Ø, Außen-Ø und Länge eingeben, Boden geschlossen oder offen.",
-   "Drei Verschlüsse: Schraubdeckel, Steckdeckel und Stopfen (Stopfen wahlweise mit Nut für einen Dichtring).",
-   "Schraubdeckel mit fünf Gewinden: Druck 45° und Säge 45° (drucken ohne Stützen), Metrisch 60°, Trapez 30° und Rund; Steigung und 1–4 Gänge wählbar. Bei Gewinden, die schlecht drucken, steht ein Hinweis.",
-   "Griff am Schraubdeckel: glatt, Rändel oder Griffmulden. Spiel für den Druck 0,2 bis 0,5 mm.",
-   "Die Vorschau ist das echte Modell in der 3D-Ansicht. Darunter stehen Wand, Deckel-Ø, Inhalt in ml, Material in cm³ und das Gewicht in PLA.",
-   "OK legt Rohr und Deckel als zwei Körper an – der Deckel druckfertig daneben oder zur Ansicht über dem Rohr.",
-   "Bajonett und Schnappdeckel folgen in einem nächsten Build."
   ]
  }
 ]
