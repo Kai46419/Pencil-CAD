@@ -23,6 +23,7 @@ enum BinKey {
     static let liner = "liner"
     static let parts = "parts"
     static let stack = "stack"
+    static let texture = "texture"
 }
 
 enum BinGenCommand: ModelCommandDriver {
@@ -40,7 +41,7 @@ enum BinGenCommand: ModelCommandDriver {
         storageKey: "bin.presets",
         valueKeys: [BinKey.width, BinKey.depth, BinKey.height, BinKey.wall, BinKey.floor, BinKey.radius, BinKey.lip,
                     BinKey.slope, BinKey.cells],
-        choiceKeys: [BinKey.clearance],
+        choiceKeys: [BinKey.clearance, BinKey.texture],
         flagKeys: [BinKey.tabs, BinKey.label, BinKey.liner])
 
     static func make(_ ws: Workspace) -> ModelCommand {
@@ -58,6 +59,7 @@ enum BinGenCommand: ModelCommandDriver {
         cmd.choices[BinKey.parts] = "beside"
         cmd.choices[GeneratorKey.view] = "full"
         cmd.flags[BinKey.tabs] = true
+        cmd.choices[BinKey.texture] = BinTexture.plain.rawValue
         cmd.flags[BinKey.label] = true
         cmd.flags[BinKey.liner] = false
         cmd.flags[BinKey.stack] = false
@@ -81,6 +83,7 @@ enum BinGenCommand: ModelCommandDriver {
         spec.slope = cmd.number(BinKey.slope, default: 55)
         spec.cells = min(max(Int(cmd.number(BinKey.cells, default: 1).rounded()), 1), 4)
         spec.tabs = cmd.isOn(BinKey.tabs, default: true)
+        spec.texture = BinTexture(rawValue: cmd.option(BinKey.texture, default: "")) ?? .plain
         spec.clearance = Double(cmd.option(BinKey.clearance, default: "0.3")) ?? 0.3
         spec.label = cmd.isOn(BinKey.label, default: true)
         spec.liner = cmd.isOn(BinKey.liner, default: false)
@@ -242,6 +245,7 @@ private struct BinRows: View {
     private static let clearances = [("0.2", "0,2"), ("0.3", "0,3"), ("0.4", "0,4"), ("0.5", "0,5")]
         .map { CommandChoice(id: $0.0, title: $0.1) }
     private static let places = [CommandChoice(id: "beside", title: "Daneben"), CommandChoice(id: "seated", title: "Eingesetzt")]
+    private static let textures = BinTexture.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
 
     private var hasTabs: Bool { cmd.isOn(Key.tabs, default: true) }
     private var hasParts: Bool { cmd.isOn(Key.label, default: true) || cmd.isOn(Key.liner, default: false) }
@@ -252,6 +256,10 @@ private struct BinRows: View {
             PaletteSection("Kasten", collapsible: false) { box }
             PaletteSection("Öffnung und Fächer", collapsible: false) { opening }
             PaletteSection("Stapeln und Schild", collapsible: false) { extras }
+            PaletteSection("Wände außen", collapsible: false) {
+                CommandOptionRow(title: "Struktur", cmd: cmd, key: BinKey.texture, options: Self.textures,
+                                 fallback: BinTexture.plain.rawValue, workspace: ws)
+            }
             PaletteSection("Anzeige", collapsible: false) { display }
             if hasParts, cmd.option(Key.parts, default: "beside") == "seated" {
                 PaletteHint(text: "Zum Drucken „Daneben“ wählen: dort liegen Schild und Einlage flach auf dem Druckbett.")

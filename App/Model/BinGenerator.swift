@@ -12,8 +12,23 @@ import simd
 // Lage: Tiefe entlang X (vorn = −X), Breite entlang Y, damit die Schnittansicht (Ebene quer zu Y) das Seitenprofil
 // zeigt. origin = Mitte der Grundfläche. Alle Maße in mm.
 
+/// Build 219 (Kai: „Seitenwandgeneratoren … geriffelt, zum Beispiel geraut“): Struktur außen auf Seiten- und Rückwand
+enum BinTexture: String, CaseIterable, Identifiable {
+    case plain = "Glatt"
+    case ribs = "Rillen senkrecht"
+    case bands = "Rillen quer"
+    case waffle = "Waffel"
+
+    var id: Self { self }
+}
+
 /// Maße und Wahl des Stapelkasten-Generators
 struct BinSpec: Equatable {
+    /// Struktur der Außenwände
+    var texture: BinTexture = .plain
+    /// Rillen: Abstand von Rille zu Rille und Tiefe (die Wand behält mindestens 1,4 mm)
+    static let groovePitch: Double = 3
+    var grooveDepth: Double { min(0.6, wall - 1.4) }
     var width: Double = 100
     var depth: Double = 160
     var height: Double = 75
@@ -198,6 +213,67 @@ enum BinProfile {
 }
 
 extension ModelStore {
+    /// Build 219: Rillen außen in Seitenwänden und Rückwand. Je Wand und Richtung EIN Werkzeug: ein Sägezahnprofil,
+    /// das zur Hälfte in der Wand steckt – senkrechte Rillen entlang Z gezogen, Querrillen entlang der Wand. Die
+    /// Flanken sind flacher als 45°, Querrillen drucken deshalb ohne Stützen. Unten bleiben 6 mm frei (Kerben zum
+    /// Stapeln), oben 4 mm, an den Ecken der Radius plus 2 mm.
+    private func binTextureTools(_ spec: BinSpec, origin: SIMD3<Double>) -> [PCKShape] {
+        let pitch: Double = BinSpec.groovePitch
+        let deep: Double = spec.grooveDepth
+        let low: Double = 6
+        let high: Double = spec.height - 4
+        let inset: Double = spec.radius + 2
+        guard high - low >= 2 * pitch else { return [] }
+        var tools: [PCKShape] = []
+        func number(_ value: Double) -> NSNumber { NSNumber(value: value) }
+        // Sägezahn: along läuft von from bis to, out ist der Abstand von der Wandfläche nach außen (+) bzw. innen (−)
+        func teeth(from: Double, to: Double) -> [SIMD2<Double>] {
+            let count: Int = Int(((to - from) / pitch).rounded(.down))
+            guard count >= 1 else { return [] }
+            let start: Double = (from + to) / 2 - Double(count) * pitch / 2
+            var points: [SIMD2<Double>] = [SIMD2<Double>(start, deep + 1), SIMD2<Double>(start, deep)]
+            for index in 0..<count {
+                points.append(SIMD2<Double>(start + (Double(index) + 0.5) * pitch, -deep))
+                points.append(SIMD2<Double>(start + Double(index + 1) * pitch, deep))
+            }
+            points.append(SIMD2<Double>(start + Double(count) * pitch, deep + 1))
+            return points
+        }
+        // Wände: Punkt aus (Lage entlang der Wand, Abstand nach außen, Höhe) und die Richtung entlang der Wand
+        let half: Double = spec.width / 2
+        let sides: [(from: Double, to: Double, place: (Double, Double, Double) -> SIMD3<Double>, along: SIMD3<Double>)] = [
+            (spec.front + inset, spec.back - inset, { a, out, z in SIMD3<Double>(a, half + out, z) }, SIMD3<Double>(1, 0, 0)),
+            (spec.front + inset, spec.back - inset, { a, out, z in SIMD3<Double>(a, -half - out, z) }, SIMD3<Double>(1, 0, 0)),
+            (-half + inset, half - inset, { a, out, z in SIMD3<Double>(spec.back + out, a, z) }, SIMD3<Double>(0, 1, 0))
+        ]
+        for side in sides {
+            guard side.to - side.from >= 2 * pitch else { continue }
+            if spec.texture == .ribs || spec.texture == .waffle {
+                // Profil im Grundriss, gezogen nach oben
+                var code: [NSNumber] = []
+                for point in teeth(from: side.from, to: side.to) {
+                    let world: SIMD3<Double> = origin + side.place(point.x, point.y, low)
+                    code += [number(world.x), number(world.y), number(world.z)]
+                }
+                if code.count >= 9, let tool = PCKShape.prism(pointsXYZ: code, direction: SIMD3<Double>(0, 0, high - low)) {
+                    tools.append(tool)
+                }
+            }
+            if spec.texture == .bands || spec.texture == .waffle {
+                // Profil im Aufriss (Höhe gegen Abstand), gezogen entlang der Wand
+                var code: [NSNumber] = []
+                for point in teeth(from: low, to: high) {
+                    let world: SIMD3<Double> = origin + side.place(side.from, point.y, point.x)
+                    code += [number(world.x), number(world.y), number(world.z)]
+                }
+                if code.count >= 9, let tool = PCKShape.prism(pointsXYZ: code, direction: side.along * (side.to - side.from)) {
+                    tools.append(tool)
+                }
+            }
+        }
+        return tools
+    }
+
     /// Quader zwischen zwei Ecken
     private func binBlock(from low: SIMD3<Double>, to high: SIMD3<Double>) -> PCKShape? {
         let size: SIMD3<Double> = high - low
@@ -272,6 +348,10 @@ extension ModelStore {
                                          radius: spec.radius, bump: spec.holder, bumpWidth: spec.holderWidth)
         guard let block = PCKShape.prism(profileWires: [outline], direction: up * top) else { return (nil, failed) }
         var tools: [PCKShape] = []
+        // Struktur der Außenwände: gezackte Werkzeuge, die mit in den einen Schnitt gehen
+        if spec.texture != .plain, spec.grooveDepth >= 0.3 {
+            tools += binTextureTools(spec, origin: origin)
+        }
 
         // Fächer nebeneinander, bis über die Oberkante
         let cellX: Double = spec.innerLength
