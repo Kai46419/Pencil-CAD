@@ -27,6 +27,9 @@ enum BoxKey {
     static let grip = "grip"
     static let gripHole = "gripHole"
     static let snap = "snap"
+    static let wallPattern = "wallPattern"
+    static let wallOpening = "wallOpening"
+    static let wallWeb = "wallWeb"
     static let test = "test"
 }
 
@@ -44,8 +47,9 @@ enum BoxGenCommand: ModelCommandDriver {
     static let presets = GeneratorPresetStore(
         storageKey: "box.presets",
         valueKeys: [BoxKey.length, BoxKey.width, BoxKey.height, BoxKey.wall, BoxKey.floor, BoxKey.radius, BoxKey.columns,
-                    BoxKey.rows, BoxKey.lidHeight, BoxKey.gripHole],
-        choiceKeys: [BoxKey.mode, BoxKey.dividers, BoxKey.lid, BoxKey.clearance, BoxKey.rail, BoxKey.grip],
+                    BoxKey.rows, BoxKey.lidHeight, BoxKey.gripHole, BoxKey.wallOpening, BoxKey.wallWeb],
+        choiceKeys: [BoxKey.mode, BoxKey.dividers, BoxKey.lid, BoxKey.clearance, BoxKey.rail, BoxKey.grip,
+                     BoxKey.wallPattern],
         flagKeys: [BoxKey.notch, BoxKey.snap])
 
     static func make(_ ws: Workspace) -> ModelCommand {
@@ -70,6 +74,9 @@ enum BoxGenCommand: ModelCommandDriver {
         cmd.choices[BoxKey.grip] = BoxGrip.notch.rawValue
         cmd.putNumber(BoxKey.gripHole, 18)
         cmd.flags[BoxKey.snap] = true
+        cmd.choices[BoxKey.wallPattern] = BoxWall.plain.rawValue
+        cmd.putNumber(BoxKey.wallOpening, 8)
+        cmd.putNumber(BoxKey.wallWeb, 2)
         GeneratorPlacement.remember(cmd, ws)
         cmd.autoOperation = false
         ws.model.resetSelection()
@@ -98,6 +105,9 @@ enum BoxGenCommand: ModelCommandDriver {
         spec.grip = BoxGrip(rawValue: cmd.option(BoxKey.grip, default: "")) ?? .notch
         spec.gripHole = cmd.number(BoxKey.gripHole, default: 18)
         spec.snap = cmd.isOn(BoxKey.snap, default: true)
+        spec.wallPattern = BoxWall(rawValue: cmd.option(BoxKey.wallPattern, default: "")) ?? .plain
+        spec.wallOpening = cmd.number(BoxKey.wallOpening, default: 8)
+        spec.wallWeb = cmd.number(BoxKey.wallWeb, default: 2)
         spec.testPrint = cmd.isOn(BoxKey.test, default: false)
         // Testdruck: nur Rand und Deckel, ohne Fächer
         if spec.testPrint {
@@ -259,6 +269,7 @@ private struct BoxRows: View {
     private static let modes = [CommandChoice(id: "outer", title: "Außenmaße"), CommandChoice(id: "inner", title: "Innenmaße")]
     private static let lids = BoxLid.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let dividers = BoxDividers.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let walls = BoxWall.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let rails = BoxRail.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let grips = BoxGrip.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let clearances = [("0.2", "0,2"), ("0.3", "0,3"), ("0.4", "0,4"), ("0.5", "0,5")]
@@ -280,6 +291,7 @@ private struct BoxRows: View {
             PaletteSection("Box", collapsible: false) { box }
             PaletteSection("Fächer", collapsible: false) { cells }
             PaletteSection("Deckel", collapsible: false) { lidRows }
+            PaletteSection("Wände", collapsible: false) { wallRows }
             PaletteSection("Anzeige", collapsible: false) { display }
             if cmd.isOn(Key.test, default: false) {
                 PaletteHint(text: "Es entsteht nur der obere Rand der Box mit dem Deckel – erst das drucken und die "
@@ -331,6 +343,18 @@ private struct BoxRows: View {
             CommandOptionRow(title: "Spiel je Seite (mm)", cmd: cmd, key: Key.clearance, options: Self.clearances,
                              fallback: "0.3", workspace: ws)
             CommandFlagRow(title: "Testdruck – nur Rand und Deckel", cmd: cmd, key: Key.test, workspace: ws)
+        }
+    }
+
+    /// Build 216 (Kai: „Wandgenerator für die Box“): Muster in den vier Wänden
+    @ViewBuilder private var wallRows: some View {
+        CommandOptionRow(title: "Muster", cmd: cmd, key: Key.wallPattern, options: Self.walls, fallback: BoxWall.plain.rawValue,
+                         workspace: ws)
+        if cmd.option(Key.wallPattern, default: BoxWall.plain.rawValue) != BoxWall.plain.rawValue {
+            GeneratorSizeRow(title: "Öffnung", cmd: cmd, key: Key.wallOpening, fallback: 8, range: 3...40, step: 0.5,
+                             workspace: ws)
+            CommandNumberRow(title: "Steg", cmd: cmd, key: Key.wallWeb, fallback: 2, workspace: ws,
+                             adjust: { min(max($0, 1), 20) })
         }
     }
 

@@ -66,6 +66,19 @@ enum BoxGrip: String, CaseIterable, Identifiable {
     var id: Self { self }
 }
 
+/// Build 216 (Kai: „Wandgenerator für die Box … Herzchen, Raute, Waben, Dreiecke, Kreise“): Muster in den Wänden
+enum BoxWall: String, CaseIterable, Identifiable {
+    case plain = "Glatt"
+    case honeycomb = "Wabe"
+    case diamond = "Raute"
+    case triangle = "Dreieck"
+    case square = "Quadrat"
+    case round = "Kreis"
+    case heart = "Herz"
+
+    var id: Self { self }
+}
+
 /// Maße und Wahl des Boxen-Generators
 struct BoxSpec: Equatable {
     /// Außenmaße der Box ohne Deckel
@@ -96,6 +109,11 @@ struct BoxSpec: Equatable {
     var grip: BoxGrip = .notch
     var gripHole: Double = 18
     var snap = true
+
+    /// Muster in den vier Wänden: Art, Größe der Öffnungen, Steg dazwischen
+    var wallPattern: BoxWall = .plain
+    var wallOpening: Double = 8
+    var wallWeb: Double = 2
 
     /// Schiebedeckel mit Vierkant-Führung: Dicke der Platte, Wand über der Nut, Luft in der Höhe
     static let slidePlate: Double = 2
@@ -240,6 +258,57 @@ enum BoxProfile {
     }
 }
 
+/// Build 216: Herzen als Wandmuster – versetzte Reihen, jedes Herz ein Vieleck aus der bekannten Herzkurve
+enum BoxHearts {
+    /// Umriss eines Herzens der Breite size um die Mitte center (Spitze nach unten), gegen den Uhrzeigersinn
+    static func outline(center: SIMD2<Double>, size: Double) -> [SIMD2<Double>] {
+        var points: [SIMD2<Double>] = []
+        let steps = 32
+        let scale: Double = size / 32
+        for index in 0..<steps {
+            // t läuft rückwärts: die Kurve ist im Uhrzeigersinn parametrisiert
+            let t: Double = -2 * Double.pi * Double(index) / Double(steps)
+            let sine: Double = sin(t)
+            let x: Double = 16 * sine * sine * sine
+            let y: Double = 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)
+            // Die Kurve reicht von −17 bis +12: um 2,5 anheben, damit sie mittig sitzt
+            points.append(center + SIMD2<Double>(x, y + 2.5) * scale)
+        }
+        return points
+    }
+
+    /// Konturen aller Herzen in einem Feld width × height (Mitte im Ursprung der Achsen)
+    static func wires(width: Double, height: Double, size: Double, web: Double, axes: GrilleAxes) -> [[NSNumber]] {
+        let tall: Double = size * 29 / 32
+        let stepX: Double = size + web
+        let stepY: Double = tall + web
+        let rows: Int = Int(((height + web) / stepY).rounded(.down))
+        guard rows >= 1 else { return [] }
+        var result: [[NSNumber]] = []
+        for row in 0..<rows {
+            let y: Double = (Double(row) - Double(rows - 1) / 2) * stepY
+            let shifted: Bool = row % 2 == 1
+            let room: Double = width - (shifted ? stepX : 0)
+            let count: Int = Int(((room + web) / stepX).rounded(.down))
+            guard count >= 1 else { continue }
+            for column in 0..<count {
+                let x: Double = (Double(column) - Double(count - 1) / 2) * stepX
+                let points = outline(center: SIMD2<Double>(x, y), size: size)
+                var code: [NSNumber] = []
+                for index in points.indices {
+                    let a: SIMD3<Double> = axes.world(points[index])
+                    let b: SIMD3<Double> = axes.world(points[(index + 1) % points.count])
+                    code.append(NSNumber(value: 0))
+                    code += [NSNumber(value: a.x), NSNumber(value: a.y), NSNumber(value: a.z)]
+                    code += [NSNumber(value: b.x), NSNumber(value: b.y), NSNumber(value: b.z)]
+                }
+                result.append(code)
+            }
+        }
+        return result
+    }
+}
+
 extension ModelStore {
     /// Box und Deckel rechnen. origin = Mitte des Boxbodens; der Deckel liegt in +X daneben, mit der Öffnung nach oben.
     func boxShapes(_ wanted: BoxSpec, at origin: SIMD3<Double>) -> (result: BoxResult?, error: String?) {
@@ -339,6 +408,18 @@ extension ModelStore {
                                               height: spec.wall + 2),
                let notched = body.cutting(cutter) {
                 body = notched
+            }
+        }
+        // Wandmuster: alle Öffnungen aller vier Wände in einem Schnitt
+        if spec.wallPattern != .plain, !spec.testPrint {
+            let made = boxWallTools(spec, origin: origin)
+            guard let tools = made.tools else { return (nil, made.error ?? failed) }
+            if !tools.isEmpty {
+                guard let tool = PCKShape.compound(tools), let pierced = body.cutting(tool, fuzzy: 0),
+                      pierced.volume > 1e-6 else {
+                    return (nil, "Das Wandmuster ließ sich nicht schneiden – Öffnung größer wählen oder „Glatt“ nehmen.")
+                }
+                body = pierced
             }
         }
         guard let checkedBody = body.validatedSolid() else { return (nil, failed) }
@@ -451,6 +532,75 @@ extension ModelStore {
             checkedLid = placed
         }
         return (BoxResult(body: checkedBody, lid: checkedLid), nil)
+    }
+
+    /// Build 216: Werkzeuge für das Wandmuster – je Öffnung ein Prisma quer durch die Wand. Das Feld jeder Wand hält
+    /// 4 mm Abstand zu Boden, Ecken und zu allem, was oben für den Deckel gebraucht wird.
+    private func boxWallTools(_ spec: BoxSpec, origin: SIMD3<Double>) -> (tools: [PCKShape]?, error: String?) {
+        guard spec.wallOpening >= 3, spec.wallOpening <= 40 else { return (nil, "Öffnung im Wandmuster zwischen 3 und 40 mm wählen.") }
+        guard spec.wallWeb >= 1, spec.wallWeb <= 20 else { return (nil, "Steg im Wandmuster zwischen 1 und 20 mm wählen.") }
+        let margin: Double = 4
+        var topLimit: Double = spec.bodyHeight
+        switch spec.lid {
+        case .none, .cap: break
+        case .inset: topLimit = spec.bodyHeight - BoxSpec.lipHeight
+        case .slide: topLimit = spec.slideBottom
+        }
+        let low: Double = spec.floor + margin
+        let high: Double = topLimit - margin
+        let side: Double = max(spec.radius, spec.wall) + margin
+        var tools: [PCKShape] = []
+        // Wand: Mitte außen, Richtung entlang der Wand, Richtung nach innen, Länge
+        let walls: [(SIMD3<Double>, SIMD3<Double>, SIMD3<Double>, Double)] = [
+            (SIMD3<Double>(-spec.length / 2 - 1, 0, 0), SIMD3<Double>(0, 1, 0), SIMD3<Double>(1, 0, 0), spec.width),
+            (SIMD3<Double>(spec.length / 2 + 1, 0, 0), SIMD3<Double>(0, 1, 0), SIMD3<Double>(-1, 0, 0), spec.width),
+            (SIMD3<Double>(0, -spec.width / 2 - 1, 0), SIMD3<Double>(1, 0, 0), SIMD3<Double>(0, 1, 0), spec.length),
+            (SIMD3<Double>(0, spec.width / 2 + 1, 0), SIMD3<Double>(1, 0, 0), SIMD3<Double>(0, -1, 0), spec.length)
+        ]
+        for wall in walls {
+            let fieldWidth: Double = wall.3 - 2 * side
+            let fieldHeight: Double = high - low
+            guard fieldWidth >= spec.wallOpening + 1, fieldHeight >= spec.wallOpening + 1 else { continue }
+            let axes = GrilleAxes(origin: origin + wall.0 + SIMD3<Double>(0, 0, (low + high) / 2), u: wall.1,
+                                  v: SIMD3<Double>(0, 0, 1))
+            let through: SIMD3<Double> = wall.2 * (spec.wall + 2)
+            var wires: [[NSNumber]] = []
+            if spec.wallPattern == .heart {
+                wires = BoxHearts.wires(width: fieldWidth, height: fieldHeight, size: spec.wallOpening, web: spec.wallWeb,
+                                        axes: axes)
+            } else {
+                var grille = GrilleSpec()
+                grille.frame = .rectangle
+                grille.length = fieldWidth + 2
+                grille.width = fieldHeight + 2
+                grille.corner = 0
+                grille.border = 1
+                grille.opening = spec.wallOpening
+                grille.web = spec.wallWeb
+                grille.clipped = false
+                switch spec.wallPattern {
+                case .honeycomb, .plain, .heart: grille.kind = .honeycomb
+                case .diamond:
+                    grille.kind = .diamond
+                    grille.stretch = 1.7
+                case .triangle: grille.kind = .triangle
+                case .square: grille.kind = .square
+                case .round: grille.kind = .roundStaggered
+                }
+                guard let layout = GrilleLayout.cells(grille).result else { continue }
+                for cell in layout.cells {
+                    let code = GrilleLayout.wire(cell, axes: axes, rounding: 0)
+                    if !code.isEmpty { wires.append(code) }
+                }
+            }
+            for wire in wires {
+                if let prism = PCKShape.prism(profileWires: [wire], direction: through) { tools.append(prism) }
+            }
+            guard tools.count <= 400 else {
+                return (nil, "Das Wandmuster hat mehr als 400 Öffnungen – Öffnung oder Steg größer wählen.")
+            }
+        }
+        return (tools, nil)
     }
 
     /// Build 213 (Kai: an den Ecken stieß der Deckel durch die Wand): Grundriss des Schiebedeckels bzw. seines Raums.
