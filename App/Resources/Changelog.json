@@ -1,5 +1,13 @@
 [
  {
+  "build": 217,
+  "date": "22.12.2026",
+  "title": "Generatoren im Menü ERSTELLEN wieder offen",
+  "details": [
+   "Die Zeile zum Auf- und Zuklappen der Generatoren (Build 209) ist wieder entfernt. Alle Generatoren stehen wie vorher direkt im Menü ERSTELLEN."
+  ]
+ },
+ {
   "build": 216,
   "date": "22.12.2026",
   "title": "Box: Muster in den Wänden – Wabe, Raute, Dreieck, Quadrat, Kreis, Herz",
@@ -217,19 +225,6 @@
    "Der Übergang zwischen zwei Durchmessern ist flacher als 45° – der Verbinder steht aufrecht und druckt ohne Stützen.",
    "Info-Fenster links: Länge, größter Durchmesser, Durchlass innen, Material. Schnittansicht zeigt das Innere.",
    "Winkel, T- und Y-Stücke folgen später."
-  ]
- },
- {
-  "build": 197,
-  "date": "22.12.2026",
-  "title": "Neu: Scharnier-Generator – am Stück gedruckt oder mit Stift",
-  "details": [
-   "ERSTELLEN › Scharnier (oder in der Suche „Scharnier“): Länge, Blattbreite, Blattdicke, Rollen-Ø und Zahl der Rollenstücke eingeben.",
-   "„Am Stück gedruckt“: kommt beweglich vom Drucker, der Stift gehört zu einem Blatt.",
-   "„Mit Stift“: durchgehende Bohrung für Filament 1,75, Nagel 2 mm, M3 oder M4.",
-   "Schraublöcher je Blatt für M3, M4 oder Holzschrauben 3,5, auf Wunsch mit Senkung.",
-   "Spiel rundum und Spalt zwischen den Rollenstücken einstellbar. Mit „Öffnung zeigen“ klappt die Vorschau von flach bis zu.",
-   "Das Scharnier liegt flach und druckt ohne Stützen."
   ]
  }
 ]

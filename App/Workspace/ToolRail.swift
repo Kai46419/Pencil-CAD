@@ -1680,8 +1680,6 @@ struct TopMenuItem: Identifiable {
 struct TopMenuSection: Identifiable {
     let title: String
     var items: [TopMenuItem]
-    /// Build 209 (Kai): Abschnitt zum Aufklappen – zeigt zugeklappt nur eine Zeile (die vielen Generatoren)
-    var collapsible = false
     var id: String { title }
 }
 
@@ -1701,8 +1699,6 @@ struct TopMenuPanel: View {
     @State private var hovered: TopMenuItem?
     /// Build 144 (Kai): Spalte „So geht's“ mit Animation rechts offen (bleibt beim nächsten Öffnen offen)
     @AppStorage("toolGuide.open") private var showsGuide = false
-    /// Build 209 (Kai: „Ja“ zum Aufklappmenü): Abschnitt GENERATOREN auf- oder zugeklappt (bleibt so)
-    @AppStorage("topMenu.generators.open") private var showsCollapsed = false
 
     private var guide: ToolGuide? { hovered.map(ToolGuides.guide(for:)) }
 
@@ -1782,15 +1778,12 @@ struct TopMenuPanel: View {
                 .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                 ForEach(sections) { section in
                     VStack(alignment: .leading, spacing: 6) {
-                        if section.collapsible {
-                            sectionToggle(section)
-                        } else if !section.title.isEmpty {
+                        if !section.title.isEmpty {
                             Text(section.title.uppercased())
                                 .font(.system(size: 10, weight: .semibold))
                                 .tracking(0.5)
                                 .foregroundStyle(.secondary)
                         }
-                        if !section.collapsible || showsCollapsed {
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
                             ForEach(section.items) { item in
                                 Button {
@@ -1812,7 +1805,6 @@ struct TopMenuPanel: View {
                                 }
                             }
                         }
-                        }
                     }
                     if section.id != sections.last?.id {
                         Divider()
@@ -1824,38 +1816,6 @@ struct TopMenuPanel: View {
         .frame(width: 4 * TopMenuPanel.cell + 3 * TopMenuPanel.gap + 28)
         .frame(maxHeight: 620)
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// Build 209: Kopfzeile eines aufklappbaren Abschnitts – Antippen zeigt bzw. verbirgt seine Kacheln
-    private func sectionToggle(_ section: TopMenuSection) -> some View {
-        Button {
-            withAnimation(.snappy) { showsCollapsed.toggle() }
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "wand.and.stars")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(color)
-                    .frame(width: 26)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(section.title.capitalized)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color.primary)
-                    Text("\(section.items.count) fertige Bauteile aus Maßen")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: showsCollapsed ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-            .background(color.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(showsCollapsed ? "\(section.title.capitalized) einklappen" : "\(section.title.capitalized) aufklappen")
     }
 }
 
@@ -2150,8 +2110,7 @@ extension ToolRail {
             if let index = sections.firstIndex(where: { $0.title == title }) {
                 sections[index].items.append(item)
             } else {
-                // Build 209: die Generatoren liegen im Menü hinter einer Zeile zum Aufklappen
-                sections.append(TopMenuSection(title: title, items: [item], collapsible: title == "GENERATOREN"))
+                sections.append(TopMenuSection(title: title, items: [item]))
             }
         }
         // Befehle ohne Überschrift als „Weitere“, wenn es sonst Abschnitte gibt
