@@ -24,6 +24,7 @@ enum BinKey {
     static let parts = "parts"
     static let stack = "stack"
     static let texture = "texture"
+    static let chamfered = "chamfered"
 }
 
 enum BinGenCommand: ModelCommandDriver {
@@ -42,14 +43,15 @@ enum BinGenCommand: ModelCommandDriver {
         valueKeys: [BinKey.width, BinKey.depth, BinKey.height, BinKey.wall, BinKey.floor, BinKey.radius, BinKey.lip,
                     BinKey.slope, BinKey.cells],
         choiceKeys: [BinKey.clearance, BinKey.texture],
-        flagKeys: [BinKey.tabs, BinKey.label, BinKey.liner])
+        flagKeys: [BinKey.tabs, BinKey.label, BinKey.liner, BinKey.chamfered])
 
     static func make(_ ws: Workspace) -> ModelCommand {
         let cmd = ModelCommand(id, inputs: [])
         cmd.putNumber(BinKey.width, 100)
         cmd.putNumber(BinKey.depth, 160)
         cmd.putNumber(BinKey.height, 75)
-        cmd.putNumber(BinKey.wall, 2.4)
+        cmd.putNumber(BinKey.wall, 3)
+        cmd.flags[BinKey.chamfered] = false
         cmd.putNumber(BinKey.floor, 1.6)
         cmd.putNumber(BinKey.radius, 3)
         cmd.putNumber(BinKey.lip, 28)
@@ -76,7 +78,8 @@ enum BinGenCommand: ModelCommandDriver {
         spec.width = cmd.number(BinKey.width, default: 100)
         spec.depth = cmd.number(BinKey.depth, default: 160)
         spec.height = cmd.number(BinKey.height, default: 75)
-        spec.wall = cmd.number(BinKey.wall, default: 2.4)
+        spec.wall = cmd.number(BinKey.wall, default: 3)
+        spec.chamferedCorners = cmd.isOn(BinKey.chamfered, default: false)
         spec.floor = cmd.number(BinKey.floor, default: 1.6)
         spec.radius = cmd.number(BinKey.radius, default: 3)
         spec.lip = cmd.number(BinKey.lip, default: 28)
@@ -271,7 +274,8 @@ private struct BinRows: View {
         GeneratorSizeRow(title: "Breite", cmd: cmd, key: Key.width, fallback: 100, range: 40...300, step: 1, workspace: ws)
         GeneratorSizeRow(title: "Tiefe", cmd: cmd, key: Key.depth, fallback: 160, range: 60...400, step: 1, workspace: ws)
         GeneratorSizeRow(title: "Höhe", cmd: cmd, key: Key.height, fallback: 75, range: 25...250, step: 1, workspace: ws)
-        CommandNumberRow(title: "Wand", cmd: cmd, key: Key.wall, fallback: 2.4, workspace: ws,
+        CommandFlagRow(title: "Ecken gefast statt rund", cmd: cmd, key: Key.chamfered, fallback: false, workspace: ws)
+        CommandNumberRow(title: "Wand", cmd: cmd, key: Key.wall, fallback: 3, workspace: ws,
                          adjust: { min(max($0, 1.2), 6) })
         CommandNumberRow(title: "Boden", cmd: cmd, key: Key.floor, fallback: 1.6, workspace: ws,
                          adjust: { min(max($0, 0.8), 6) })

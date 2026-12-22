@@ -1,5 +1,17 @@
 [
  {
+  "build": 222,
+  "date": "22.12.2026",
+  "title": "Stapelkasten: Nasen mittig mit Fase, Schräge gerundet, Ecken wahlweise gefast",
+  "details": [
+   "Die Stapelnasen sitzen jetzt genau in der Mitte des Rands und haben oben an beiden Längskanten eine Fase – der obere Kasten setzt leichter auf.",
+   "Neue Vorgabe für die Wand: 3 mm. Damit sind die Nasen 1,35 mm stark statt 0,75 mm. Bei gespeicherten Vorlagen bleibt die alte Wandstärke.",
+   "Die schräge Öffnung geht unten an der Frontlippe und oben am Rand in einer Rundung über statt in einer scharfen Ecke.",
+   "Kasten › „Ecken gefast statt rund“: die vier Außenecken als gerade Fase in der Größe des Eckenradius.",
+   "Aus Build 221: Die Kerben für die Nasen liegen verdeckt in der Wand, Wandmuster gibt es als Relief ohne Löcher."
+  ]
+ },
+ {
   "build": 221,
   "date": "22.12.2026",
   "title": "Stapelkasten: Nasen greifen unsichtbar ein, Wandmuster als Relief",
@@ -208,18 +220,6 @@
    "Muster: das klassische Ringgitter mit 3 bis 12 Speichen (nimmt am wenigsten Luft), dazu Wabe, Rundloch, Raute und Quadrat.",
    "Info-Fenster links: Lochabstand, Zahl der Öffnungen, offene Fläche in cm² und Prozent, Material.",
    "Für andere Formen und freie Maße gibt es den Mustergenerator."
-  ]
- },
- {
-  "build": 202,
-  "date": "22.12.2026",
-  "title": "Neu: Riemenscheiben-Generator – GT2, HTD, Umlenkrolle, Keilrille",
-  "details": [
-   "ERSTELLEN › Riemenscheibe (oder in der Suche „Riemenscheibe“): Zahnriemenscheiben für GT2 (2 mm), HTD 3M und HTD 5M.",
-   "Zähnezahl, Riemenbreite, Borde (keine, einer, zwei) und Zahnzugabe für den Druck einstellbar; der Außen-Ø folgt aus Teilung und Zähnezahl.",
-   "Dazu glatte Umlenkrollen mit Borden und Scheiben mit Keilrille.",
-   "Bohrung rund, als D-Welle oder Sechskant; Nabe mit Querloch für eine Madenschraube M3.",
-   "Die Nutform ist aus den Kennradien der Riemenprofile aufgebaut und mit echten Riemen noch nicht erprobt – bitte erst eine kleine Scheibe zur Probe drucken."
   ]
  }
 ]

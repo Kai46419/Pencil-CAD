@@ -51,7 +51,9 @@ struct BinSpec: Equatable {
     var width: Double = 100
     var depth: Double = 160
     var height: Double = 75
-    var wall: Double = 2.4
+    var wall: Double = 3
+    /// Build 222: Ecken außen als Fase statt als Rundung
+    var chamferedCorners = false
     var floor: Double = 1.6
     /// Eckenradius außen (0 = eckig)
     var radius: Double = 3
@@ -121,8 +123,11 @@ struct BinSpec: Equatable {
     /// Breite der Tasche quer zur Wand
     var notchDepth: Double { min(wall - Self.pocketSkin - Self.pocketInner, 3) }
     var tabThickness: Double { notchDepth - 2 * clearance }
-    /// Abstand der Nasenmitte von der Außenfläche
-    var tabCenter: Double { Self.pocketSkin + notchDepth / 2 }
+    /// Build 222 (Kai: „dass die Nase mittig von dem Rand ist“): Nase und Tasche sitzen genau in der Mitte der Wand
+    var pocketOuter: Double { (wall - notchDepth) / 2 }
+    var tabCenter: Double { wall / 2 }
+    /// Fase oben an den Längskanten der Nase, damit der obere Kasten leichter aufsetzt
+    var tabChamfer: Double { min(0.5, tabThickness / 3) }
     /// Abstand der Nasen von den Ecken
     var tabMargin: Double { max(radius, 4) + 4 }
 
@@ -135,7 +140,7 @@ struct BinSpec: Equatable {
         var list: [Double] = []
         for index in 0..<2 {
             let x: Double = sidePlace(index)
-            if x - Self.tabLength / 2 >= slopeEnd + 3 { list.append(x) }
+            if x - Self.tabLength / 2 >= slopeEnd + 9 { list.append(x) }
         }
         return list
     }
@@ -195,7 +200,7 @@ enum BinProfile {
     /// den Uhrzeigersinn. bump > 0 setzt vorn (bei x0) mittig einen Vorsprung der Breite bumpWidth an – der
     /// Etikettenhalter. Die Kontur liegt auf der Höhe origin.z.
     static func outline(origin: SIMD3<Double>, x0: Double, x1: Double, halfY: Double, radius: Double, bump: Double,
-                        bumpWidth: Double) -> [NSNumber] {
+                        bumpWidth: Double, chamfered: Bool = false) -> [NSNumber] {
         let r: Double = max(min(radius, min((x1 - x0) / 2, halfY) - 0.05), 0)
         var code: [NSNumber] = []
         func point(_ x: Double, _ y: Double) -> [NSNumber] {
@@ -212,16 +217,20 @@ enum BinProfile {
             code += point(mx, my)
             code += point(bx, by)
         }
+        // Build 222 (Kai: „die Ecken nicht rund, sondern … angefast“): Ecke als Bogen oder als gerade Fase
+        func corner(_ ax: Double, _ ay: Double, _ mx: Double, _ my: Double, _ bx: Double, _ by: Double) {
+            if chamfered { line(ax, ay, bx, by) } else { arc(ax, ay, mx, my, bx, by) }
+        }
         let rounded: Bool = r > 0.02
         let c: Double = rounded ? r : 0
         // Punkt auf dem Bogen: von der Ecke aus um r·(1 − 1/√2) nach innen
         let k: Double = c * (1 - 0.5.squareRoot())
         line(x0 + c, -halfY, x1 - c, -halfY)
-        if rounded { arc(x1 - c, -halfY, x1 - k, -halfY + k, x1, -halfY + c) }
+        if rounded { corner(x1 - c, -halfY, x1 - k, -halfY + k, x1, -halfY + c) }
         line(x1, -halfY + c, x1, halfY - c)
-        if rounded { arc(x1, halfY - c, x1 - k, halfY - k, x1 - c, halfY) }
+        if rounded { corner(x1, halfY - c, x1 - k, halfY - k, x1 - c, halfY) }
         line(x1 - c, halfY, x0 + c, halfY)
-        if rounded { arc(x0 + c, halfY, x0 + k, halfY - k, x0, halfY - c) }
+        if rounded { corner(x0 + c, halfY, x0 + k, halfY - k, x0, halfY - c) }
         // Vorderseite von +Y nach −Y, mit dem Vorsprung in der Mitte
         let half: Double = bumpWidth / 2
         if bump > 0.01, half > 0.5, half < halfY - c - 0.2 {
@@ -233,7 +242,7 @@ enum BinProfile {
         } else {
             line(x0, halfY - c, x0, -halfY + c)
         }
-        if rounded { arc(x0, -halfY + c, x0 + k, -halfY + k, x0 + c, -halfY) }
+        if rounded { corner(x0, -halfY + c, x0 + k, -halfY + k, x0 + c, -halfY) }
         return code
     }
 }
@@ -418,7 +427,8 @@ extension ModelStore {
         }
 
         let outline = BinProfile.outline(origin: origin, x0: spec.front, x1: spec.back, halfY: spec.width / 2,
-                                         radius: spec.radius, bump: spec.holder, bumpWidth: spec.holderWidth)
+                                         radius: spec.radius, bump: spec.holder, bumpWidth: spec.holderWidth,
+                                         chamfered: spec.chamferedCorners)
         guard let block = PCKShape.prism(profileWires: [outline], direction: up * top) else { return (nil, failed) }
         var tools: [PCKShape] = []
         // Struktur der Außenwände: gezackte Werkzeuge, die mit in den einen Schnitt gehen
@@ -453,10 +463,42 @@ extension ModelStore {
         let endX: Double = startX + (wedgeTop - spec.lip) / tan(angle)
         let frontX: Double = -spec.depth / 2 - 3
         let sideY: Double = -spec.width / 2 - 2
+        // Build 222 (Kai: „das muss ein bisschen schöner abgerundet sein“): die Schräge geht unten an der Frontlippe und
+        // oben am Rand in einer Rundung über. Die Rundungen sind kurze gerade Stücke (keine Fläche berührt eine
+        // andere nur tangential); die obere endet 12° vor der Waagerechten und läuft gerade über den Rand hinaus.
         var wedge: [NSNumber] = []
+        let run: Double = (height - spec.lip) / sin(angle)
+        let lower: Double = min(6, run * 0.3 / tan(angle / 2))
+        let upper: Double = min(8, run * 0.3 / tan(angle / 2))
+        let along = SIMD2<Double>(cos(angle), sin(angle))
+        let foot = SIMD2<Double>(startX, spec.lip)
+        let crown: SIMD2<Double> = foot + along * run
         wedge += xyz(frontX, sideY, spec.lip)
-        wedge += xyz(startX, sideY, spec.lip)
-        wedge += xyz(endX, sideY, wedgeTop)
+        if lower >= 1, upper >= 1 {
+            let steps = 6
+            // Unten: Mittelpunkt über der Lippe, Bogen von senkrecht nach unten bis zur Schräge
+            let lowCenter = SIMD2<Double>(startX - lower * tan(angle / 2), spec.lip + lower)
+            for index in 0...steps {
+                let turn: Double = -Double.pi / 2 + angle * Double(index) / Double(steps)
+                wedge += xyz(lowCenter.x + lower * cos(turn), sideY, lowCenter.y + lower * sin(turn))
+            }
+            // Oben: Mittelpunkt unter dem Rand, Bogen von der Schräge bis 12° vor der Waagerechten
+            let highCenter = SIMD2<Double>(crown.x + upper * tan(angle / 2), height - upper)
+            let rest: Double = 12 * Double.pi / 180
+            var last = SIMD2<Double>(0, 0)
+            for index in 0...steps {
+                let turn: Double = Double.pi / 2 + angle - (angle - rest) * Double(index) / Double(steps)
+                last = SIMD2<Double>(highCenter.x + upper * cos(turn), highCenter.y + upper * sin(turn))
+                wedge += xyz(last.x, sideY, last.y)
+            }
+            // Gerade weiter in der letzten Richtung bis über den Rand, dann senkrecht nach oben
+            let over: Double = (height + 0.6 - last.y) / sin(rest)
+            wedge += xyz(last.x + over * cos(rest), sideY, height + 0.6)
+            wedge += xyz(last.x + over * cos(rest), sideY, wedgeTop)
+        } else {
+            wedge += xyz(startX, sideY, spec.lip)
+            wedge += xyz(endX, sideY, wedgeTop)
+        }
         wedge += xyz(frontX, sideY, wedgeTop)
         guard let slopeTool = PCKShape.prism(pointsXYZ: wedge, direction: SIMD3<Double>(0, spec.width + 4, 0)) else {
             return (nil, failed)
@@ -483,6 +525,38 @@ extension ModelStore {
             }
             guard let rim = PCKShape.prism(profileWires: wires, direction: up * (extra + 1.5)) else { return (nil, failed) }
             tools.append(rim)
+            // Build 222: Fasen oben an den Längskanten der Nasen – je Kante ein Keil, dessen schräge Seite die Fase ist
+            let bevel: Double = spec.tabChamfer
+            let crest: Double = height + extra
+            if bevel >= 0.15 {
+                let long: Double = BinSpec.tabLength + 1
+                for x in sideTabs {
+                    for side in [-1.0, 1.0] {
+                        for out in [-1.0, 1.0] {
+                            let edge: Double = side * offsetY + out * thick / 2
+                            var points: [NSNumber] = []
+                            points += xyz(x - long / 2, edge - out * (bevel + 0.3), crest + 0.3)
+                            points += xyz(x - long / 2, edge + out * 0.3, crest - bevel - 0.3)
+                            points += xyz(x - long / 2, edge + out * 0.6, crest + 0.6)
+                            if let wedge = PCKShape.prism(pointsXYZ: points, direction: SIMD3<Double>(long, 0, 0)) {
+                                tools.append(wedge)
+                            }
+                        }
+                    }
+                }
+                for y in backTabs {
+                    for out in [-1.0, 1.0] {
+                        let edge: Double = backX + out * thick / 2
+                        var points: [NSNumber] = []
+                        points += xyz(edge - out * (bevel + 0.3), y - long / 2, crest + 0.3)
+                        points += xyz(edge + out * 0.3, y - long / 2, crest - bevel - 0.3)
+                        points += xyz(edge + out * 0.6, y - long / 2, crest + 0.6)
+                        if let wedge = PCKShape.prism(pointsXYZ: points, direction: SIMD3<Double>(0, long, 0)) {
+                            tools.append(wedge)
+                        }
+                    }
+                }
+            }
         }
 
         // Kerben unten für die Nasen des Kastens darunter. Querschnitt: u = Abstand von der Außenfläche nach innen;
@@ -492,7 +566,7 @@ extension ModelStore {
             let high: Double = BinSpec.tabHeight + 0.4
             let long: Double = BinSpec.tabLength + 2 * (spec.clearance + 0.2)
             // Tasche von unten, außen und innen geschlossen; das Dach ist ein Giebel und druckt ohne Stützen
-            let skin: Double = BinSpec.pocketSkin
+            let skin: Double = spec.pocketOuter
             let profile: [(Double, Double)] = [(skin, -1), (skin + deep, -1), (skin + deep, high),
                                                (skin + deep / 2, high + deep / 2), (skin, high)]
             for x in spec.sideNotches {
