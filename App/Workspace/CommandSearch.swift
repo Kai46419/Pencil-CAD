@@ -265,6 +265,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genSnapFit)
             },
+            CommandItem(id: "genSpacer", title: "Buchse / Scheibe", subtitle: "Unterlegscheiben, Abstandshalter und Bundbuchsen für M3 bis M8",
+                        systemImage: "circle.dashed.inset.filled",
+                        keywords: "buchse scheibe unterlegscheibe abstandshalter distanzhülse distanzbuchse bundbuchse hülse spacer washer standoff senkung m3 m4 m5 m6 m8 generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genSpacer)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

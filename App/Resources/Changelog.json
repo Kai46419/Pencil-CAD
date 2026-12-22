@@ -1,5 +1,17 @@
 [
  {
+  "build": 207,
+  "date": "22.12.2026",
+  "title": "Neu: Buchsen, Abstandshalter und Scheiben",
+  "details": [
+   "ERSTELLEN › Buchse / Scheibe (oder in der Suche „Buchse“, „Scheibe“ oder „Abstandshalter“).",
+   "Art wählen: Scheibe, Buchse oder Bundbuchse. Mit der Schraubengröße (M3 bis M8) stehen Loch und Außenmaß schon richtig, alles bleibt änderbar.",
+   "Außen rund oder Sechskant. Oben auf Wunsch eine Senkung für Zylinderkopf oder Senkkopf.",
+   "„Anzahl“ legt bis zu 50 Stück druckfertig im Raster nebeneinander.",
+   "Ansicht „Schnitt“ zeigt Loch, Bund und Senkung."
+  ]
+ },
+ {
   "build": 206,
   "date": "22.12.2026",
   "title": "Neu: Schnapphaken und Schwalbenschwanz",
@@ -229,17 +241,6 @@
   "title": "Bajonett: runder Rasthöcker",
   "details": [
    "Der Höcker, über den die Nocke kurz vor dem Anschlag einrastet, ist jetzt rund statt eckig. So gleitet die Nocke beim Auf- und Zudrehen darüber, statt an einer Kante zu hängen."
-  ]
- },
- {
-  "build": 187,
-  "date": "21.12.2026",
-  "title": "Verschlussgenerator: Bajonett und Schnappdeckel",
-  "details": [
-   "Bajonett: 2, 3 oder 4 Nocken außen am Rohr, unten mit 45° angeschrägt (druckt ohne Stützen). Der Deckel hat je Nocke eine Einführnut und eine Rastnut; zugedreht wird im Uhrzeigersinn, kurz vor dem Anschlag rastet die Nocke über einen kleinen Höcker.",
-   "Schnappdeckel: wie der Steckdeckel, dazu eine Wulst am Rohr und eine Rille im Deckel.",
-   "Griff (Rändel, Griffmulden) gibt es jetzt auch am Bajonett-Deckel.",
-   "Wie stark Rastung und Schnappen sind, hängt vom Drucker ab – das Spiel lässt sich in vier Stufen wählen."
   ]
  }
 ]

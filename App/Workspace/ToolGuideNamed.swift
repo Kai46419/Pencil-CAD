@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genSpacer":
+            return n("genSpacer", "Art und Schraubengröße wählen – Loch und Außenmaß stehen dann schon", "Länge, Form und Senkung einstellen",
+                     "OK – mit „Anzahl“ liegen mehrere Teile druckfertig nebeneinander")
         case "genSnapFit":
             return n("genSnapFit", "Art wählen: Schnapphaken oder Schwalbenschwanz", "Maße eingeben – links steht, wie stark der Haken gedehnt wird",
                      "OK – Teil und Gegenstück liegen druckfertig nebeneinander")
@@ -1574,6 +1577,24 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genSpacer":
+            // Build 207: Scheibe, Buchse und Bundbuchse erscheinen nebeneinander, eine Schraube fährt durch die Buchse
+            let first = e(0.05, 0.18) * f
+            let second = e(0.2, 0.34) * f
+            let third = e(0.36, 0.5) * f
+            let drive = e(0.58, 0.86)
+            cyl(V(14, 26, 0), r: 7, h: 1.5, top: Color.secondary.opacity(0.08), opacity: first)
+            path3(ring(V(14, 26, 1.5), 3, n: 20), closed: true, color: blue, width: 1.6, opacity: first)
+            cyl(V(34, 26, 0), r: 6, h: 14, top: Color.secondary.opacity(0.08), opacity: second)
+            path3(ring(V(34, 26, 14), 3, n: 20), closed: true, color: blue, width: 1.6, opacity: second)
+            cyl(V(56, 26, 0), r: 9, h: 2, top: Color.secondary.opacity(0.08), opacity: third)
+            cyl(V(56, 26, 2), r: 5.5, h: 10, top: Color.secondary.opacity(0.08), opacity: third)
+            path3(ring(V(56, 26, 12), 3, n: 20), closed: true, color: blue, width: 1.6, opacity: third)
+            // Schraube von oben durch die Buchse
+            let screwZ: Double = 34 - 18 * drive
+            path3([V(34, 26, screwZ), V(34, 26, screwZ + 16)], color: line, width: 3, opacity: e(0.54, 0.6) * f)
+            path3(ring(V(34, 26, screwZ + 16), 4.5, n: 20), closed: true, color: line, width: 2, opacity: e(0.54, 0.6) * f)
+            pill("Scheibe · Buchse · Bundbuchse", at: sp(0.5, 0.1), opacity: e(0.36, 0.42) * (1 - e(0.9, 0.96)) * f)
         case "genSnapFit":
             // Build 206: Haken steht auf dem Sockel, die Wand kommt von oben, der Haken federt zurück und rastet ein
             let appear = e(0.04, 0.14) * f
