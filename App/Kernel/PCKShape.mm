@@ -792,7 +792,18 @@ static TopoDS_Face faceFromWires(NSArray<NSArray<NSNumber *> *> *wires) {
         }
         BRepPrimAPI_MakeRevol revol(face, gp_Ax1(toPnt(origin), axis), angle, Standard_True);
         if (!revol.IsDone()) return nil;
-        const TopoDS_Shape checked = checkedResult(revol.Shape());
+        // Build 226: Je nach Umlaufsinn des Profils zeigt die Hülle des Drehkörpers nach innen (negatives Volumen).
+        // Dann umdrehen – sonst hält die Schnittansicht seine Außenseite für die Innenseite.
+        TopoDS_Shape turned = revol.Shape();
+        try {
+            if (!turned.IsNull() && turned.ShapeType() == TopAbs_SOLID) {
+                GProp_GProps turnedProps;
+                BRepGProp::VolumeProperties(turned, turnedProps);
+                if (turnedProps.Mass() < 0) turned.Reverse();
+            }
+        } catch (...) {
+        }
+        const TopoDS_Shape checked = checkedResult(turned);
         return checked.IsNull() ? nil : [[PCKShape alloc] initWithShape:checked];
     } catch (...) {
         return nil;
@@ -4182,6 +4193,24 @@ static bool isSoftMeshEdge(const TopTools_ListOfShape &faces) {
     } catch (...) {
     }
 
+    // Build 226: Körper, deren Hülle nach innen zeigt (negatives Volumen, z. B. ältere Drehkörper), bekämen
+    // verdrehte Dreiecke – die Schnittansicht malte dann ihre Außenseite als Schnittfläche. Ihre Flächen merken
+    // und unten andersherum ausgeben. Gerechnet aus dem eben erzeugten Netz, das kostet kaum Zeit.
+    TopTools_IndexedMapOfShape inverted;
+    if (!edgesOnly) try {
+        for (TopExp_Explorer solids(_shape, TopAbs_SOLID); solids.More(); solids.Next()) {
+            GProp_GProps solidProps;
+            BRepGProp::VolumeProperties(solids.Current(), solidProps, Standard_False, Standard_False, Standard_True);
+            if (solidProps.Mass() < 0) {
+                for (TopExp_Explorer part(solids.Current(), TopAbs_FACE); part.More(); part.Next()) {
+                    inverted.Add(part.Current());
+                }
+            }
+        }
+    } catch (...) {
+        inverted.Clear();
+    }
+
     for (int f = 1; !edgesOnly && f <= _faces.Extent(); ++f) {
       // Stand vor der Fläche: schlägt sie mittendrin fehl, wird sie ganz zurückgenommen, damit Dreiecke,
       // Flächennummern und Punkte zusammenpassen (sonst greift die App über das Punktfeld hinaus)
@@ -4195,7 +4224,7 @@ static bool isSoftMeshEdge(const TopTools_ListOfShape &faces) {
 
         BRepLib_ToolTriangulatedShape::ComputeNormals(face, triangulation);
         const gp_Trsf transform = location.Transformation();
-        const bool reversed = face.Orientation() == TopAbs_REVERSED;
+        const bool reversed = (face.Orientation() == TopAbs_REVERSED) != inverted.Contains(face);
         const uint32_t base = static_cast<uint32_t>(buffers.vertices.size() / 6);
 
         // Ohne Normalen liest Normal(i) außerhalb des Felds (im Release-Kernel ungeprüft): dann Flächennormale

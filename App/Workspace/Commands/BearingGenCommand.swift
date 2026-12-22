@@ -160,7 +160,18 @@ enum BearingGenCommand: ModelCommandDriver {
         cmd.error == nil && ws.model.hasPreview
     }
 
+    /// Build 226: Drehen der Vorschau ein- und ausschalten
+    static func toggleSpin(_ cmd: ModelCommand, _ ws: Workspace) {
+        let spec = Self.spec(cmd)
+        BearingSpin.shared.toggle(spec: spec, base: origin(cmd, spec: spec), model: ws.model)
+    }
+
+    static func cancel(_ cmd: ModelCommand, _ ws: Workspace) {
+        BearingSpin.shared.stop(ws.model)
+    }
+
     static func commit(_ cmd: ModelCommand, _ ws: Workspace) {
+        BearingSpin.shared.stop(ws.model)
         let spec = Self.spec(cmd)
         // Die Schnittansicht ist nur Anzeige: angelegt werden die ganzen Teile
         if GeneratorPlacement.showsCut(cmd) {
@@ -184,9 +195,61 @@ enum BearingGenCommand: ModelCommandDriver {
     }
 }
 
+/// Build 226 (Kai: „bau mir da bei den Kugellager doch bitte auch die Drehfunktion ein“): das Lager in der Vorschau
+/// laufen lassen. Nur Anzeige – das fertige Netz wird gedreht, gerechnet wird nichts. Der Innenring dreht sich, die
+/// Rollen wandern mit knapp halber Geschwindigkeit mit, der Außenring steht.
+@MainActor
+final class BearingSpin: ObservableObject {
+    static let shared = BearingSpin()
+    @Published var playing = false
+    private var task: Task<Void, Never>?
+
+    /// Drehung um die Hochachse durch center
+    static func turnMatrix(_ angle: Double, about center: SIMD3<Double>) -> simd_double4x4 {
+        let c: Double = cos(angle)
+        let s: Double = sin(angle)
+        let tx: Double = center.x - c * center.x + s * center.y
+        let ty: Double = center.y - s * center.x - c * center.y
+        return simd_double4x4(columns: (SIMD4<Double>(c, s, 0, 0), SIMD4<Double>(-s, c, 0, 0),
+                                        SIMD4<Double>(0, 0, 1, 0), SIMD4<Double>(tx, ty, 0, 1)))
+    }
+
+    func stop(_ model: ModelStore) {
+        task?.cancel()
+        task = nil
+        if playing { playing = false }
+        model.setDisplayMotions([:])
+    }
+
+    func toggle(spec: BearingSpec, base: SIMD3<Double>, model: ModelStore) {
+        if playing {
+            stop(model)
+            return
+        }
+        // Die drei Teile des Lagers sind die letzten der Vorschau: Außenring, Innenring, Rollen
+        let first: Int = model.shownBodies.count - 3
+        guard model.hasPreview, first >= 0 else { return }
+        let share: Double = spec.pitch > 1e-9 ? (spec.pitch - spec.roller) / (2 * spec.pitch) : 0.45
+        playing = true
+        task = Task { @MainActor [weak self] in
+            // Zwei Umdrehungen des Innenrings in acht Sekunden
+            let frames = 240
+            for frame in 0...frames {
+                if Task.isCancelled { return }
+                let angle: Double = 4 * Double.pi * Double(frame) / Double(frames)
+                model.setDisplayMotions([first + 1: BearingSpin.turnMatrix(angle, about: base),
+                                         first + 2: BearingSpin.turnMatrix(angle * share, about: base)])
+                try? await Task.sleep(nanoseconds: 33_000_000)
+            }
+            if !Task.isCancelled { self?.stop(model) }
+        }
+    }
+}
+
 private struct BearingRows: View {
     @ObservedObject var cmd: ModelCommand
     let ws: Workspace
+    @ObservedObject private var spin = BearingSpin.shared
 
     private typealias Key = BearingKey
 
@@ -204,6 +267,10 @@ private struct BearingRows: View {
             PaletteSection("Befestigung", collapsible: false) { fixing }
             PaletteSection("Anzeige", collapsible: false) {
                 GeneratorViewRow(cmd: cmd, workspace: ws)
+                PrimaryWideButton(title: spin.playing ? "Drehen anhalten" : "Drehen zeigen",
+                                  systemImage: "arrow.triangle.2.circlepath", isPrimary: false, isActive: spin.playing) {
+                    BearingGenCommand.toggleSpin(cmd, ws)
+                }
             }
         }
     }

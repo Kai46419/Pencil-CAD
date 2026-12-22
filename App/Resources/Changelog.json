@@ -1,5 +1,16 @@
 [
  {
+  "build": 226,
+  "date": "22.12.2026",
+  "title": "Schnittansicht wieder erkennbar: Schattierung zurück, Schnittfläche schraffiert · Lager dreht sich",
+  "details": [
+   "Schnittansicht: Bei Drehkörpern (Lager, Buchsen und andere) wurde die ganze Außenseite als glatte Schnittfläche gemalt – man konnte nichts erkennen. Die Außenflächen sind jetzt wieder normal schattiert.",
+   "Die Schnittfläche selbst bleibt in der Farbe des Körpers, ist aber etwas dunkler und fein schraffiert. So sieht man ihren Umriss und die Kanten deutlich.",
+   "Lager-Generator: neuer Knopf „Drehen zeigen“ unter Anzeige. Der Innenring dreht sich zwei Umdrehungen, die Rollen wandern mit, der Außenring steht. Nur Anzeige, am Modell ändert sich nichts.",
+   "Enthält auch Build 225: Text spiegeln (für Stempel) und Text in den Pfad einpassen."
+  ]
+ },
+ {
   "build": 225,
   "date": "22.12.2026",
   "title": "Text: Spiegeln für Stempel · in den Pfad einpassen",
@@ -209,18 +220,6 @@
    "Außen rund oder Sechskant. Oben auf Wunsch eine Senkung für Zylinderkopf oder Senkkopf.",
    "„Anzahl“ legt bis zu 50 Stück druckfertig im Raster nebeneinander.",
    "Ansicht „Schnitt“ zeigt Loch, Bund und Senkung."
-  ]
- },
- {
-  "build": 206,
-  "date": "22.12.2026",
-  "title": "Neu: Schnapphaken und Schwalbenschwanz",
-  "details": [
-   "ERSTELLEN › Schnapphaken (oder in der Suche „Schnapp“ oder „Schwalbenschwanz“).",
-   "Schnapphaken: federnder Balken mit Nase auf einem Sockel. Länge, Dicke, Breite, Nase und Verjüngung einstellbar; Rastkante lösbar (45°) oder fest (90°).",
-   "Dazu das Gegenstück: ein Rahmen mit dem passenden Fenster. Das Info-Fenster nennt Fenstermaß und Wandstärke, falls du das Fenster in ein eigenes Teil schneiden willst.",
-   "Info-Fenster: Dehnung beim Einrasten und Fügekraft – mit Warnung, wenn der Haken in PLA brechen würde.",
-   "Schwalbenschwanz: Zinken und Nut mit einstellbarem Spiel und Flankenwinkel, zum Zusammenschieben großer Teile."
   ]
  }
 ]

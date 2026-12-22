@@ -317,8 +317,22 @@ fragment SolidOut fragment_main(VertexOut in [[stage_in]],
         if (back <= 0.0f) {
             float4 onPlane = uniforms.viewProjection * float4(in.world + ray * back, 1.0f);
             result.depth = saturate(onPlane.z / onPlane.w);
-            float light = 0.74f + 0.26f * abs(dot(normalize(n), normalize(uniforms.lightDirection)));
-            result.color = float4(s.albedo * light, 1.0f);
+            // Build 226 (Kai: „Da kann man nichts erkennen … die Kanten ein bisschen verdeutlichen“): die
+            // Schnittfläche bleibt in der Farbe des Körpers, aber etwas dunkler und mit feiner Schraffur – so hebt
+            // sie sich von den beleuchteten Außenflächen ab, ihr Umriss ist klar zu sehen.
+            float3 unit = normalize(n);
+            float3 hit = in.world + ray * back;
+            float3 helper = abs(unit.z) < 0.9f ? float3(0.0f, 0.0f, 1.0f) : float3(1.0f, 0.0f, 0.0f);
+            float3 across = normalize(cross(helper, unit));
+            float3 upward = cross(unit, across);
+            float spacing = 1.5f * exp2(max(0.0f, ceil(log2(max(footprint, 1e-4f) * 4.0f))));
+            float place = (dot(hit, across) + dot(hit, upward)) * 0.70710678f / spacing;
+            float distanceToLine = abs(fract(place) - 0.5f) * spacing;
+            float halfWidth = max(0.05f, footprint * 0.6f);
+            float stroke = 1.0f - smoothstep(halfWidth, halfWidth + max(footprint, 1e-4f), distanceToLine);
+            float light = 0.74f + 0.26f * abs(dot(unit, normalize(uniforms.lightDirection)));
+            float3 capColor = s.albedo * light * 0.84f;
+            result.color = float4(mix(capColor, capColor * 0.6f, stroke * 0.7f), 1.0f);
             return result;
         }
     }
