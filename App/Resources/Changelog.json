@@ -1,5 +1,16 @@
 [
  {
+  "build": 214,
+  "date": "22.12.2026",
+  "title": "Stapelkasten: Schildfeld mit fester Größe, Stapelnasen",
+  "details": [
+   "Das Schild ist jetzt immer 15 mm hoch und sitzt immer an derselben Stelle unten an der Front – egal wie hoch Kasten oder Frontlippe sind.",
+   "Die Schildbreite gibt es nur noch in festen Stufen (80, 60, 40, 30, 20 mm): die größte, die auf den Kasten passt. So brauchst du nur wenige Schildgrößen.",
+   "Stapelnasen oben: Sie fehlten wegen des Kernel-Fehlers aus Build 210 (Löcher im Profil). Mit der Korrektur stehen sie wieder auf dem Rand.",
+   "Bei eingeschalteten Stapelnasen sitzen unten in den Wänden die passenden Kerben."
+  ]
+ },
+ {
   "build": 213,
   "date": "22.12.2026",
   "title": "Box: Schiebedeckel mit Vierkant-Führung, Griff nach Wahl, Einrasten",
@@ -224,20 +235,6 @@
    "Ebene Fläche eines Körpers antippen: das Muster wird hineingeschnitten – durch den ganzen Körper oder bis zu einer Tiefe.",
    "„Abstand zum Rand“ hält das Muster rundum vom Rand der Form fern; es bleiben nur ganze Öffnungen.",
    "In eine Körperfläche schneidet der Generator höchstens 300 Öffnungen auf einmal. Lamellen gibt es bisher nur in der neuen Platte."
-  ]
- },
- {
-  "build": 194,
-  "date": "22.12.2026",
-  "title": "Neu: Mustergenerator – Gitterplatten mit Wabe, Raute, Dreieck, Lochblech, Lamellen",
-  "details": [
-   "ERSTELLEN › Muster (oder in der Suche „Muster“): eine Platte mit Rahmen, rechteckig oder rund, und darin ein Muster aus Öffnungen.",
-   "Neun Muster: Wabe, Raute, Dreieck, Quadrat, Ziegel, Rundloch versetzt, Rundloch gerade, Langloch, Lamellen.",
-   "Einstellbar: Größe der Öffnung, Breite der Stege, Streckung, Drehung des Musters, gerundete Ecken der Öffnungen.",
-   "Die Stege sind überall genau gleich breit – auch gestreckt und gedreht.",
-   "Am Rand bleiben nur ganze Öffnungen, oder sie werden am Rahmen angeschnitten.",
-   "Info-Fenster links: Zahl der Öffnungen, offene Fläche in cm² und Prozent, Material und Gewicht.",
-   "Dies ist der erste Teil. Das Muster in eine vorhandene Form oder Fläche zu legen folgt als nächster Build."
   ]
  }
 ]

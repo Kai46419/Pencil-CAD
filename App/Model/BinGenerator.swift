@@ -117,13 +117,20 @@ struct BinSpec: Equatable {
         return []
     }
 
-    /// Schild: Breite (höchstens 80 mm) und Höhe
+    /// Build 214 (Kai: „immer dieselbe Höhe … nicht, dass ich verschiedene Größen von Schildern drucken muss“):
+    /// das Schild ist immer 15 mm hoch und sitzt immer an derselben Stelle unten an der Front. Die Breite ist die
+    /// größte der festen Stufen, die auf den Kasten passt – so gibt es nur wenige Schildgrößen.
+    static let labelFixed: Double = 15
+    static let labelWidths: [Double] = [80, 60, 40, 30, 20]
     var labelWidth: Double {
         let room: Double = width - 2 * (radius + 1) - 2 * (Self.rail + Self.labelGap)
-        return min(room, 80).rounded(.down)
+        for size in Self.labelWidths where size <= room { return size }
+        return 0
     }
     var holderWidth: Double { labelWidth + 2 * (Self.rail + Self.labelGap) }
-    var labelHeight: Double { ((lip - Self.labelBottom) * 2).rounded(.down) / 2 }
+    var labelHeight: Double { Self.labelFixed }
+    /// Oberkante des Etikettenhalters über dem Boden
+    var holderTop: Double { Self.labelBottom + Self.labelFixed }
 
     /// Inhalt bis zur Oberkante der Frontlippe in mm³
     var volume: Double {
@@ -245,7 +252,9 @@ extension ModelStore {
         }
         if spec.label {
             guard spec.labelWidth >= 20 else { return (nil, "Für den Etikettenhalter ist der Kasten zu schmal.") }
-            guard spec.lip >= 14 else { return (nil, "Für den Etikettenhalter muss die Frontlippe mindestens 14 mm hoch sein.") }
+            guard spec.lip >= spec.holderTop + 1 else {
+                return (nil, "Für den Etikettenhalter muss die Frontlippe mindestens 18 mm hoch sein.")
+            }
         }
 
         let height: Double = spec.height
@@ -360,6 +369,7 @@ extension ModelStore {
             let slotHigh: SIMD3<Double> = origin + SIMD3<Double>(slotFront + BinSpec.slot, labelHalf + BinSpec.labelGap,
                                                                  spec.lip + 4.3)
             let windowLow: SIMD3<Double> = origin + SIMD3<Double>(outer - 1, -labelHalf + 3, BinSpec.labelBottom + 3)
+            // Schlitz und Fenster reichen bis über die Lippe; der Schnitt weiter unten kürzt den Halter auf Schildhöhe
             let windowHigh: SIMD3<Double> = origin + SIMD3<Double>(slotFront + BinSpec.slot / 2, labelHalf - 3, spec.lip + 5.1)
             guard let slot = binBlock(from: slotLow, to: slotHigh),
                   let window = binBlock(from: windowLow, to: windowHigh) else { return (nil, failed) }
@@ -368,8 +378,16 @@ extension ModelStore {
         }
 
         guard let tool = PCKShape.compound(tools),
-              let cut = block.cutting(tool, fuzzy: 0),
-              let body = cut.validatedSolid() else { return (nil, failed) }
+              var cut = block.cutting(tool, fuzzy: 0) else { return (nil, failed) }
+        // Build 214: der Etikettenhalter endet an der Oberkante des Schilds – der Vorsprung darüber fällt weg, auch
+        // wenn die Frontlippe höher ist. Eigener Schnitt: gelingt er nicht, bleibt der Halter eben so hoch wie die Lippe.
+        if spec.label, spec.lip > spec.holderTop + 0.5,
+           let above = binBlock(from: origin + SIMD3<Double>(outer - 1, -spec.holderWidth / 2 - 1, spec.holderTop),
+                                to: origin + SIMD3<Double>(spec.front, spec.holderWidth / 2 + 1, height + 2)),
+           let trimmed = cut.cutting(above, fuzzy: 0), trimmed.volume > 1e-6 {
+            cut = trimmed
+        }
+        guard let body = cut.validatedSolid() else { return (nil, failed) }
 
         // Lose Teile liegen druckfertig neben dem Kasten (in +Y) oder sitzen an ihrem Platz
         var beside: Double = spec.width / 2 + 12
