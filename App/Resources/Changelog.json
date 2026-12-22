@@ -1,5 +1,17 @@
 [
  {
+  "build": 208,
+  "date": "22.12.2026",
+  "title": "Neu: Schilder mit Text",
+  "details": [
+   "ERSTELLEN › Schild (oder in der Suche „Schild“, „Etikett“ oder „Anhänger“).",
+   "Bis zu drei Zeilen Text eintippen. Mit „Schrift einpassen“ wird die Schrift so groß wie möglich gesetzt, sonst gilt die eingestellte Schrifthöhe. Acht Schriften zur Wahl.",
+   "Vorlagen: Namensschild 76 × 25, Türschild 149 × 52,5, Etikett 36 × 11, Anhänger mit Loch. Formen: abgerundet, Pille, Sechseck.",
+   "Schrift erhaben (eigener Körper für den Farbwechsel), vertieft, bündig eingelegt in zweiter Farbe oder ganz ausgeschnitten.",
+   "Dazu Rahmen (bei erhabener Schrift) und 1, 2 oder 4 Befestigungslöcher. Das Info-Fenster nennt die erreichte Schrifthöhe und warnt, wenn sie zu klein zum Drucken wird."
+  ]
+ },
+ {
   "build": 207,
   "date": "22.12.2026",
   "title": "Neu: Buchsen, Abstandshalter und Scheiben",
@@ -233,14 +245,6 @@
    "Darunter stehen die Werte, die bisher rechts unter „Vorschau“ standen: Wand, Deckel-Ø, Inhalt, Material und Gewicht, dazu Hinweise zum Drucken.",
    "Neu: Haken „Testdruck – nur der Verschluss“. Dann entstehen nur ein kurzes Rohrstück mit dem Gewinde (oder Absatz, Nocken) und der Deckel dazu, beim Schraubdeckel als offener Ring. So lässt sich das Spiel prüfen, bevor das ganze Rohr gedruckt wird.",
    "Das Feld „Position“ ist entfernt. Das Rohr steht neben den vorhandenen Körpern und lässt sich danach wie jeder Körper verschieben."
-  ]
- },
- {
-  "build": 188,
-  "date": "21.12.2026",
-  "title": "Bajonett: runder Rasthöcker",
-  "details": [
-   "Der Höcker, über den die Nocke kurz vor dem Anschlag einrastet, ist jetzt rund statt eckig. So gleitet die Nocke beim Auf- und Zudrehen darüber, statt an einer Kante zu hängen."
   ]
  }
 ]

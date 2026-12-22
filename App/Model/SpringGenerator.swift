@@ -100,14 +100,14 @@ struct SpringSpec: Equatable {
     /// Breite der Kerbe, mit der der Spalt an der Nabe beginnt: kein messerscharfer Keil, sondern ein stumpfes Ende
     var notch: Double { min(0.3, gap * 0.6) }
     /// Winkel, ab dem das Band frei von der Nabe ist
-    var free: Double { release + notch / growth }
+    var freeAngle: Double { release + notch / growth }
     func outerEdge(_ angle: Double) -> Double { hub / 2 + growth * angle }
     func innerEdge(_ angle: Double) -> Double { hub / 2 - blade + growth * angle }
     /// Größter Durchmesser (über den Haken)
     var spiralOuter: Double { 2 * (outerEdge(sweep) + max(hook, 0)) }
     /// Länge des freien Bands
     var bandLength: Double {
-        let from: Double = free
+        let from: Double = freeAngle
         let to: Double = sweep
         let start: Double = hub / 2 - blade / 2
         return start * (to - from) + growth * (to * to - from * from) / 2
@@ -251,7 +251,7 @@ enum SpringProfile {
     /// Flachspirale: Nabe, Band und Haken als eine Kontur gegen den Uhrzeigersinn, Nabe im Ursprung
     static func spiral(_ spec: SpringSpec, origin: SIMD3<Double>) -> [NSNumber] {
         let hubRadius: Double = spec.hub / 2
-        let release: Double = spec.free
+        let release: Double = spec.freeAngle
         let sweep: Double = spec.sweep
         func polar(_ radius: Double, _ angle: Double) -> SIMD2<Double> {
             SIMD2<Double>(radius * cos(angle), radius * sin(angle))

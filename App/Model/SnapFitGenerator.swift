@@ -129,13 +129,13 @@ enum SnapFitProfile {
         pen.line(to: SIMD2<Double>(spec.back, long))
         // Rückseite schräg hinunter, Rundung an der Wurzel
         let lean: Double = atan2(long, spec.back)
-        let open: Double = Double.pi - lean
-        let reach: Double = r / tan(open / 2)
+        let spread: Double = Double.pi - lean
+        let reach: Double = r / tan(spread / 2)
         let along = SIMD2<Double>(cos(lean), sin(lean))
         let middle: Double = (lean + Double.pi) / 2
         let toward = SIMD2<Double>(cos(middle), sin(middle))
         pen.line(to: along * reach)
-        pen.arc(through: toward * (r / sin(open / 2) - r), to: SIMD2<Double>(-reach, 0))
+        pen.arc(through: toward * (r / sin(spread / 2) - r), to: SIMD2<Double>(-reach, 0))
         pen.line(to: SIMD2<Double>(-m, 0))
         pen.line(to: SIMD2<Double>(-m, -spec.base))
         return pen.code
@@ -165,10 +165,10 @@ enum SnapFitProfile {
         let half: Double = spec.barWidth / 2
         let shift: Double = spec.play / cos(spec.angle * Double.pi / 180)
         let mouth: Double = spec.tailRoot / 2 + shift
-        let floor: Double = spec.tailWidth / 2 + shift + spec.play * spec.slope
+        let ground: Double = spec.tailWidth / 2 + shift + spec.play * spec.slope
         let top: Double = spec.bar + spec.tailHeight + spec.play
         return [SIMD2<Double>(-half, 0), SIMD2<Double>(half, 0), SIMD2<Double>(half, top), SIMD2<Double>(mouth, top),
-                SIMD2<Double>(floor, spec.bar), SIMD2<Double>(-floor, spec.bar), SIMD2<Double>(-mouth, top), SIMD2<Double>(-half, top)]
+                SIMD2<Double>(ground, spec.bar), SIMD2<Double>(-ground, spec.bar), SIMD2<Double>(-mouth, top), SIMD2<Double>(-half, top)]
     }
 }
 

@@ -85,6 +85,8 @@ enum ModelCommandID: String, CaseIterable {
     case genSnapFit
     // Build 207: Buchse / Scheibe (SpacerGenCommand.swift)
     case genSpacer
+    // Build 208: Schild (SignGenCommand.swift)
+    case genSign
     // Blech (Punkt 16, App/Sheet/SheetUI*.swift)
     case sheetFlange, sheetPathFlange, sheetHem, sheetFold, sheetPerforate, sheetConvert
     case sheetUnfold, sheetRefold, sheetFlatPattern, sheetRules, sheetRuleList

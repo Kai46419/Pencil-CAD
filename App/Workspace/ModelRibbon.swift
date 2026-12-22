@@ -197,6 +197,9 @@ enum ModelRibbon {
             // Build 207: Buchse / Scheibe
             list.append(command(.genSpacer, "Buchse / Scheibe", "Scheiben, Abstandshalter, Bundbuchsen",
                                 "circle.dashed.inset.filled", heading: "GENERATOREN", featured: true, ws))
+            // Build 208: Schild
+            list.append(command(.genSign, "Schild", "Schilder mit Text, bis zu drei Zeilen",
+                                "textformat.abc", heading: "GENERATOREN", featured: true, ws))
             // Build 100 (Kai): Drehen, Sweep, Loft und Dünn extrudieren brauchen eine sichtbare Skizze. Nach
             // „Skizze fertig“ und Extrudieren ist sie meist ausgeblendet – dann grau mit Hinweis statt wirkungslos.
             let visible = model.sketches.filter { !$0.isHidden }

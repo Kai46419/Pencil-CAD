@@ -232,6 +232,9 @@ extension ToolGuides {
         case "genBox":
             return n("genBox", "Länge, Breite und Höhe eingeben", "Fächer und Deckel wählen",
                      "OK – Box und Deckel liegen druckfertig nebeneinander")
+        case "genSign":
+            return n("genSign", "Text eintippen – bis zu drei Zeilen", "Vorlage oder eigene Maße, Form und Löcher wählen",
+                     "Schrift erhaben, vertieft, bündig oder ausgeschnitten – dann OK")
         case "genSpacer":
             return n("genSpacer", "Art und Schraubengröße wählen – Loch und Außenmaß stehen dann schon", "Länge, Form und Senkung einstellen",
                      "OK – mit „Anzahl“ liegen mehrere Teile druckfertig nebeneinander")
@@ -1577,6 +1580,27 @@ extension GuideDrawing {
             penScreen(sp(0.5, 0.4), tapAt: 0.3)
             pill("Download", at: sp(0.5, 0.66), opacity: e(0.4, 0.46) * (1 - e(0.6, 0.66)) * f)
             pill("In der Schriftliste ✓", at: sp(0.5, 0.88), color: Color.green, opacity: e(0.66, 0.74) * f)
+        case "genSign":
+            // Build 208: Platte erscheint, die Buchstaben zeichnen sich und wachsen aus der Platte
+            let appear = e(0.04, 0.14) * f
+            let draw = e(0.2, 0.52)
+            let lift = e(0.58, 0.8)
+            let o = V(10, 18, 0)
+            box(o, V(50, 20, 2), top: Color.secondary.opacity(0.08), opacity: appear)
+            let z: Double = 2 + 2.5 * lift
+            // Drei einfache Buchstaben: A, B, C
+            let a: [V] = [V(o.x + 8, o.y + 5, z), V(o.x + 12, o.y + 15, z), V(o.x + 16, o.y + 5, z)]
+            let bar: [V] = [V(o.x + 9.6, o.y + 9, z), V(o.x + 14.4, o.y + 9, z)]
+            let b: [V] = [V(o.x + 21, o.y + 5, z), V(o.x + 21, o.y + 15, z), V(o.x + 26, o.y + 14, z), V(o.x + 26, o.y + 10.5, z),
+                          V(o.x + 21, o.y + 10, z), V(o.x + 27, o.y + 9, z), V(o.x + 27, o.y + 5.5, z), V(o.x + 21, o.y + 5, z)]
+            let c: [V] = [V(o.x + 41, o.y + 13.5, z), V(o.x + 38, o.y + 15, z), V(o.x + 34, o.y + 13, z), V(o.x + 33, o.y + 10, z),
+                          V(o.x + 34, o.y + 7, z), V(o.x + 38, o.y + 5, z), V(o.x + 41, o.y + 6.5, z)]
+            path3(a, progress: draw, color: blue, width: 2.4, opacity: f)
+            path3(bar, progress: draw, color: blue, width: 2.4, opacity: f)
+            path3(b, progress: draw, color: blue, width: 2.4, opacity: f)
+            path3(c, progress: draw, color: blue, width: 2.4, opacity: f)
+            pill("Text eintippen", at: sp(0.5, 0.1), opacity: e(0.2, 0.26) * (1 - e(0.52, 0.58)) * f)
+            pill("erhaben, vertieft oder ausgeschnitten", at: sp(0.5, 0.1), opacity: e(0.6, 0.66) * (1 - e(0.9, 0.96)) * f)
         case "genSpacer":
             // Build 207: Scheibe, Buchse und Bundbuchse erscheinen nebeneinander, eine Schraube fährt durch die Buchse
             let first = e(0.05, 0.18) * f
@@ -1619,7 +1643,7 @@ extension GuideDrawing {
         case "genBearing":
             // Build 205: zwei Ringe erscheinen, die Rollen dazwischen, dann dreht sich der Innenring
             let appear = e(0.04, 0.16) * f
-            let fill = e(0.2, 0.5)
+            let gather = e(0.2, 0.5)
             let turn = e(0.56, 0.9)
             let c = V(34, 28, 6)
             path3(ring(c, 22, n: 48), closed: true, color: line, width: 1.6, opacity: appear)
@@ -1628,7 +1652,7 @@ extension GuideDrawing {
             path3(ring(c, 5, n: 24), closed: true, color: line, width: 1.6, opacity: appear)
             let rollers = 8
             for index in 0..<rollers {
-                let shown: Double = min(max(fill * Double(rollers) - Double(index), 0), 1)
+                let shown: Double = min(max(gather * Double(rollers) - Double(index), 0), 1)
                 let angle: Double = 2 * Double.pi * Double(index) / Double(rollers) + turn * Double.pi / 4
                 let m = V(c.x + 13.5 * cos(angle), c.y + 13.5 * sin(angle), c.z)
                 path3(ring(m, 4, n: 20), closed: true, color: blue, width: 1.8, opacity: shown * f)

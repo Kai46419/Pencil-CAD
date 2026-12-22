@@ -271,6 +271,12 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.genSpacer)
             },
+            CommandItem(id: "genSign", title: "Schild", subtitle: "Namens-, Tür- und Typenschilder mit Text",
+                        systemImage: "textformat.abc",
+                        keywords: "schild schilder namensschild türschild typenschild etikett anhänger schlüsselanhänger text beschriftung label sign nameplate gravur generator") { [weak self] in
+                self?.showsCommandSearch = false
+                self?.startCommand(.genSign)
+            },
             CommandItem(id: "start.freeform", title: "Neue Freiform", subtitle: "Glatte Form am Käfig ziehen – exakte Flächen",
                         systemImage: "hand.draw", keywords: "freiform form formen modellieren käfig ziehen herausziehen skulptur organisch t-spline fusion") { [weak self] in
                 self?.showsCommandSearch = false

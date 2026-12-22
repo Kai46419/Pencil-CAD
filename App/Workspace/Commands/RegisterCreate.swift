@@ -25,6 +25,7 @@ extension ModelCommands {
         register(BearingGenCommand.self)
         register(SnapFitGenCommand.self)
         register(SpacerGenCommand.self)
+        register(SignGenCommand.self)
         register(BoxCommand.self)
         register(CylinderCommand.self)
         register(SphereCommand.self)
