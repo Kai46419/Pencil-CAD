@@ -1,5 +1,16 @@
 [
  {
+  "build": 228,
+  "date": "22.12.2026",
+  "title": "Box mit Schiebedeckel war verschwunden – behoben · Schnittfläche farbig abgesetzt",
+  "details": [
+   "Boxen-Generator, Schiebedeckel mit Vierkant-Führung: von der Box blieb nur ein Splitter, zu sehen war nur der Deckel. Der Fehler steckte im Schnitt der Nut und betraf auch den Schiebedeckel an der Seite.",
+   "Misslingt der Schnitt doch einmal, kommt jetzt eine Meldung statt einer kaputten Box.",
+   "Schnittansicht: die Schnittfläche hat jetzt einen eigenen warmen Farbton mit kräftigerer Schraffur und hebt sich klar vom grauen Körper ab.",
+   "Kanten der Rückseite liegen seltener auf der Schnittfläche. Gestrichelte verdeckte Kanten bleiben sichtbar."
+  ]
+ },
+ {
   "build": 227,
   "date": "22.12.2026",
   "title": "Schnittansicht: Fehler behoben – nur noch die Schnittfläche ist schraffiert",
@@ -206,18 +217,6 @@
    "Das Menü ist dadurch wieder kurz: Profil, Bohrungen und Grundkörper sind ohne Scrollen zu sehen.",
    "Der Zustand bleibt erhalten – wer die Generatoren oft braucht, lässt sie einfach aufgeklappt.",
    "Die Suche findet jeden Generator weiterhin direkt."
-  ]
- },
- {
-  "build": 208,
-  "date": "22.12.2026",
-  "title": "Neu: Schilder mit Text",
-  "details": [
-   "ERSTELLEN › Schild (oder in der Suche „Schild“, „Etikett“ oder „Anhänger“).",
-   "Bis zu drei Zeilen Text eintippen. Mit „Schrift einpassen“ wird die Schrift so groß wie möglich gesetzt, sonst gilt die eingestellte Schrifthöhe. Acht Schriften zur Wahl.",
-   "Vorlagen: Namensschild 76 × 25, Türschild 149 × 52,5, Etikett 36 × 11, Anhänger mit Loch. Formen: abgerundet, Pille, Sechseck.",
-   "Schrift erhaben (eigener Körper für den Farbwechsel), vertieft, bündig eingelegt in zweiter Farbe oder ganz ausgeschnitten.",
-   "Dazu Rahmen (bei erhabener Schrift) und 1, 2 oder 4 Befestigungslöcher. Das Info-Fenster nennt die erreichte Schrifthöhe und warnt, wenn sie zu klein zum Drucken wird."
   ]
  }
 ]

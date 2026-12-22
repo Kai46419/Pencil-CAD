@@ -488,6 +488,8 @@ extension ModelStore {
             guard spec.wall >= 1.6 else { return (nil, "Für den Schiebedeckel muss die Wand mindestens 1,6 mm dick sein.") }
             guard let space = slideSolid(spec, origin: origin, shrink: 0, top: height + 1, front: -spec.length / 2 - 1),
                   let grooved = body.cutting(space) else { return (nil, failed) }
+            // Build 228: Der Schnitt darf nur Nut und Einschub wegnehmen – bleibt fast nichts übrig, ist er misslungen
+            guard grooved.volume > body.volume * 0.5 else { return (nil, failed) }
             body = grooved
             // Rastnase: flacher Wulst auf dem vorderen Rand, der Deckel schnappt mit einer Rille darüber ein
             if spec.snap, let bump = slideDetent(spec, origin: origin, extra: 0), let joined = body.fusing(bump) {
@@ -805,7 +807,10 @@ extension ModelStore {
             guard top - low > 0.2, narrowBack - front > 1,
                   let open = PCKShape.box(width: narrowBack - front, depth: 2 * narrowHalf, height: top - low)
                     .translated(by: origin + SIMD3<Double>((front + narrowBack) / 2, 0, low)) else { return slab }
-            return PCKShape.compound([slab, open])
+            // Build 228: Platte und Einschub überlappen sich. Als loses Paar taugten sie nicht als Schnittwerkzeug –
+            // der Schnitt ließ von der Box nur einen Splitter übrig (Kais Foto: nur der Deckel war zu sehen).
+            // Deshalb zu einem Körper vereinen.
+            return slab.fusing(open)
         }
         let bottom: Double = spec.slideBottom
         let depth: Double = spec.grooveDepth

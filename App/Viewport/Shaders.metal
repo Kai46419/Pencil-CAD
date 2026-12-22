@@ -323,7 +323,7 @@ fragment SolidOut fragment_main(VertexOut in [[stage_in]],
             // Schnitt blickt.
             float4 onPlane = uniforms.viewProjection * float4(in.world + ray * back, 1.0f);
             float planeDepth = saturate(onPlane.z / onPlane.w);
-            float3 lifted = in.world + (uniforms.eye.xyz - in.world) * (uniforms.eye.w * 1.2f);
+            float3 lifted = in.world + (uniforms.eye.xyz - in.world) * (uniforms.eye.w * 2.0f);
             float4 nearer = uniforms.viewProjection * float4(lifted, 1.0f);
             result.depth = max(planeDepth, saturate(nearer.z / nearer.w));
             // Build 226 (Kai: „Da kann man nichts erkennen … die Kanten ein bisschen verdeutlichen“): die
@@ -340,8 +340,11 @@ fragment SolidOut fragment_main(VertexOut in [[stage_in]],
             float halfWidth = max(0.05f, footprint * 0.6f);
             float stroke = 1.0f - smoothstep(halfWidth, halfWidth + max(footprint, 1e-4f), distanceToLine);
             float light = 0.74f + 0.26f * abs(dot(unit, normalize(uniforms.lightDirection)));
-            float3 capColor = s.albedo * light * 0.84f;
-            result.color = float4(mix(capColor, capColor * 0.6f, stroke * 0.7f), 1.0f);
+            // Build 228 (Kai: „macht das doch einfach grafische Unterschiede … von der Farbe her ist immer noch
+            // schwer zu erkennen“): die Schnittfläche bekommt einen eigenen warmen Farbton und kräftigere Schraffur
+            float3 accent = float3(0.96f, 0.58f, 0.24f);
+            float3 capColor = mix(s.albedo, accent, 0.55f) * light;
+            result.color = float4(mix(capColor, capColor * 0.45f, stroke * 0.85f), 1.0f);
             return result;
         }
     }
