@@ -315,8 +315,17 @@ fragment SolidOut fragment_main(VertexOut in [[stage_in]],
         float back = abs(along) > 1e-5f ? (uniforms.clipPlane.w - dot(n, in.world)) / along : 1.0f;
         // Nur wenn die Schnittebene zwischen Auge und Innenseite liegt (sonst offene Fläche von hinten)
         if (back <= 0.0f) {
+            // Build 227: Die Tiefe der Schnittebene für jede Innenseite war falsch – auch Innenseiten, die hinter
+            // einer Außenfläche liegen, rückten damit nach vorn und übermalten den ganzen Körper (Kais Fotos vom
+            // Lager: alles eine Fläche). Jetzt bleibt die Innenseite an ihrem Ort und rückt nur ein kleines Stück
+            // zum Auge (etwas mehr als die Kantenlinien, damit die Kanten der Rückseite nicht auf der
+            // Schnittfläche liegen), nie vor die Schnittebene. So gewinnt sie nur dort, wo man wirklich durch den
+            // Schnitt blickt.
             float4 onPlane = uniforms.viewProjection * float4(in.world + ray * back, 1.0f);
-            result.depth = saturate(onPlane.z / onPlane.w);
+            float planeDepth = saturate(onPlane.z / onPlane.w);
+            float3 lifted = in.world + (uniforms.eye.xyz - in.world) * (uniforms.eye.w * 1.2f);
+            float4 nearer = uniforms.viewProjection * float4(lifted, 1.0f);
+            result.depth = max(planeDepth, saturate(nearer.z / nearer.w));
             // Build 226 (Kai: „Da kann man nichts erkennen … die Kanten ein bisschen verdeutlichen“): die
             // Schnittfläche bleibt in der Farbe des Körpers, aber etwas dunkler und mit feiner Schraffur – so hebt
             // sie sich von den beleuchteten Außenflächen ab, ihr Umriss ist klar zu sehen.

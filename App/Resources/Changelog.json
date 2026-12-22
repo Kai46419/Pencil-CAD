@@ -1,5 +1,15 @@
 [
  {
+  "build": 227,
+  "date": "22.12.2026",
+  "title": "Schnittansicht: Fehler behoben – nur noch die Schnittfläche ist schraffiert",
+  "details": [
+   "In der Schnittansicht war der ganze Körper mit der Schnittfläche übermalt (seit Build 211, in 226 mit Schraffur). Der Fehler lag in der Tiefe der Schnittfläche, nicht am Lager.",
+   "Jetzt sind die Außenflächen normal schattiert, schraffiert ist nur noch, wo man wirklich durch den Schnitt ins Material blickt.",
+   "Bekannte Grenze: sehr dünne Wände (unter etwa 0,5 mm bei normalem Abstand) können in der Schnittansicht noch schraffiert erscheinen."
+  ]
+ },
+ {
   "build": 226,
   "date": "22.12.2026",
   "title": "Schnittansicht wieder erkennbar: Schattierung zurück, Schnittfläche schraffiert · Lager dreht sich",
@@ -208,18 +218,6 @@
    "Vorlagen: Namensschild 76 × 25, Türschild 149 × 52,5, Etikett 36 × 11, Anhänger mit Loch. Formen: abgerundet, Pille, Sechseck.",
    "Schrift erhaben (eigener Körper für den Farbwechsel), vertieft, bündig eingelegt in zweiter Farbe oder ganz ausgeschnitten.",
    "Dazu Rahmen (bei erhabener Schrift) und 1, 2 oder 4 Befestigungslöcher. Das Info-Fenster nennt die erreichte Schrifthöhe und warnt, wenn sie zu klein zum Drucken wird."
-  ]
- },
- {
-  "build": 207,
-  "date": "22.12.2026",
-  "title": "Neu: Buchsen, Abstandshalter und Scheiben",
-  "details": [
-   "ERSTELLEN › Buchse / Scheibe (oder in der Suche „Buchse“, „Scheibe“ oder „Abstandshalter“).",
-   "Art wählen: Scheibe, Buchse oder Bundbuchse. Mit der Schraubengröße (M3 bis M8) stehen Loch und Außenmaß schon richtig, alles bleibt änderbar.",
-   "Außen rund oder Sechskant. Oben auf Wunsch eine Senkung für Zylinderkopf oder Senkkopf.",
-   "„Anzahl“ legt bis zu 50 Stück druckfertig im Raster nebeneinander.",
-   "Ansicht „Schnitt“ zeigt Loch, Bund und Senkung."
   ]
  }
 ]
