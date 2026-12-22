@@ -467,34 +467,34 @@ extension ModelStore {
         // oben am Rand in einer Rundung über. Die Rundungen sind kurze gerade Stücke (keine Fläche berührt eine
         // andere nur tangential); die obere endet 12° vor der Waagerechten und läuft gerade über den Rand hinaus.
         var wedge: [NSNumber] = []
-        let run: Double = (height - spec.lip) / sin(angle)
-        let lower: Double = min(6, run * 0.3 / tan(angle / 2))
-        let upper: Double = min(8, run * 0.3 / tan(angle / 2))
-        let along = SIMD2<Double>(cos(angle), sin(angle))
+        let slopeRun: Double = (height - spec.lip) / sin(angle)
+        let lowRound: Double = min(6, slopeRun * 0.3 / tan(angle / 2))
+        let highRound: Double = min(8, slopeRun * 0.3 / tan(angle / 2))
+        let slopeAlong = SIMD2<Double>(cos(angle), sin(angle))
         let foot = SIMD2<Double>(startX, spec.lip)
-        let crown: SIMD2<Double> = foot + along * run
+        let crown: SIMD2<Double> = foot + slopeAlong * slopeRun
         wedge += xyz(frontX, sideY, spec.lip)
-        if lower >= 1, upper >= 1 {
-            let steps = 6
+        if lowRound >= 1, highRound >= 1 {
+            let roundSteps = 6
             // Unten: Mittelpunkt über der Lippe, Bogen von senkrecht nach unten bis zur Schräge
-            let lowCenter = SIMD2<Double>(startX - lower * tan(angle / 2), spec.lip + lower)
-            for index in 0...steps {
-                let turn: Double = -Double.pi / 2 + angle * Double(index) / Double(steps)
-                wedge += xyz(lowCenter.x + lower * cos(turn), sideY, lowCenter.y + lower * sin(turn))
+            let lowCenter = SIMD2<Double>(startX - lowRound * tan(angle / 2), spec.lip + lowRound)
+            for index in 0...roundSteps {
+                let turn: Double = -Double.pi / 2 + angle * Double(index) / Double(roundSteps)
+                wedge += xyz(lowCenter.x + lowRound * cos(turn), sideY, lowCenter.y + lowRound * sin(turn))
             }
             // Oben: Mittelpunkt unter dem Rand, Bogen von der Schräge bis 12° vor der Waagerechten
-            let highCenter = SIMD2<Double>(crown.x + upper * tan(angle / 2), height - upper)
-            let rest: Double = 12 * Double.pi / 180
-            var last = SIMD2<Double>(0, 0)
-            for index in 0...steps {
-                let turn: Double = Double.pi / 2 + angle - (angle - rest) * Double(index) / Double(steps)
-                last = SIMD2<Double>(highCenter.x + upper * cos(turn), highCenter.y + upper * sin(turn))
-                wedge += xyz(last.x, sideY, last.y)
+            let highCenter = SIMD2<Double>(crown.x + highRound * tan(angle / 2), height - highRound)
+            let restAngle: Double = 12 * Double.pi / 180
+            var lastPoint = SIMD2<Double>(0, 0)
+            for index in 0...roundSteps {
+                let turn: Double = Double.pi / 2 + angle - (angle - restAngle) * Double(index) / Double(roundSteps)
+                lastPoint = SIMD2<Double>(highCenter.x + highRound * cos(turn), highCenter.y + highRound * sin(turn))
+                wedge += xyz(lastPoint.x, sideY, lastPoint.y)
             }
             // Gerade weiter in der letzten Richtung bis über den Rand, dann senkrecht nach oben
-            let over: Double = (height + 0.6 - last.y) / sin(rest)
-            wedge += xyz(last.x + over * cos(rest), sideY, height + 0.6)
-            wedge += xyz(last.x + over * cos(rest), sideY, wedgeTop)
+            let overshoot: Double = (height + 0.6 - lastPoint.y) / sin(restAngle)
+            wedge += xyz(lastPoint.x + overshoot * cos(restAngle), sideY, height + 0.6)
+            wedge += xyz(lastPoint.x + overshoot * cos(restAngle), sideY, wedgeTop)
         } else {
             wedge += xyz(startX, sideY, spec.lip)
             wedge += xyz(endX, sideY, wedgeTop)

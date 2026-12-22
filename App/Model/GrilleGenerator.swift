@@ -897,6 +897,71 @@ extension ModelStore {
         return (trimmed, result, outline.area, nil)
     }
 
+    /// Build 223 (Kai: „nur als Skizzenvorschau … so dass ich die Auswahl schneller treffen kann“): das Muster in einer
+    /// Skizzenform nur als Linien – kein Körper, kein Schnitt, deshalb sofort da. Öffnungen am Rand sind ganz
+    /// gezeichnet; abgeschnitten werden sie erst beim Bauen der Platte.
+    func grilleLines(in ref: RegionRef, spec: GrilleSpec) -> (lines: [[SIMD3<Float>]], layout: GrilleLayoutResult?, area: Double, error: String?) {
+        guard sketches.indices.contains(ref.sketch), sketches[ref.sketch].regions.indices.contains(ref.region) else {
+            return ([], nil, 0, "Die gewählte Skizzenform gibt es nicht mehr – bitte neu antippen.")
+        }
+        guard spec.border >= 0.8 else { return ([], nil, 0, "Der Abstand zum Rand muss mindestens 0,8 mm sein.") }
+        guard spec.opening >= 1 else { return ([], nil, 0, "Die Öffnung muss mindestens 1 mm groß sein.") }
+        guard spec.web >= 0.4 else { return ([], nil, 0, "Der Steg muss mindestens 0,4 mm breit sein.") }
+        let sketch = sketches[ref.sketch]
+        let region = sketch.regions[ref.region]
+        let plane = sketch.plane
+        var outline = GrilleOutline()
+        outline.outer = region.polygon
+        outline.holes = region.holes.map { $0.polygon }
+        for loop in [outline.outer] + outline.holes {
+            for index in 0..<loop.count {
+                outline.segments.append((a: loop[index], b: loop[(index + 1) % loop.count]))
+            }
+        }
+        outline.measure()
+        guard outline.outer.count >= 3 else { return ([], nil, 0, "Die Skizzenform ist nicht geschlossen.") }
+        let built = GrilleLayout.cells(spec, in: outline, margin: spec.border)
+        guard var layout = built.result else { return ([], nil, 0, built.error ?? "Maße ungültig.") }
+        var cells: [GrilleCell] = layout.cells
+        if spec.clipped {
+            let edge: [GrilleCell] = GrilleLayout.edgeCells(spec, in: outline, margin: spec.border)
+            cells += edge
+            layout.cut = edge.count
+            layout.cells = cells
+        }
+        // Knapp über der Skizzenebene, damit die Linien nicht in der Fläche flimmern
+        let lift: SIMD3<Double> = plane.normal * 0.05
+        func lifted(_ point: SIMD2<Double>) -> SIMD3<Float> { SIMD3<Float>(plane.world(point) + lift) }
+        var lines: [[SIMD3<Float>]] = []
+        for cell in cells {
+            var points: [SIMD2<Double>] = []
+            switch cell {
+            case .polygon(let corners):
+                points = corners
+            case .circle(let center, let radius):
+                for index in 0..<20 {
+                    let turn: Double = 2 * Double.pi * Double(index) / 20
+                    points.append(center + SIMD2<Double>(cos(turn), sin(turn)) * radius)
+                }
+            case .slot(let from, let to, let radius):
+                let length: Double = simd_distance(from, to)
+                let along: SIMD2<Double> = length > 1e-9 ? (to - from) / length : SIMD2<Double>(1, 0)
+                let base: Double = atan2(along.y, along.x)
+                for index in 0...8 {
+                    let turn: Double = base - Double.pi / 2 + Double.pi * Double(index) / 8
+                    points.append(to + SIMD2<Double>(cos(turn), sin(turn)) * radius)
+                }
+                for index in 0...8 {
+                    let turn: Double = base + Double.pi / 2 + Double.pi * Double(index) / 8
+                    points.append(from + SIMD2<Double>(cos(turn), sin(turn)) * radius)
+                }
+            }
+            guard points.count >= 3, let first = points.first else { continue }
+            lines.append((points + [first]).map(lifted))
+        }
+        return (lines, layout, outline.area, nil)
+    }
+
     /// Muster in eine ebene Fläche eines Körpers schneiden (Kai: „Ja, ich möchte die auch schneiden können“).
     /// depth = Tiefe ab der Fläche, 0 = durch den ganzen Körper. Liefert den geänderten Körper.
     func grilleCut(_ face: FaceRef, spec: GrilleSpec, depth: Double) -> (shape: PCKShape?, layout: GrilleLayoutResult?, area: Double, error: String?) {

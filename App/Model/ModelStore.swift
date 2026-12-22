@@ -490,6 +490,9 @@ final class ModelStore: ObservableObject {
     /// Projektvariablen (Einfügen › Variable), nutzbar in jedem Zahlenfeld und in Skizzenmaßen
     @Published private(set) var variables: [ProjectVariable] = []
     @Published var message: String?
+    /// Build 223 (Kai: „nur als Skizzenvorschau mit dem Muster“): Umrisse des Musters im Mustergenerator, solange noch
+    /// kein Körper gerechnet ist (Weltkoordinaten; nur bei offenem Mustergenerator gezeichnet)
+    @Published var patternLines: [[SIMD3<Float>]] = []
     /// Build 41 (N1/C3): Grund, warum das Projekt nicht vollständig geladen wurde. Solange gesetzt, verweigert save()
     /// das Überschreiben der Projektdateien (sonst bestätigte das nächste Speichern ein leeres bzw. unvollständiges
     /// Modell und verwürfe die Sicherung der Speichertransaktion).

@@ -916,6 +916,10 @@ final class ViewportView: MTKView {
             }
         }
 
+        // Build 223: Muster des Mustergenerators als Linien – die schnelle Vorschau, bevor ein Körper gerechnet wird
+        if workspace.command?.id == .genGrille, !model.patternLines.isEmpty {
+            groups.append(LineGroup(polylines: model.patternLines, color: Self.previewBlue, width: 1.3, onTop: true))
+        }
         for (index, stored) in model.sketches.enumerated() where !stored.isHidden && stored.id != model.previewHiddenSketch {
             if sketch.isActive, index == workspace.editingSketchIndex { continue }
             // Skizze, die gerade verschoben wird, an der neuen Stelle zeigen

@@ -29,6 +29,8 @@ enum GrilleKey {
     /// Build 195: Ziel („plate“ = neue Platte, „shape“ = Form oder Fläche), Schnitt durch den ganzen Körper, Tiefe
     static let target = "target"
     static let through = "through"
+    /// Build 223: Vorschau in einer Skizzenform als „lines“ (nur Umrisse, schnell) oder „solid“ (Körper)
+    static let preview = "preview"
     static let depth = "depth"
     /// Auswahlfeld für die Form bzw. Fläche
     static let shape = "shape"
@@ -55,6 +57,8 @@ enum GrilleGenCommand: ModelCommandDriver {
 
     static func make(_ ws: Workspace) -> ModelCommand {
         let cmd = ModelCommand(id, inputs: [])
+        cmd.choices[GrilleKey.preview] = "lines"
+        ws.model.patternLines = []
         cmd.putNumber(GrilleKey.length, 120)
         cmd.putNumber(GrilleKey.width, 80)
         cmd.putNumber(GrilleKey.corner, 4)
@@ -132,6 +136,7 @@ enum GrilleGenCommand: ModelCommandDriver {
         model.message = nil
         guard model.requireKernel() else { return model.message }
         if usesShape(cmd) { return computeShape(cmd, spec: spec, model: model) }
+        model.patternLines = []
         let base: SIMD3<Double> = origin(cmd, spec: spec)
         let started = Date()
         let built = model.grilleShape(spec, at: base)
@@ -166,6 +171,26 @@ enum GrilleGenCommand: ModelCommandDriver {
         var layout: GrilleLayoutResult?
         var area: Double = 0
         var volume: Double = 0
+        if let region = regions.first, showsLines(cmd) {
+            // Build 223: nur die Umrisse des Musters – sofort da; der Körper entsteht beim Ziehen am Pfeil oder mit OK
+            let drawn = model.grilleLines(in: region, spec: spec)
+            guard let cells = drawn.layout else {
+                model.patternLines = []
+                cmd.choices[GeneratorKey.advice] = nil
+                return drawn.error ?? "Maße ungültig."
+            }
+            model.dropPreview()
+            model.patternLines = drawn.lines
+            var text: [String] = ["Vorschau als Linien – am blauen Pfeil ziehen oder OK baut die Platte"]
+            text.append("\(cells.cells.count) Öffnungen, Abstand zum Rand \(number(spec.border)) mm")
+            if cells.cut > 0 { text.append("\(cells.cut) Öffnungen am Rand werden beim Bauen abgeschnitten") }
+            text.append("\(spec.kind.openingName) \(number(spec.opening)) mm · Steg \(number(spec.web, 2)) mm")
+            cmd.choices[GeneratorKey.blocks] = "\(spec.kind.rawValue)\t\(spec.kind.purpose)"
+            cmd.choices[GeneratorKey.info] = text.joined(separator: "\n")
+            cmd.choices[GeneratorKey.advice] = nil
+            return nil
+        }
+        model.patternLines = []
         if let region = regions.first {
             let built = model.grillePlate(in: region, spec: spec)
             guard let plate = built.shape, let cells = built.layout else {
@@ -272,14 +297,33 @@ enum GrilleGenCommand: ModelCommandDriver {
         !usesShape(cmd)
     }
 
+    /// Build 223: Skizzenform gewählt und Vorschau als Linien?
+    static func showsLines(_ cmd: ModelCommand) -> Bool {
+        usesShape(cmd) && !CommandPicks.regions(cmd, GrilleKey.shape).isEmpty
+            && cmd.option(GrilleKey.preview, default: "lines") == "lines"
+    }
+
     static func canCommit(_ cmd: ModelCommand, _ ws: Workspace) -> Bool {
-        cmd.error == nil && ws.model.hasPreview
+        cmd.error == nil && (ws.model.hasPreview || (showsLines(cmd) && !ws.model.patternLines.isEmpty))
     }
 
     static func commit(_ cmd: ModelCommand, _ ws: Workspace) {
         let spec = Self.spec(cmd)
         let cutting: Bool = usesShape(cmd) && !CommandPicks.faces(cmd, GrilleKey.shape).isEmpty
             && CommandPicks.regions(cmd, GrilleKey.shape).isEmpty
+        // Build 223: aus der Linien-Vorschau heraus wird die Platte erst jetzt gerechnet
+        if showsLines(cmd), let region = CommandPicks.regions(cmd, GrilleKey.shape).first {
+            let built = ws.model.grillePlate(in: region, spec: spec)
+            ws.model.patternLines = []
+            guard let plate = built.shape else {
+                ws.model.message = built.error ?? "Die Platte ließ sich nicht rechnen."
+                return
+            }
+            let name: String = "Gitter \(spec.kind.rawValue)"
+            ws.model.showGenerator([GeneratorPart(shape: plate, name: name, cutColor: nil)], title: name, cut: false,
+                                   planeY: 0)
+        }
+        ws.model.patternLines = []
         ws.model.commitPreview()
         if cutting {
             ws.model.message = "Muster \(spec.kind.rawValue) in den Körper geschnitten."
@@ -343,6 +387,8 @@ extension GrilleGenCommand {
         let snapped: Double = min(max((value * 2).rounded() / 2, 0.5), 50)
         guard abs(snapped - cmd.number(key, default: 2)) > 1e-9 else { return }
         cmd.putNumber(key, snapped)
+        // Build 223: mit dem Ziehen am Pfeil wird aus der Linien-Vorschau der Körper
+        cmd.choices[GrilleKey.preview] = "solid"
         // Erst rechnen, wenn der Pfeil einen Moment stillsteht
         pendingDrag?.cancel()
         pendingDrag = Task { @MainActor in
@@ -362,6 +408,7 @@ private struct GrilleRows: View {
     private static let frames = GrilleFrame.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let kinds = GrilleKind.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let edges = [CommandChoice(id: "whole", title: "Nur ganze"), CommandChoice(id: "clipped", title: "Anschneiden")]
+    private static let previews = [CommandChoice(id: "lines", title: "Linien (schnell)"), CommandChoice(id: "solid", title: "Körper")]
     private static let targets = [CommandChoice(id: "plate", title: "Neue Platte"), CommandChoice(id: "shape", title: "Form oder Fläche")]
 
     private var usesShape: Bool { GrilleGenCommand.usesShape(cmd) }
@@ -418,6 +465,11 @@ private struct GrilleRows: View {
                     + "eines Körpers antippen: das Muster wird hineingeschnitten.")
         CommandNumberRow(title: "Abstand zum Rand", cmd: cmd, key: Key.border, fallback: 6, workspace: ws,
                          adjust: { min(max($0, 0.8), 100) })
+        if !cutsFace {
+            // Build 223: Linien sind sofort da; der Körper braucht bei vielen Öffnungen einige Sekunden
+            CommandOptionRow(title: "Vorschau", cmd: cmd, key: Key.preview, options: Self.previews, fallback: "lines",
+                             workspace: ws)
+        }
         if cutsFace {
             CommandFlagRow(title: "Durch den ganzen Körper", cmd: cmd, key: Key.through, fallback: true, workspace: ws)
             if !cmd.isOn(Key.through, default: true) {
