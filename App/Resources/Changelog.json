@@ -1,5 +1,16 @@
 [
  {
+  "build": 209,
+  "date": "22.12.2026",
+  "title": "Generatoren im Menü ERSTELLEN zum Aufklappen",
+  "details": [
+   "Im Menü ERSTELLEN stehen die 17 Generatoren jetzt hinter einer Zeile „Generatoren“. Antippen klappt sie auf oder zu.",
+   "Das Menü ist dadurch wieder kurz: Profil, Bohrungen und Grundkörper sind ohne Scrollen zu sehen.",
+   "Der Zustand bleibt erhalten – wer die Generatoren oft braucht, lässt sie einfach aufgeklappt.",
+   "Die Suche findet jeden Generator weiterhin direkt."
+  ]
+ },
+ {
   "build": 208,
   "date": "22.12.2026",
   "title": "Neu: Schilder mit Text",
@@ -234,17 +245,6 @@
    "Deckel zeigen › Aufgesetzt: der Deckel sitzt zugedreht auf dem Rohr (Schraubdeckel mit ineinandergreifenden Gängen, Bajonett in der Endlage).",
    "Ansicht › Schnitt: schneidet Rohr und Deckel längs auf – nur in der Anzeige, die Körper bleiben ganz. Zusammen mit „Aufgesetzt“ sieht man, wie der Verschluss innen sitzt.",
    "Zum Drucken weiter „Daneben“ wählen."
-  ]
- },
- {
-  "build": 189,
-  "date": "21.12.2026",
-  "title": "Verschlussgenerator: Info-Fenster links, Testdruck, Feld „Position“ entfernt",
-  "details": [
-   "Links oben steht jetzt ein kleines Info-Fenster: ein kurzer Text, wofür der gewählte Verschluss gut ist, und beim Schraubdeckel dasselbe für das gewählte Gewinde.",
-   "Darunter stehen die Werte, die bisher rechts unter „Vorschau“ standen: Wand, Deckel-Ø, Inhalt, Material und Gewicht, dazu Hinweise zum Drucken.",
-   "Neu: Haken „Testdruck – nur der Verschluss“. Dann entstehen nur ein kurzes Rohrstück mit dem Gewinde (oder Absatz, Nocken) und der Deckel dazu, beim Schraubdeckel als offener Ring. So lässt sich das Spiel prüfen, bevor das ganze Rohr gedruckt wird.",
-   "Das Feld „Position“ ist entfernt. Das Rohr steht neben den vorhandenen Körpern und lässt sich danach wie jeder Körper verschieben."
   ]
  }
 ]
