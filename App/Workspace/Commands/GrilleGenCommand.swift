@@ -68,7 +68,8 @@ enum GrilleGenCommand: ModelCommandDriver {
         cmd.putNumber(GrilleKey.rounding, 0)
         cmd.choices[GrilleKey.frame] = GrilleFrame.rectangle.rawValue
         cmd.choices[GrilleKey.kind] = GrilleKind.honeycomb.rawValue
-        cmd.choices[GrilleKey.edge] = "whole"
+        // Build 215 (Kai: „Das Muster muss bis zum Rand gehen“): Öffnungen am Rahmen anschneiden ist die Vorgabe
+        cmd.choices[GrilleKey.edge] = "clipped"
         cmd.choices[GrilleKey.target] = "plate"
         cmd.putNumber(GrilleKey.depth, 2)
         cmd.flags[GrilleKey.through] = true
@@ -356,7 +357,7 @@ private struct GrilleRows: View {
         }
         CommandNumberRow(title: "Dicke", cmd: cmd, key: Key.thickness, fallback: 2, workspace: ws,
                          adjust: { min(max($0, 0.4), 50) })
-        CommandNumberRow(title: "Rahmen", cmd: cmd, key: Key.border, fallback: 6, workspace: ws,
+        CommandNumberRow(title: "Rahmenstärke", cmd: cmd, key: Key.border, fallback: 6, workspace: ws,
                          adjust: { min(max($0, 0.8), 100) })
     }
 
@@ -391,15 +392,16 @@ private struct GrilleRows: View {
             CommandNumberRow(title: kind == .slot ? "Länge (× Breite)" : "Streckung", cmd: cmd, key: Key.stretch,
                              fallback: 1, unit: "×", workspace: ws, adjust: { min(max($0, 1), 6) })
         }
+        // Build 215 (Kai: „spitzes Dreieck und abgerundetes Dreieck, wobei ich die Radien aussuchen kann“)
+        if kind.polygonal {
+            CommandNumberRow(title: "Eckenradius der Öffnungen (0 = spitz)", cmd: cmd, key: Key.rounding, fallback: 0,
+                             workspace: ws, adjust: { min(max($0, 0), 20) })
+        }
     }
 
     @ViewBuilder private var details: some View {
         CommandNumberRow(title: "Muster drehen", cmd: cmd, key: Key.angle, fallback: 0, unit: "°", workspace: ws,
                          adjust: { min(max($0, -180), 180) })
-        if kind.polygonal {
-            CommandNumberRow(title: "Ecken der Öffnungen runden", cmd: cmd, key: Key.rounding, fallback: 0, workspace: ws,
-                             adjust: { min(max($0, 0), 20) })
-        }
         if kind.polygonal, kind != .louver, !usesShape {
             CommandOptionRow(title: "Öffnungen am Rand", cmd: cmd, key: Key.edge, options: Self.edges, fallback: "whole",
                              workspace: ws)

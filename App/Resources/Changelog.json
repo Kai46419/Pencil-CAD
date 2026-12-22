@@ -1,5 +1,16 @@
 [
  {
+  "build": 215,
+  "date": "22.12.2026",
+  "title": "Mustergenerator: Eckenradius beim Muster, Rahmenstärke, Muster bis zum Rand",
+  "details": [
+   "Der Eckenradius der Öffnungen steht jetzt direkt beim Muster: 0 = spitz, größer = abgerundet. Gilt für Dreieck, Quadrat, Raute, Wabe und Ziegel.",
+   "„Rahmen“ heißt jetzt „Rahmenstärke“ – das ist die Breite des Rands um das Muster.",
+   "Neue Vorgabe: Öffnungen am Rand werden angeschnitten, das Muster reicht also bis an den Rahmen. Unter „Feinheiten“ lässt sich auf „Nur ganze“ umstellen.",
+   "Dass überhaupt ein Gitter entsteht (statt der Waben als Körper), kam mit Build 210."
+  ]
+ },
+ {
   "build": 214,
   "date": "22.12.2026",
   "title": "Stapelkasten: Schildfeld mit fester Größe, Stapelnasen",
@@ -223,18 +234,6 @@
    "Bohrung rund, als D-Welle oder Sechskant; auf Wunsch eine Nabe.",
    "Info-Fenster links: Übersetzung, Achsabstand, Teilkreis und Kopfkreis, Weg der Zahnstange je Umdrehung, Material.",
    "Schräg- und Pfeilverzahnung, Innenrad und Planetensatz folgen später."
-  ]
- },
- {
-  "build": 195,
-  "date": "22.12.2026",
-  "title": "Mustergenerator: Muster in eine vorhandene Form legen oder in eine Fläche schneiden",
-  "details": [
-   "Im Mustergenerator oben „Muster kommt in: Form oder Fläche“ wählen.",
-   "Geschlossene Skizzenform antippen (Kreis, Rechteck, freie Form, auch mit Löchern): sie wird zur Gitterplatte mit dem gewählten Muster.",
-   "Ebene Fläche eines Körpers antippen: das Muster wird hineingeschnitten – durch den ganzen Körper oder bis zu einer Tiefe.",
-   "„Abstand zum Rand“ hält das Muster rundum vom Rand der Form fern; es bleiben nur ganze Öffnungen.",
-   "In eine Körperfläche schneidet der Generator höchstens 300 Öffnungen auf einmal. Lamellen gibt es bisher nur in der neuen Platte."
   ]
  }
 ]
