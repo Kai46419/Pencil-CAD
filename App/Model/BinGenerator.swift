@@ -69,6 +69,13 @@ struct BinSpec: Equatable {
     var clearance: Double = 0.3
     /// Etikettenhalter vorn mit Schild als eigenem Körper
     var label = true
+    /// Build 224 (Kai: Text auf dem Schild): Beschriftung des Schilds, leer = glattes Schild; vertieft statt erhaben
+    var labelText = ""
+    var labelEngraved = false
+    /// Schrift: Höhe über dem Schild bzw. Tiefe im Schild, Rand um die Schrift (das Fenster des Halters lässt 3 mm frei)
+    static let labelRelief: Double = 0.6
+    static let labelEngrave: Double = 0.4
+    static let labelMargin: Double = 3.5
     /// Lose Einlage für den Boden (zweite Farbe)
     var liner = false
     /// Schild und Einlage eingesetzt zeigen (sonst druckfertig daneben)
@@ -190,6 +197,10 @@ struct BinSpec: Equatable {
 struct BinResult {
     var body: PCKShape
     var label: PCKShape?
+    /// Erhabene Schrift auf dem Schild (eigener Körper für die zweite Farbe)
+    var labelLetters: PCKShape?
+    /// Erreichte Schrifthöhe auf dem Schild, 0 = kein Text
+    var labelCap: Double = 0
     var liners: [PCKShape]
     /// Zweiter Kasten der Stapel-Vorschau
     var upper: PCKShape?
@@ -626,7 +637,53 @@ extension ModelStore {
         // Lose Teile liegen druckfertig neben dem Kasten (in +Y) oder sitzen an ihrem Platz
         var beside: Double = spec.width / 2 + 12
         var labelShape: PCKShape?
-        if spec.label {
+        var labelLetters: PCKShape?
+        var labelCap: Double = 0
+        let caption: String = spec.labelText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if spec.label, !caption.isEmpty {
+            // Build 224: Schild mit Text – gerechnet wie im Schilder-Generator (flach, Schrift nach oben), eingesetzt
+            // wird es aufgestellt: Schrift nach vorn, lesbar von links nach rechts
+            let plateHeight: Double = spec.labelHeight
+            var sign = SignSpec()
+            sign.lines = [caption]
+            sign.width = spec.labelWidth
+            sign.height = plateHeight
+            sign.plate = BinSpec.labelThickness
+            sign.corner = 0
+            sign.shape = .rounded
+            sign.style = spec.labelEngraved ? .engraved : .raised
+            sign.relief = spec.labelEngraved ? BinSpec.labelEngrave : BinSpec.labelRelief
+            sign.fit = true
+            sign.margin = BinSpec.labelMargin
+            sign.frame = false
+            sign.holes = 0
+            let anchor: SIMD3<Double>
+            if spec.seated {
+                let x: Double = slotFront + (BinSpec.slot - BinSpec.labelThickness) / 2 + BinSpec.labelThickness
+                anchor = origin + SIMD3<Double>(x, 0, BinSpec.labelBottom + plateHeight / 2)
+            } else {
+                anchor = origin + SIMD3<Double>(0, beside + plateHeight / 2, 0)
+                beside += plateHeight + 12
+            }
+            let written = signShapes(sign, at: anchor)
+            guard let made = written.result else {
+                return (nil, written.error.map { "Schild: \($0)" } ?? failed)
+            }
+            func upright(_ shape: PCKShape) -> PCKShape? {
+                guard spec.seated else { return shape }
+                guard let tipped = shape.rotated(origin: anchor, axis: SIMD3<Double>(1, 0, 0), angle: Double.pi / 2) else {
+                    return nil
+                }
+                return tipped.rotated(origin: anchor, axis: SIMD3<Double>(0, 0, 1), angle: -Double.pi / 2)
+            }
+            guard let plate = upright(made.plate) else { return (nil, failed) }
+            labelShape = plate
+            if let letters = made.letters {
+                guard let placed = upright(letters) else { return (nil, failed) }
+                labelLetters = placed
+            }
+            labelCap = made.capHeight
+        } else if spec.label {
             let plateHeight: Double = spec.labelHeight
             let low: SIMD3<Double>
             let high: SIMD3<Double>
@@ -659,6 +716,7 @@ extension ModelStore {
             guard let second = body.translated(by: up * height) else { return (nil, failed) }
             upper = second
         }
-        return (BinResult(body: body, label: labelShape, liners: liners, upper: upper), nil)
+        return (BinResult(body: body, label: labelShape, labelLetters: labelLetters, labelCap: labelCap, liners: liners,
+                          upper: upper), nil)
     }
 }

@@ -250,7 +250,7 @@ enum SignGenCommand: ModelCommandDriver {
 }
 
 /// Textzeile des Schilds: tippen, kurz warten, dann rechnet die Vorschau neu
-private struct SignTextRow: View {
+struct SignTextRow: View {
     let title: String
     @ObservedObject var cmd: ModelCommand
     let key: String

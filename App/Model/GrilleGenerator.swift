@@ -265,6 +265,58 @@ struct GrilleOutline {
         return max(sum, 0)
     }
 
+    /// Build 224: Randstrecken zu geschlossenen Zügen ordnen (gegen den Uhrzeigersinn, der größte zuerst, Punkte auf
+    /// einer Geraden zusammengefasst). nil, wenn sich die Strecken nicht eindeutig zu Zügen ordnen lassen.
+    func rings() -> [[SIMD2<Double>]]? {
+        func node(_ point: SIMD2<Double>) -> SIMD2<Int32> {
+            SIMD2<Int32>(Int32((point.x * 1000).rounded()), Int32((point.y * 1000).rounded()))
+        }
+        var usable: [(a: SIMD2<Double>, b: SIMD2<Double>)] = []
+        for segment in segments where node(segment.a) != node(segment.b) { usable.append(segment) }
+        guard usable.count >= 3 else { return nil }
+        var links: [SIMD2<Int32>: [Int]] = [:]
+        for (index, segment) in usable.enumerated() {
+            links[node(segment.a), default: []].append(index)
+            links[node(segment.b), default: []].append(index)
+        }
+        for (_, list) in links where list.count != 2 { return nil }
+        var used = [Bool](repeating: false, count: usable.count)
+        var found: [[SIMD2<Double>]] = []
+        for begin in usable.indices where !used[begin] {
+            let home: SIMD2<Int32> = node(usable[begin].a)
+            var ring: [SIMD2<Double>] = [usable[begin].a]
+            var tip: SIMD2<Double> = usable[begin].b
+            used[begin] = true
+            var steps = 0
+            while node(tip) != home {
+                ring.append(tip)
+                guard let list = links[node(tip)], let next = list.first(where: { !used[$0] }) else { return nil }
+                used[next] = true
+                let piece = usable[next]
+                tip = node(piece.a) == node(tip) ? piece.b : piece.a
+                steps += 1
+                guard steps <= usable.count else { return nil }
+            }
+            // Punkte auf einer Geraden herausnehmen (das Netz teilt gerade Kanten in Stücke)
+            var slim: [SIMD2<Double>] = []
+            let count = ring.count
+            for index in 0..<count {
+                let before: SIMD2<Double> = ring[(index + count - 1) % count]
+                let here: SIMD2<Double> = ring[index]
+                let after: SIMD2<Double> = ring[(index + 1) % count]
+                let turn: Double = (here.x - before.x) * (after.y - here.y) - (here.y - before.y) * (after.x - here.x)
+                let scale: Double = simd_distance(before, here) * simd_distance(here, after)
+                if scale > 1e-12, abs(turn) > 1e-6 * scale { slim.append(here) }
+            }
+            guard slim.count >= 3 else { return nil }
+            if GrilleLayout.area(slim) < 0 { slim.reverse() }
+            found.append(slim)
+        }
+        guard !found.isEmpty else { return nil }
+        found.sort { abs(GrilleLayout.area($0)) > abs(GrilleLayout.area($1)) }
+        return found
+    }
+
     /// Hüllrechteck aus den Randstrecken setzen
     mutating func measure() {
         guard let first = segments.first else { return }
@@ -1058,6 +1110,52 @@ extension ModelStore {
         guard let tool = tools.count == 1 ? tools[0] : PCKShape.compound(tools),
               let cut = shape.cutting(tool, fuzzy: 0),
               let checked = cut.validatedSolid() else { return (nil, nil, 0, failed) }
-        return (checked, layout, outline.area, nil)
+        guard spec.clipped else { return (checked, layout, outline.area, nil) }
+        // Build 224 (Kai: „dass dann auch halbe Muster eingefügt werden, so dass wir einen gleichmäßigen Randabstand
+        // haben“ – jetzt auch beim Schneiden in eine Körperfläche): die Öffnungen am Rand werden auf den Bereich der
+        // Fläche innerhalb des Randabstands gekürzt und in einem zweiten Schnitt herausgenommen. Der Bereich ist die
+        // Säule über der Fläche ohne ein Band der Breite des Randabstands entlang ihres Rands – so schneidet nichts
+        // neben der Fläche in den Körper. Gelingt ein Schritt nicht, bleibt es bei den ganzen Öffnungen.
+        let edge: [GrilleCell] = GrilleLayout.edgeCells(spec, in: outline, margin: spec.border)
+        guard !edge.isEmpty, edge.count <= 300, let borders = outline.rings() else {
+            return (checked, layout, outline.area, nil)
+        }
+        func ringWire(_ points: [SIMD2<Double>], _ frame: GrilleAxes) -> [NSNumber] {
+            var code: [NSNumber] = []
+            for index in 0..<points.count {
+                let a: SIMD3<Double> = frame.world(points[index])
+                let b: SIMD3<Double> = frame.world(points[(index + 1) % points.count])
+                code.append(NSNumber(value: 0))
+                for value in [a.x, a.y, a.z, b.x, b.y, b.z] { code.append(NSNumber(value: value)) }
+            }
+            return code
+        }
+        var edgeTools: [PCKShape] = []
+        for cell in edge {
+            let code = GrilleLayout.wire(cell, axes: start, rounding: rounding)
+            if !code.isEmpty, let prism = PCKShape.prism(profileWires: [code], direction: direction) {
+                edgeTools.append(prism)
+            }
+        }
+        // Säule und Band beginnen unter dem tiefsten Punkt der Werkzeuge und enden über ihnen
+        let columnAxes = GrilleAxes(origin: axes.origin - normal * (reach + 1), u: axes.u, v: axes.v)
+        let bandAxes = GrilleAxes(origin: axes.origin - normal * (reach + 2.5), u: axes.u, v: axes.v)
+        let columnWires: [[NSNumber]] = borders.map { ringWire($0, columnAxes) }
+        let bandWires: [[NSNumber]] = borders.map { ringWire($0, bandAxes) }
+        guard !edgeTools.isEmpty,
+              let column = PCKShape.prism(profileWires: columnWires, direction: normal * (reach + 2.5)),
+              let band = PCKShape.thinPrism(profileWires: bandWires, planeOrigin: bandAxes.origin, planeNormal: normal,
+                                            thickness: spec.border, side: 1, direction: normal * (reach + 5)),
+              let allowed = column.cutting(band, fuzzy: 0), allowed.volume > 1e-6,
+              let all = PCKShape.compound(edgeTools),
+              let inside = all.intersecting(allowed), inside.volume > 1e-6,
+              let trimmed = checked.cutting(inside, fuzzy: 0),
+              trimmed.volume > 1e-6, trimmed.volume < checked.volume,
+              let solid = trimmed.validatedSolid() else { return (checked, layout, outline.area, nil) }
+        var result: GrilleLayoutResult = layout
+        result.cut = edgeTools.count
+        result.cells += edge
+        result.open += inside.volume / (reach + 0.5)
+        return (solid, result, outline.area, nil)
     }
 }

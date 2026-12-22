@@ -27,6 +27,12 @@ enum BoxKey {
     static let grip = "grip"
     static let gripHole = "gripHole"
     static let snap = "snap"
+    static let opening = "opening"
+    static let hingeSide = "hingeSide"
+    static let hingeSnap = "hingeSnap"
+    static let hingeLock = "hingeLock"
+    static let hingePin = "hingePin"
+    static let lockHole = "lockHole"
     static let wallPattern = "wallPattern"
     static let wallOpening = "wallOpening"
     static let wallWeb = "wallWeb"
@@ -47,10 +53,11 @@ enum BoxGenCommand: ModelCommandDriver {
     static let presets = GeneratorPresetStore(
         storageKey: "box.presets",
         valueKeys: [BoxKey.length, BoxKey.width, BoxKey.height, BoxKey.wall, BoxKey.floor, BoxKey.radius, BoxKey.columns,
-                    BoxKey.rows, BoxKey.lidHeight, BoxKey.gripHole, BoxKey.wallOpening, BoxKey.wallWeb],
+                    BoxKey.rows, BoxKey.lidHeight, BoxKey.gripHole, BoxKey.wallOpening, BoxKey.wallWeb, BoxKey.hingePin,
+                    BoxKey.lockHole],
         choiceKeys: [BoxKey.mode, BoxKey.dividers, BoxKey.lid, BoxKey.clearance, BoxKey.rail, BoxKey.grip,
-                     BoxKey.wallPattern],
-        flagKeys: [BoxKey.notch, BoxKey.snap])
+                     BoxKey.wallPattern, BoxKey.opening, BoxKey.hingeSide],
+        flagKeys: [BoxKey.notch, BoxKey.snap, BoxKey.hingeSnap, BoxKey.hingeLock])
 
     static func make(_ ws: Workspace) -> ModelCommand {
         let cmd = ModelCommand(id, inputs: [])
@@ -74,6 +81,12 @@ enum BoxGenCommand: ModelCommandDriver {
         cmd.choices[BoxKey.grip] = BoxGrip.notch.rawValue
         cmd.putNumber(BoxKey.gripHole, 18)
         cmd.flags[BoxKey.snap] = true
+        cmd.choices[BoxKey.opening] = BoxOpening.top.rawValue
+        cmd.choices[BoxKey.hingeSide] = BoxHingeSide.long.rawValue
+        cmd.flags[BoxKey.hingeSnap] = true
+        cmd.flags[BoxKey.hingeLock] = false
+        cmd.putNumber(BoxKey.hingePin, 2)
+        cmd.putNumber(BoxKey.lockHole, 4.5)
         cmd.choices[BoxKey.wallPattern] = BoxWall.plain.rawValue
         cmd.putNumber(BoxKey.wallOpening, 8)
         cmd.putNumber(BoxKey.wallWeb, 2)
@@ -105,6 +118,12 @@ enum BoxGenCommand: ModelCommandDriver {
         spec.grip = BoxGrip(rawValue: cmd.option(BoxKey.grip, default: "")) ?? .notch
         spec.gripHole = cmd.number(BoxKey.gripHole, default: 18)
         spec.snap = cmd.isOn(BoxKey.snap, default: true)
+        spec.opening = BoxOpening(rawValue: cmd.option(BoxKey.opening, default: "")) ?? .top
+        spec.hingeSide = BoxHingeSide(rawValue: cmd.option(BoxKey.hingeSide, default: "")) ?? .long
+        spec.hingeSnap = cmd.isOn(BoxKey.hingeSnap, default: true)
+        spec.hingeLock = cmd.isOn(BoxKey.hingeLock, default: false)
+        spec.hingePin = cmd.number(BoxKey.hingePin, default: 2)
+        spec.lockHole = cmd.number(BoxKey.lockHole, default: 4.5)
         spec.wallPattern = BoxWall(rawValue: cmd.option(BoxKey.wallPattern, default: "")) ?? .plain
         spec.wallOpening = cmd.number(BoxKey.wallOpening, default: 8)
         spec.wallWeb = cmd.number(BoxKey.wallWeb, default: 2)
@@ -114,7 +133,15 @@ enum BoxGenCommand: ModelCommandDriver {
             spec.columns = 1
             spec.rows = 1
         }
-        if cmd.option(BoxKey.mode, default: "outer") == "inner" {
+        if cmd.option(BoxKey.mode, default: "outer") == "inner", spec.lid == .slide, spec.opening != .top {
+            // Schiebedeckel an der Seite: oben und unten eine Wand, hinten der Boden, vorn der Platz für den Deckel
+            let lidRoom: Double = spec.floor + spec.slideThickness + spec.slideDrop
+            let forward: Bool = spec.sideAlongLength
+            spec.height += 2 * spec.wall
+            spec.length += forward ? 2 * spec.wall : lidRoom
+            spec.width += forward ? lidRoom : 2 * spec.wall
+            spec.radius += spec.radius > 0 ? spec.wall : 0
+        } else if cmd.option(BoxKey.mode, default: "outer") == "inner" {
             spec.length += 2 * spec.wall
             spec.width += 2 * spec.wall
             // Innenhöhe = nutzbare Höhe: Boden und der Platz für Einlege- oder Schiebedeckel kommen dazu
@@ -155,6 +182,24 @@ enum BoxGenCommand: ModelCommandDriver {
         return nil
     }
 
+    /// Build 224: Zeilen für die Box mit Schiebedeckel an der Seite – Maße der stehenden Box
+    private static func sideLines(_ spec: BoxSpec, _ result: BoxResult) -> [String] {
+        let flat: BoxSpec = spec.laid
+        var lines: [String] = []
+        lines.append("Außen \(number(spec.length)) × \(number(spec.width)) × \(number(spec.height)) mm")
+        let deep: Double = flat.usableTop - flat.floor
+        lines.append("Innen breit \(number(flat.innerWidth)) · tief \(number(deep)) · hoch \(number(flat.innerLength)) mm")
+        lines.append("Offen an der Seite (\(spec.opening.rawValue)) – der Deckel wird nach oben herausgezogen")
+        let cells = flat.columns * flat.rows
+        if cells > 1 { lines.append("\(cells) Fächer: „längs“ teilt in der Höhe, „quer“ nebeneinander") }
+        if !flat.testPrint { lines.append("Inhalt \(GeneratorText.content(flat.totalVolume))") }
+        let size = flat.lidSize
+        lines.append("Deckel \(number(size.x)) × \(number(size.y)) × \(number(flat.lidTotal)) mm")
+        let volume: Double = result.body.volume + (result.lid?.volume ?? 0)
+        if let material = GeneratorText.material(volume) { lines.append(material) }
+        return lines
+    }
+
     private static func show(_ result: BoxResult, spec: BoxSpec, base: SIMD3<Double>, cut: Bool, model: ModelStore) {
         let prefix: String = spec.testPrint ? "Test " : ""
         var parts: [GeneratorPart] = [GeneratorPart(shape: result.body, name: "\(prefix)Box", cutColor: nil)]
@@ -170,6 +215,7 @@ enum BoxGenCommand: ModelCommandDriver {
     }
 
     static func infoLines(_ spec: BoxSpec, _ result: BoxResult) -> [String] {
+        if spec.lid == .slide, spec.opening != .top { return sideLines(spec, result) }
         var lines: [String] = []
         let height: Double = spec.bodyHeight
         lines.append("Außen \(number(spec.length)) × \(number(spec.width)) × \(number(height)) mm")
@@ -190,6 +236,13 @@ enum BoxGenCommand: ModelCommandDriver {
             let size = spec.lidSize
             lines.append("Deckel \(number(size.x)) × \(number(size.y)) × \(number(spec.lidTotal)) mm")
         }
+        if spec.lid == .hinge {
+            let layout = BoxHingeLayout(spec)
+            lines.append("Scharnier: \(spec.hingeSide.rawValue), \(layout.count) Glieder, \(number(layout.hingeLength)) mm lang")
+            lines.append("Stift Ø \(number(layout.pin)) × \(number(layout.pinLength)) mm"
+                         + (layout.pin <= 2.2 ? " – ein Stück 1,75-mm-Filament passt" : ""))
+            if layout.lock { lines.append("Ösen fürs Vorhängeschloss: Loch Ø \(number(layout.lockHole)) mm") }
+        }
         let volume: Double = result.body.volume + (result.lid?.volume ?? 0)
         if let material = GeneratorText.material(volume) { lines.append(material) }
         return lines
@@ -199,6 +252,14 @@ enum BoxGenCommand: ModelCommandDriver {
     static func advice(_ spec: BoxSpec) -> String? {
         if spec.wall < 1.2 {
             return "Unter 1,2 mm Wand sind es mit der 0,4er Düse weniger als drei Bahnen – die Box wird weich."
+        }
+        if spec.lid == .slide, spec.opening != .top {
+            return "Zum Drucken die Box mit der offenen Seite nach oben legen – so, wie sie hier steht, bräuchte sie "
+                + "Stützen. Der Deckel liegt bei „Daneben“ schon flach."
+        }
+        if spec.lid == .hinge {
+            return "Den Stift durch alle Glieder stecken und an beiden Enden kurz mit dem Lötkolben anstauchen, dann "
+                + "rutscht er nicht heraus. Der Deckel liegt bei „Daneben“ mit der Oberseite auf dem Druckbett."
         }
         if spec.lid == .slide, spec.rail == .square, spec.grooveDepth >= 1.2 {
             return "Die Vierkant-Nut hat oben einen kleinen waagrechten Überhang (\(number(spec.grooveDepth, 1)) mm). Das druckt in der Regel sauber; hängt es durch, die Führung „Schräge 45°“ nehmen."
@@ -272,6 +333,8 @@ private struct BoxRows: View {
     private static let walls = BoxWall.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let rails = BoxRail.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let grips = BoxGrip.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let openings = BoxOpening.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
+    private static let hingeSides = BoxHingeSide.allCases.map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
     private static let clearances = [("0.2", "0,2"), ("0.3", "0,3"), ("0.4", "0,4"), ("0.5", "0,5")]
         .map { CommandChoice(id: $0.0, title: $0.1) }
     private static let places = [CommandChoice(id: "beside", title: "Daneben"), CommandChoice(id: "above", title: "Über der Box"),
@@ -339,9 +402,14 @@ private struct BoxRows: View {
         if lid == .slide {
             slideRows
         }
-        if lid != .none {
+        if lid == .hinge {
+            hingeRows
+        }
+        if lid != .none, lid != .hinge {
             CommandOptionRow(title: "Spiel je Seite (mm)", cmd: cmd, key: Key.clearance, options: Self.clearances,
                              fallback: "0.3", workspace: ws)
+        }
+        if lid != .none {
             CommandFlagRow(title: "Testdruck – nur Rand und Deckel", cmd: cmd, key: Key.test, workspace: ws)
         }
     }
@@ -358,8 +426,25 @@ private struct BoxRows: View {
         }
     }
 
+    /// Build 224 (Kai): Klappdeckel – Seite des Scharniers, Einschnappen, Ösen fürs Vorhängeschloss
+    @ViewBuilder private var hingeRows: some View {
+        CommandOptionRow(title: "Scharnier an", cmd: cmd, key: Key.hingeSide, options: Self.hingeSides,
+                         fallback: BoxHingeSide.long.rawValue, workspace: ws)
+        CommandFlagRow(title: "Einschnappen, wenn der Deckel zu ist", cmd: cmd, key: Key.hingeSnap, fallback: true,
+                       workspace: ws)
+        CommandFlagRow(title: "Ösen für ein Vorhängeschloss", cmd: cmd, key: Key.hingeLock, fallback: false, workspace: ws)
+        if cmd.isOn(Key.hingeLock, default: false) {
+            CommandNumberRow(title: "Loch für den Bügel Ø", cmd: cmd, key: Key.lockHole, fallback: 4.5, workspace: ws,
+                             adjust: { min(max($0, 2.5), 10) })
+        }
+        CommandNumberRow(title: "Stiftloch Ø", cmd: cmd, key: Key.hingePin, fallback: 2, workspace: ws,
+                         adjust: { min(max($0, 1.5), 6) })
+    }
+
     /// Build 213 (Kai): Führung, Griff und Einrasten des Schiebedeckels
     @ViewBuilder private var slideRows: some View {
+        CommandOptionRow(title: "Offene Seite", cmd: cmd, key: Key.opening, options: Self.openings,
+                         fallback: BoxOpening.top.rawValue, workspace: ws)
         CommandOptionRow(title: "Führung", cmd: cmd, key: Key.rail, options: Self.rails, fallback: BoxRail.square.rawValue,
                          workspace: ws)
         CommandOptionRow(title: "Griff", cmd: cmd, key: Key.grip, options: Self.grips, fallback: BoxGrip.notch.rawValue,

@@ -20,6 +20,8 @@ enum BinKey {
     static let tabs = "tabs"
     static let clearance = "clearance"
     static let label = "label"
+    static let labelText = "labelText"
+    static let labelEngraved = "labelEngraved"
     static let liner = "liner"
     static let parts = "parts"
     static let stack = "stack"
@@ -42,8 +44,8 @@ enum BinGenCommand: ModelCommandDriver {
         storageKey: "bin.presets",
         valueKeys: [BinKey.width, BinKey.depth, BinKey.height, BinKey.wall, BinKey.floor, BinKey.radius, BinKey.lip,
                     BinKey.slope, BinKey.cells],
-        choiceKeys: [BinKey.clearance, BinKey.texture],
-        flagKeys: [BinKey.tabs, BinKey.label, BinKey.liner, BinKey.chamfered])
+        choiceKeys: [BinKey.clearance, BinKey.texture, BinKey.labelText],
+        flagKeys: [BinKey.tabs, BinKey.label, BinKey.liner, BinKey.chamfered, BinKey.labelEngraved])
 
     static func make(_ ws: Workspace) -> ModelCommand {
         let cmd = ModelCommand(id, inputs: [])
@@ -89,6 +91,8 @@ enum BinGenCommand: ModelCommandDriver {
         spec.texture = BinTexture(rawValue: cmd.option(BinKey.texture, default: "")) ?? .plain
         spec.clearance = Double(cmd.option(BinKey.clearance, default: "0.3")) ?? 0.3
         spec.label = cmd.isOn(BinKey.label, default: true)
+        spec.labelText = cmd.option(BinKey.labelText, default: "")
+        spec.labelEngraved = cmd.isOn(BinKey.labelEngraved, default: false)
         spec.liner = cmd.isOn(BinKey.liner, default: false)
         spec.seated = cmd.option(BinKey.parts, default: "beside") == "seated"
         spec.stacked = spec.tabs && cmd.isOn(BinKey.stack, default: false)
@@ -140,6 +144,9 @@ enum BinGenCommand: ModelCommandDriver {
         if let label = result.label {
             parts.append(GeneratorPart(shape: label, name: "Schild", cutColor: GeneratorColor.second))
         }
+        if let letters = result.labelLetters {
+            parts.append(GeneratorPart(shape: letters, name: "Schild Schrift", cutColor: GeneratorColor.third))
+        }
         for (index, liner) in result.liners.enumerated() {
             let name: String = result.liners.count > 1 ? "Einlage \(index + 1)" : "Einlage"
             parts.append(GeneratorPart(shape: liner, name: name, cutColor: GeneratorColor.third))
@@ -171,8 +178,12 @@ enum BinGenCommand: ModelCommandDriver {
         if spec.label {
             let thickness: String = number(BinSpec.labelThickness)
             lines.append("Schild \(number(spec.labelWidth)) × \(number(spec.labelHeight)) × \(thickness) mm")
+            if result.labelCap > 0 {
+                let kind: String = spec.labelEngraved ? "vertieft" : "erhaben"
+                lines.append("Schrift \(number(result.labelCap)) mm hoch, \(kind)")
+            }
         }
-        var volume: Double = result.body.volume + (result.label?.volume ?? 0)
+        var volume: Double = result.body.volume + (result.label?.volume ?? 0) + (result.labelLetters?.volume ?? 0)
         for liner in result.liners { volume += liner.volume }
         if let material = GeneratorText.material(volume) { lines.append(material) }
         return lines
@@ -297,6 +308,10 @@ private struct BinRows: View {
                              fallback: "0.3", workspace: ws)
         }
         CommandFlagRow(title: "Etikettenhalter mit Schild", cmd: cmd, key: Key.label, fallback: true, workspace: ws)
+        if cmd.isOn(Key.label, default: true) {
+            SignTextRow(title: "Text auf dem Schild", cmd: cmd, key: Key.labelText, workspace: ws)
+            CommandFlagRow(title: "Text vertieft statt erhaben", cmd: cmd, key: Key.labelEngraved, fallback: false, workspace: ws)
+        }
         CommandFlagRow(title: "Lose Einlage für den Boden", cmd: cmd, key: Key.liner, workspace: ws)
     }
 

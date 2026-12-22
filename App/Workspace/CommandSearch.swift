@@ -181,9 +181,9 @@ extension Workspace {
                 self?.showsCommandSearch = false
                 self?.startCommand(.closure)
             },
-            CommandItem(id: "genBox", title: "Boxen-Generator", subtitle: "Box mit Fächern und Stülp-, Einlege- oder Schiebedeckel",
+            CommandItem(id: "genBox", title: "Boxen-Generator", subtitle: "Box mit Fächern und Stülp-, Einlege-, Schiebe- oder Klappdeckel",
                         systemImage: "shippingbox",
-                        keywords: "box kiste dose schachtel behälter kasten fächer trennwand sortierkasten deckel stülpdeckel schiebedeckel einlegedeckel generator container bin") { [weak self] in
+                        keywords: "box kiste dose schachtel behälter kasten fächer trennwand sortierkasten deckel stülpdeckel schiebedeckel einlegedeckel klappdeckel scharnier schnappverschluss vorhängeschloss schloss öse generator container bin") { [weak self] in
                 self?.showsCommandSearch = false
                 self?.startCommand(.genBox)
             },

@@ -153,7 +153,7 @@ enum ModelRibbon {
             list.append(command(.closure, "Verschluss", "Rohr mit Schraub-, Bajonett-, Steck- oder Schnappdeckel",
                                 "cylinder.split.1x2", heading: "GENERATOREN", featured: true, ws))
             // Build 191 (Kai: „Generator für Generator“): Box mit Fächern und Deckel
-            list.append(command(.genBox, "Box", "Box mit Fächern, Stülp-, Einlege- oder Schiebedeckel",
+            list.append(command(.genBox, "Box", "Box mit Fächern, Stülp-, Einlege-, Schiebe- oder Klappdeckel",
                                 "shippingbox", heading: "GENERATOREN", featured: true, ws))
             // Build 192 (Kai: „Schraubendosen“): vorn offener, stapelbarer Kasten mit Schild
             list.append(command(.genBin, "Stapelkasten", "Vorn offener Kasten für Kleinteile – stapelbar, mit Schild",

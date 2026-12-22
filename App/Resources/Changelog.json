@@ -1,5 +1,19 @@
 [
  {
+  "build": 224,
+  "date": "22.12.2026",
+  "title": "Box: Klappdeckel mit Scharnier, Schnappverschluss und Schlossöse · Schiebedeckel an der Seite · Text auf dem Schild",
+  "details": [
+   "Boxen-Generator, neue Deckelart „Klappdeckel“: Scharnier an der langen oder kurzen Seite. Die Glieder sitzen im Wechsel an Box und Deckel; durch das Loch kommt ein Stift – ein Stück 1,75-mm-Filament passt in das 2-mm-Loch.",
+   "Klappdeckel „Einschnappen“: vorn eine Lasche am Deckel, die über eine Rippe an der Box rastet. Zum Öffnen an der Griffkante der Lasche ziehen.",
+   "Klappdeckel „Ösen für ein Vorhängeschloss“: je eine Öse an Box und Deckel, nebeneinander. Der Lochdurchmesser für den Bügel ist einstellbar (Standard 4,5 mm).",
+   "Schiebedeckel, neue Zeile „Offene Seite“: Oben, lange Seite oder kurze Seite. An der Seite wird der Deckel nach oben herausgezogen. Zum Drucken die Box mit der offenen Seite nach oben legen.",
+   "Stapelkasten: „Text auf dem Schild“. Die Schrift wird automatisch eingepasst, erhaben (eigener Körper für die zweite Farbe) oder vertieft.",
+   "Mustergenerator: „Öffnungen am Rand – Anschneiden“ gilt jetzt auch, wenn das Muster in eine Körperfläche geschnitten wird. Rundum bleibt der eingestellte Randabstand stehen.",
+   "Noch nicht auf dem iPad geprüft: Schnappkraft und Passung des Scharniers sind Rechenwerte für PLA."
+  ]
+ },
+ {
   "build": 223,
   "date": "22.12.2026",
   "title": "Mustergenerator: Muster zuerst nur als Linien – sofort da",
@@ -208,18 +222,6 @@
    "Einstellbar: Bohrung, Außen-Ø, Höhe, Wand der Ringe und Spiel. Die Zahl der Rollen ergibt sich von selbst.",
    "Drehteller: dasselbe in groß, mit Schraublöchern in beiden Ringen und überstehendem Innenring für eine aufgeschraubte Platte.",
    "Ansicht „Schnitt“ zeigt, wie die Rollen in den Rillen sitzen. Für wenig Last und Drehzahl gedacht – ein Stahl-Kugellager ersetzt es nicht."
-  ]
- },
- {
-  "build": 204,
-  "date": "22.12.2026",
-  "title": "Neu: Feder-Generator – Zickzack, Flachspirale, Schraubenfeder",
-  "details": [
-   "ERSTELLEN › Feder (oder in der Suche „Feder“).",
-   "Zickzack-Feder: federt auf Druck und Zug, liegt flach und druckt ohne Stützen. Länge, Breite, Zahl der Blätter, Bandstärke und Endplatten einstellbar.",
-   "Flachspirale: Drehfeder mit Nabe (Bohrung rund, D-Welle oder Sechskant) und Haken am äußeren Ende.",
-   "Schraubenfeder: mit Vierkant- oder Runddraht und Endringen, damit sie gerade steht. Druckt nur mit Stützen sauber.",
-   "Info-Fenster links: geschätzte Federrate, Federweg und Material. Die Werte sind Richtwerte für PLA – gedruckte Federn streuen."
   ]
  }
 ]

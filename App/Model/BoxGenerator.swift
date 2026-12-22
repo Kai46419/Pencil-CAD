@@ -13,6 +13,7 @@ enum BoxLid: String, CaseIterable, Identifiable {
     case cap = "Stülpdeckel"
     case inset = "Einlegedeckel"
     case slide = "Schiebedeckel"
+    case hinge = "Klappdeckel"
 
     var id: Self { self }
 
@@ -29,6 +30,10 @@ enum BoxLid: String, CaseIterable, Identifiable {
         case .slide:
             return "Der Deckel läuft in einer Nut und wird von vorn eingeschoben. Er kann nicht abfallen – gut für "
                 + "Kleinteile und Spiele. Führung als Vierkant oder als Schräge (45°, druckt ganz ohne Überhang)."
+        case .hinge:
+            return "Der Deckel hängt an einem Scharnier und klappt auf. Durch die Glieder kommt ein Stift – ein "
+                + "Stück 1,75-mm-Filament passt. Vorn wahlweise eine Schnapplasche und Ösen für ein kleines "
+                + "Vorhängeschloss."
         }
     }
 }
@@ -57,6 +62,15 @@ enum BoxRail: String, CaseIterable, Identifiable {
 }
 
 /// Build 213 (Kai: Mulde, nach außen gestülpt oder ein Loch für den Finger): Griff am Schiebedeckel
+/// Build 224 (Kai: „Man kann ja auch die Seiten als Deckel nutzen“): Seite, an der die Box mit Schiebedeckel offen ist
+enum BoxOpening: String, CaseIterable, Identifiable {
+    case top = "Oben"
+    case long = "Lange Seite"
+    case short = "Kurze Seite"
+
+    var id: Self { self }
+}
+
 enum BoxGrip: String, CaseIterable, Identifiable {
     case notch = "Mulde"
     case ridge = "Leiste"
@@ -109,6 +123,14 @@ struct BoxSpec: Equatable {
     var grip: BoxGrip = .notch
     var gripHole: Double = 18
     var snap = true
+    /// Schiebedeckel: Seite, an der die Box offen ist (Seite: der Deckel wird nach oben herausgezogen)
+    var opening: BoxOpening = .top
+    /// Klappdeckel: Seite des Scharniers, Schnapplasche, Ösen fürs Vorhängeschloss, Stiftloch, Loch der Ösen
+    var hingeSide: BoxHingeSide = .long
+    var hingeSnap = true
+    var hingeLock = false
+    var hingePin: Double = 2
+    var lockHole: Double = 4.5
 
     /// Muster in den vier Wänden: Art, Größe der Öffnungen, Steg dazwischen
     var wallPattern: BoxWall = .plain
@@ -137,6 +159,23 @@ struct BoxSpec: Equatable {
     var slideDrop: Double { rail == .square ? Self.slideLip + Self.slidePlay : 0 }
     /// Schiebedeckel: Unterkante des Deckels über dem Boden der Box (Schräge: er schließt oben bündig ab)
     var slideBottom: Double { bodyHeight - slideThickness - slideDrop }
+
+    /// Klappdeckel: Stärke der Deckelplatte
+    var hingePlate: Double { min(max(floor, 2), 3) }
+    /// Schiebedeckel an der Seite: offene Seite läuft längs der Länge der Box (zeigt nach vorn) – sonst längs der Breite
+    var sideAlongLength: Bool { (opening == .long) == (length >= width) }
+    /// Schiebedeckel an der Seite: dieselbe Box liegend, mit der Öffnung nach oben – so wird sie gerechnet. Ihre
+    /// Länge ist die Höhe der stehenden Box (der Deckel wird nach oben herausgezogen).
+    var laid: BoxSpec {
+        var flat = self
+        flat.opening = .top
+        flat.place = .seated
+        flat.length = height
+        flat.width = sideAlongLength ? length : width
+        flat.height = sideAlongLength ? width : length
+        flat.radius = max(min(radius, min(flat.length, flat.width) / 2 - 0.5), 0)
+        return flat
+    }
 
     var innerLength: Double { length - 2 * wall }
     var innerWidth: Double { width - 2 * wall }
@@ -188,6 +227,7 @@ struct BoxSpec: Equatable {
         case .inset: return SIMD2<Double>(length, width)
         case .slide: return SIMD2<Double>(length - wall + grooveDepth - clearance,
                                           innerWidth + 2 * (grooveDepth - clearance))
+        case .hinge: return SIMD2<Double>(length, width)
         }
     }
     /// Gesamthöhe des Deckels
@@ -197,12 +237,13 @@ struct BoxSpec: Equatable {
         case .cap: return lidTop + skirt
         case .inset: return lidTop + Self.lipHeight
         case .slide: return slideThickness
+        case .hinge: return hingePlate
         }
     }
     /// Höhe, bis zu der die Fächer nutzbar sind (unter einem Einlege- oder Schiebedeckel weniger)
     var usableTop: Double {
         switch lid {
-        case .none, .cap: return bodyHeight
+        case .none, .cap, .hinge: return bodyHeight
         case .inset: return bodyHeight - Self.lipHeight
         case .slide: return slideBottom
         }
@@ -364,6 +405,8 @@ enum BoxHearts {
 extension ModelStore {
     /// Box und Deckel rechnen. origin = Mitte des Boxbodens; der Deckel liegt in +X daneben, mit der Öffnung nach oben.
     func boxShapes(_ wanted: BoxSpec, at origin: SIMD3<Double>) -> (result: BoxResult?, error: String?) {
+        // Build 224: Schiebedeckel an der Seite – die Box wird liegend gerechnet und dann aufgestellt
+        if wanted.lid == .slide, wanted.opening != .top { return boxSideShapes(wanted, at: origin) }
         // Testdruck: nur Rand und Deckel, ohne Fächer (Trennwände in voller Höhe stießen sonst an den Deckelrand)
         var spec = wanted
         if spec.testPrint {
@@ -462,6 +505,23 @@ extension ModelStore {
                 body = notched
             }
         }
+        // Build 224: Klappdeckel – Glieder, Rippe und Öse an die Box, dann Stift- und Schlossloch bohren (vor dem
+        // Wandmuster, solange die Box noch wenige Flächen hat)
+        var hingeLid: PCKShape?
+        if spec.lid == .hinge {
+            let made = boxHingeParts(spec, origin: origin)
+            guard let lidShape = made.lid else { return (nil, made.error ?? failed) }
+            for piece in made.add {
+                guard let joined = body.fusing(piece) else { return (nil, failed) }
+                body = joined
+            }
+            if !made.holes.isEmpty {
+                guard let drill = made.holes.count == 1 ? made.holes[0] : PCKShape.compound(made.holes),
+                      let drilled = body.cutting(drill, fuzzy: 0), drilled.volume > 1e-6 else { return (nil, failed) }
+                body = drilled
+            }
+            hingeLid = lidShape
+        }
         // Wandmuster: alle Öffnungen aller vier Wände in einem Schnitt
         if spec.wallPattern != .plain, !spec.testPrint {
             let made = boxWallTools(spec, origin: origin)
@@ -477,6 +537,26 @@ extension ModelStore {
         guard let checkedBody = body.validatedSolid() else { return (nil, failed) }
 
         guard spec.lid != .none else { return (BoxResult(body: checkedBody, lid: nil), nil) }
+        // Klappdeckel: geschlossen gerechnet. Daneben: umgedreht, die glatte Oberseite auf dem Druckbett.
+        if spec.lid == .hinge {
+            guard let closed = hingeLid, var flap = closed.validatedSolid() else { return (nil, failed) }
+            let layout = BoxHingeLayout(spec)
+            switch spec.place {
+            case .seated:
+                break
+            case .above:
+                guard let raised = flap.translated(by: up * 12) else { return (nil, failed) }
+                flap = raised
+            case .beside:
+                let lidTopZ: Double = height + layout.plate
+                let reach: Double = layout.turned ? spec.length / 2 + 2 * layout.knuckle + 6 : spec.length / 2
+                let shift = SIMD3<Double>(spec.length / 2 + 12 + reach, 0, -lidTopZ)
+                guard let turned = flap.rotated(origin: origin + up * lidTopZ, axis: SIMD3<Double>(1, 0, 0), angle: Double.pi),
+                      let moved = turned.translated(by: shift) else { return (nil, failed) }
+                flap = moved
+            }
+            return (BoxResult(body: checkedBody, lid: flap), nil)
+        }
         let lidSize = spec.lidSize
         let plate = spec.lidTop
         let total = spec.lidTotal
@@ -586,6 +666,43 @@ extension ModelStore {
         return (BoxResult(body: checkedBody, lid: checkedLid), nil)
     }
 
+    /// Build 224 (Kai: „Es muss ja nicht immer oben der große Deckel sein. Man kann ja auch die Seiten als Deckel
+    /// nutzen.“): Box mit Schiebedeckel an einer Seite. Gerechnet wird dieselbe Box liegend mit der Öffnung nach
+    /// oben (BoxSpec.laid), dann wird sie aufgestellt: die Einschubseite zeigt nach oben, der Deckel wird nach oben
+    /// herausgezogen und kann nicht von selbst herausfallen.
+    private func boxSideShapes(_ wanted: BoxSpec, at origin: SIMD3<Double>) -> (result: BoxResult?, error: String?) {
+        let failed = "Die Box ließ sich so nicht rechnen – Maße etwas ändern."
+        let flat: BoxSpec = wanted.laid
+        let built = boxShapes(flat, at: origin)
+        guard let lying = built.result else { return (nil, built.error ?? failed) }
+        let forward: Bool = wanted.sideAlongLength
+        let depth: Double = flat.bodyHeight
+        // Aufstellen: Schieberichtung (−X der liegenden Box) nach oben, Öffnung nach vorn (−Y) bzw. zur Seite (−X)
+        let lift: SIMD3<Double> = forward ? SIMD3<Double>(0, depth / 2, wanted.height / 2)
+                                          : SIMD3<Double>(depth / 2, 0, wanted.height / 2)
+        func stand(_ shape: PCKShape) -> PCKShape? {
+            guard let tipped = shape.rotated(origin: origin, axis: SIMD3<Double>(0, 1, 0), angle: Double.pi / 2),
+                  let faced = tipped.rotated(origin: origin, axis: SIMD3<Double>(0, 0, 1),
+                                             angle: forward ? -Double.pi / 2 : Double.pi) else { return nil }
+            return faced.translated(by: lift)
+        }
+        guard let standing = stand(lying.body) else { return (nil, failed) }
+        guard let slider = lying.lid else { return (BoxResult(body: standing, lid: nil), nil) }
+        let placed: PCKShape?
+        switch wanted.place {
+        case .seated:
+            placed = stand(slider)
+        case .above:
+            placed = stand(slider)?.translated(by: SIMD3<Double>(0, 0, wanted.height + 10))
+        case .beside:
+            // Flach aufs Druckbett neben die Box
+            let reach: Double = (forward ? wanted.length : depth) / 2 + 12 + flat.length / 2
+            placed = slider.translated(by: SIMD3<Double>(reach, 0, -flat.slideBottom))
+        }
+        guard let lid = placed else { return (nil, failed) }
+        return (BoxResult(body: standing, lid: lid), nil)
+    }
+
     /// Build 216: Werkzeuge für das Wandmuster – je Öffnung ein Prisma quer durch die Wand. Das Feld jeder Wand hält
     /// 4 mm Abstand zu Boden, Ecken und zu allem, was oben für den Deckel gebraucht wird.
     private func boxWallTools(_ spec: BoxSpec, origin: SIMD3<Double>) -> (tools: [PCKShape]?, error: String?) {
@@ -597,6 +714,8 @@ extension ModelStore {
         case .none, .cap: break
         case .inset: topLimit = spec.bodyHeight - BoxSpec.lipHeight
         case .slide: topLimit = spec.slideBottom
+        // Klappdeckel: unter Gliedern, Rippe und Öse bleiben
+        case .hinge: topLimit = spec.bodyHeight - (spec.hingeLock && !spec.testPrint ? 18 : 11)
         }
         let low: Double = spec.floor + margin
         let high: Double = topLimit - margin
