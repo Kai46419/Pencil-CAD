@@ -139,8 +139,8 @@ enum SpacerGenCommand: ModelCommandDriver {
         let base: SIMD3<Double> = GeneratorPlacement.origin(cmd, halfWidth: halfWidth(spec))
         let built = model.spacerShapes(spec, at: base)
         guard let result = built.result else {
-            model.dropPreview()
-            cmd.choices[GeneratorKey.info] = nil
+            // Build 212 (Kai: „verschwindet einfach das Bauteil“): der letzte gültige Stand bleibt zu sehen, die Meldung
+            // steht im Info-Fenster links, OK ist gesperrt (cmd.error)
             cmd.choices[GeneratorKey.advice] = nil
             return built.error ?? "Maße ungültig."
         }

@@ -135,8 +135,8 @@ enum GrilleGenCommand: ModelCommandDriver {
         let started = Date()
         let built = model.grilleShape(spec, at: base)
         guard let plate = built.shape, let layout = built.layout else {
-            model.dropPreview()
-            cmd.choices[GeneratorKey.info] = nil
+            // Build 212 (Kai: „verschwindet einfach das Bauteil“): der letzte gültige Stand bleibt zu sehen, die Meldung
+            // steht im Info-Fenster links, OK ist gesperrt (cmd.error)
             cmd.choices[GeneratorKey.advice] = nil
             return built.error ?? "Maße ungültig."
         }

@@ -115,7 +115,11 @@ struct KnobSpec: Equatable {
     var hubSize: Double {
         if hubDiameter > 0.5 { return hubDiameter }
         let bore: Double = mount == .shaft ? shaft : screw.sizes.hole
-        return max(diameter * 0.45, bore + 6)
+        // Build 212 (Kai: bei M8 und M10 verschwand der Knauf): um die Tasche für Mutter oder Kopf bleiben 2 mm
+        // stehen – die Nabe wächst mit der Schraube, höchstens bis zum Kern des Griffs
+        var wanted: Double = max(diameter * 0.45, bore + 6)
+        if mount == .nut || mount == .head { wanted = max(wanted, 2 * (pocketCorner + 2)) }
+        return min(wanted, max(2 * core, bore + 6))
     }
     /// Gesamthöhe
     var total: Double { height + max(hub, 0) }

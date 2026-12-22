@@ -122,8 +122,7 @@ enum ClosureCommand: ModelCommandDriver {
         let started = Date()
         let built = model.closureShapes(spec, at: base)
         guard let result = built.result else {
-            model.dropPreview()
-            cmd.choices[ClosureKey.info] = nil
+            // Build 212: der letzte gültige Stand bleibt zu sehen, die Meldung steht im Info-Fenster, OK ist gesperrt
             cmd.choices[ClosureKey.advice] = nil
             return built.error ?? "Maße ungültig."
         }
@@ -576,11 +575,23 @@ struct ClosureInfoCard: View {
 
     @ViewBuilder private var values: some View {
         let lines: [String] = cmd.option(ClosureKey.info, default: "").split(separator: "\n").map(String.init)
+        if let error = cmd.error {
+            // Build 212: Meldung hier statt nur im Eigenschaften-Fenster
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: "xmark.octagon.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                Text(lines.isEmpty ? error : error + " Zu sehen ist der letzte gültige Stand.")
+                    .font(.footnote.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
         if lines.isEmpty {
-            Text(cmd.error == nil ? "Wird gerechnet …" : "Keine Vorschau – siehe Meldung im Eigenschaften-Fenster.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if cmd.error == nil {
+                Text("Wird gerechnet …")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         } else {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in

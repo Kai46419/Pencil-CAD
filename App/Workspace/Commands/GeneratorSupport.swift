@@ -147,6 +147,7 @@ struct GeneratorInfoCard: View {
                 }
             }
             Divider()
+            failure
             values
             warning
         }
@@ -164,10 +165,11 @@ struct GeneratorInfoCard: View {
     @ViewBuilder private var values: some View {
         let lines: [String] = cmd.option(GeneratorKey.info, default: "").split(separator: "\n").map(String.init)
         if lines.isEmpty {
-            Text(cmd.error == nil ? "Wird gerechnet …" : "Keine Vorschau – siehe Meldung im Eigenschaften-Fenster.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if cmd.error == nil {
+                Text("Wird gerechnet …")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         } else {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
@@ -177,6 +179,32 @@ struct GeneratorInfoCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+        }
+    }
+
+    /// Build 212 (Kai: „verschwindet einfach das Bauteil“): passen die Maße nicht, steht hier, warum – das Bauteil
+    /// bleibt im letzten gültigen Stand stehen, statt zu verschwinden.
+    @ViewBuilder private var failure: some View {
+        if let error = cmd.error {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: "xmark.octagon.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                    Text(error)
+                        .font(.footnote.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !cmd.option(GeneratorKey.info, default: "").isEmpty {
+                    Text("Zu sehen ist der letzte gültige Stand. OK geht erst wieder, wenn die Maße passen.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
 

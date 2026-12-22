@@ -1,5 +1,15 @@
 [
  {
+  "build": 212,
+  "date": "22.12.2026",
+  "title": "Generatoren: Bauteil verschwindet nicht mehr bei unpassenden Maßen",
+  "details": [
+   "Passen die Maße nicht zusammen, bleibt das Bauteil im letzten gültigen Stand stehen. Links im Info-Fenster steht in Rot, was nicht passt. OK ist so lange gesperrt.",
+   "Gilt für alle Generatoren, auch für den Verschluss.",
+   "Knauf: Bei M8 und M10 wächst die Nabe jetzt mit der Mutter mit – der Knauf verschwand dort bisher."
+  ]
+ },
+ {
   "build": 211,
   "date": "22.12.2026",
   "title": "Schnittansicht zeigt volle Körper · Generator-Vorschau verschwindet nicht mehr",
@@ -229,19 +239,6 @@
    "Loch im Deckel mit einstellbarem Durchmesser – bei allen fünf Verschlüssen.",
    "Verschluss an beiden Enden: das Rohr bekommt oben und unten denselben Verschluss, dazu zwei gleiche Deckel.",
    "Schneller: „Deckel zeigen“, die Schnittansicht und das Zurückstellen eines Werts rechnen nicht mehr neu. Dauert eine Vorschau länger, steht im Info-Fenster, ob die Zeit beim Rechnen oder bei der Anzeige bleibt."
-  ]
- },
- {
-  "build": 192,
-  "date": "21.12.2026",
-  "title": "Neu: Stapelkasten – vorn offener Kasten für Schrauben und Kleinteile",
-  "details": [
-   "ERSTELLEN › Stapelkasten (oder in der Suche „Stapelkasten“): Breite, Tiefe, Höhe, Wand, Boden und Eckenradius eingeben, dazu die Höhe der Frontlippe und die Neigung der Öffnung.",
-   "Stapeln: Nasen oben auf dem Rand greifen in Kerben unten im nächsten Kasten. Kästen gleicher Breite passen aufeinander, auch mit verschiedener Tiefe – sie stehen hinten bündig.",
-   "Etikettenhalter vorn: Das Schild wird von oben eingeschoben und entsteht als eigener Körper. Text auf dem Schild kommt mit dem Schilder-Generator.",
-   "Bis zu vier Fächer nebeneinander, auf Wunsch eine lose Einlage für den Boden (zweite Farbe).",
-   "Anzeige: Schild und Einlage daneben oder eingesetzt, ein zweiter Kasten als Stapel-Vorschau, Schnittansicht durch das Seitenprofil.",
-   "Alles druckt ohne Stützen. Das Reliefmuster an den Seiten folgt mit dem Mustergenerator."
   ]
  }
 ]

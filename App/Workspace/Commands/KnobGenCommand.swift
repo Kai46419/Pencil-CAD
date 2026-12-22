@@ -86,8 +86,8 @@ enum KnobGenCommand: ModelCommandDriver {
         let base: SIMD3<Double> = origin(cmd, spec: spec)
         let built = model.knobShape(spec, at: base)
         guard let shape = built.shape else {
-            model.dropPreview()
-            cmd.choices[GeneratorKey.info] = nil
+            // Build 212 (Kai: „verschwindet einfach das Bauteil“): der letzte gültige Stand bleibt zu sehen, die Meldung
+            // steht im Info-Fenster links, OK ist gesperrt (cmd.error)
             cmd.choices[GeneratorKey.advice] = nil
             return built.error ?? "Maße ungültig."
         }
