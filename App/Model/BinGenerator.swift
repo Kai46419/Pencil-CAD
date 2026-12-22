@@ -18,8 +18,27 @@ enum BinTexture: String, CaseIterable, Identifiable {
     case ribs = "Rillen senkrecht"
     case bands = "Rillen quer"
     case waffle = "Waffel"
+    case honeycomb = "Wabe"
+    case diamond = "Raute"
+    case triangle = "Dreieck"
+    case square = "Quadrat"
+    case round = "Kreis"
+    case heart = "Herz"
 
     var id: Self { self }
+
+    /// Build 221 (Kai: „nicht ins Negative … weil das ja eine Box ist“): Muster als flaches Relief, nie als Loch
+    var relief: BoxWall? {
+        switch self {
+        case .plain, .ribs, .bands, .waffle: return nil
+        case .honeycomb: return .honeycomb
+        case .diamond: return .diamond
+        case .triangle: return .triangle
+        case .square: return .square
+        case .round: return .round
+        case .heart: return .heart
+        }
+    }
 }
 
 /// Maße und Wahl des Stapelkasten-Generators
@@ -95,8 +114,15 @@ struct BinSpec: Equatable {
     /// Länge des geraden Rands oben, von der Rückwand aus
     var flat: Double { back - slopeEnd }
     /// Kerbe: Tiefe in der Wand (dahinter bleiben mindestens 0,6 mm stehen)
-    var notchDepth: Double { min(wall - 0.6, 2.0) }
-    var tabThickness: Double { notchDepth - Self.tabInset - clearance }
+    /// Build 221 (Kai: „ohne dass man an den Seiten die Ausklinkungen sieht“): die Kerbe ist eine Tasche in der
+    /// Unterseite der Wand. Außen bleiben 0,6 mm Wand stehen, innen 0,45 mm – von der Seite sieht man nichts.
+    static let pocketSkin: Double = 0.6
+    static let pocketInner: Double = 0.45
+    /// Breite der Tasche quer zur Wand
+    var notchDepth: Double { min(wall - Self.pocketSkin - Self.pocketInner, 3) }
+    var tabThickness: Double { notchDepth - 2 * clearance }
+    /// Abstand der Nasenmitte von der Außenfläche
+    var tabCenter: Double { Self.pocketSkin + notchDepth / 2 }
     /// Abstand der Nasen von den Ecken
     var tabMargin: Double { max(radius, 4) + 4 }
 
@@ -274,6 +300,53 @@ extension ModelStore {
         return tools
     }
 
+    /// Build 221: Muster als flaches Relief außen auf Seitenwänden und Rückwand – jede Form ist eine 0,6 mm tiefe
+    /// Vertiefung, nie ein Loch. An den Seitenwänden bleiben die Formen unter der Schräge der Öffnung.
+    private func binReliefTools(_ spec: BinSpec, pattern: BoxWall, origin: SIMD3<Double>) -> [PCKShape] {
+        let deep: Double = spec.grooveDepth
+        let low: Double = 6
+        let high: Double = spec.height - 4
+        let inset: Double = spec.radius + 3
+        guard high - low >= 8 else { return [] }
+        let half: Double = spec.width / 2
+        let sideWidth: Double = spec.back - spec.front - 2 * inset
+        let backWidth: Double = spec.width - 2 * inset
+        // Größe der Formen wächst mit dem Kasten, damit es nicht zu viele werden
+        let opening: Double = max(10, max(sideWidth, high - low) / 12)
+        let web: Double = 2
+        let middleX: Double = (spec.front + spec.back) / 2
+        let middleZ: Double = (low + high) / 2
+        let rise: Double = tan(spec.slope * Double.pi / 180)
+        var tools: [PCKShape] = []
+        for side in [-1.0, 1.0] {
+            guard sideWidth >= opening + 2 else { continue }
+            let axes = GrilleAxes(origin: origin + SIMD3<Double>(middleX, side * (half + 1), middleZ),
+                                  u: SIMD3<Double>(1, 0, 0), v: SIMD3<Double>(0, 0, 1))
+            let wires = WallPattern.wires(pattern, width: sideWidth, height: high - low, opening: opening, web: web,
+                                          axes: axes) { point in
+                // 3 mm unter der Schräge der Öffnung bleiben
+                let limit: Double = spec.lip + (middleX + point.x - spec.slopeStart) * rise - 3
+                return middleZ + point.y <= limit
+            }
+            for wire in wires {
+                if let prism = PCKShape.prism(profileWires: [wire], direction: SIMD3<Double>(0, -side * (1 + deep), 0)) {
+                    tools.append(prism)
+                }
+            }
+        }
+        if backWidth >= opening + 2 {
+            let axes = GrilleAxes(origin: origin + SIMD3<Double>(spec.back + 1, 0, middleZ),
+                                  u: SIMD3<Double>(0, 1, 0), v: SIMD3<Double>(0, 0, 1))
+            let wires = WallPattern.wires(pattern, width: backWidth, height: high - low, opening: opening, web: web, axes: axes)
+            for wire in wires {
+                if let prism = PCKShape.prism(profileWires: [wire], direction: SIMD3<Double>(-(1 + deep), 0, 0)) {
+                    tools.append(prism)
+                }
+            }
+        }
+        return tools
+    }
+
     /// Quader zwischen zwei Ecken
     private func binBlock(from low: SIMD3<Double>, to high: SIMD3<Double>) -> PCKShape? {
         let size: SIMD3<Double> = high - low
@@ -313,7 +386,7 @@ extension ModelStore {
         guard spec.clearance >= 0, spec.clearance <= 1 else { return (nil, "Spiel zwischen 0 und 1 mm wählen.") }
         if spec.tabs {
             guard spec.tabThickness >= 0.7 else {
-                let need: Double = 0.6 + BinSpec.tabInset + spec.clearance + 0.7
+                let need: Double = BinSpec.pocketSkin + BinSpec.pocketInner + 2 * spec.clearance + 0.7
                 let text: String = need.formatted(.number.precision(.fractionLength(0...1)))
                 return (nil, "Für Stapelnasen muss die Wand mindestens \(text) mm dick sein.")
             }
@@ -350,7 +423,11 @@ extension ModelStore {
         var tools: [PCKShape] = []
         // Struktur der Außenwände: gezackte Werkzeuge, die mit in den einen Schnitt gehen
         if spec.texture != .plain, spec.grooveDepth >= 0.3 {
-            tools += binTextureTools(spec, origin: origin)
+            if let pattern = spec.texture.relief {
+                tools += binReliefTools(spec, pattern: pattern, origin: origin)
+            } else {
+                tools += binTextureTools(spec, origin: origin)
+            }
         }
 
         // Fächer nebeneinander, bis über die Oberkante
@@ -392,14 +469,14 @@ extension ModelStore {
             var wires: [[NSNumber]] = [BoxProfile.roundedRect(center: level, sizeX: spec.depth + 12,
                                                               sizeY: spec.width + 12, radius: 0)]
             let thick: Double = spec.tabThickness
-            let offsetY: Double = spec.width / 2 - BinSpec.tabInset - thick / 2
+            let offsetY: Double = spec.width / 2 - spec.tabCenter
             for x in sideTabs {
                 for side in [-1.0, 1.0] {
                     let center: SIMD3<Double> = level + SIMD3<Double>(x, side * offsetY, 0)
                     wires.append(BoxProfile.roundedRect(center: center, sizeX: BinSpec.tabLength, sizeY: thick, radius: 0))
                 }
             }
-            let backX: Double = spec.back - BinSpec.tabInset - thick / 2
+            let backX: Double = spec.back - spec.tabCenter
             for y in backTabs {
                 let center: SIMD3<Double> = level + SIMD3<Double>(backX, y, 0)
                 wires.append(BoxProfile.roundedRect(center: center, sizeX: thick, sizeY: BinSpec.tabLength, radius: 0))
@@ -414,7 +491,10 @@ extension ModelStore {
             let deep: Double = spec.notchDepth
             let high: Double = BinSpec.tabHeight + 0.4
             let long: Double = BinSpec.tabLength + 2 * (spec.clearance + 0.2)
-            let profile: [(Double, Double)] = [(-1, -1), (deep, -1), (deep, high), (-1, high + deep + 1)]
+            // Tasche von unten, außen und innen geschlossen; das Dach ist ein Giebel und druckt ohne Stützen
+            let skin: Double = BinSpec.pocketSkin
+            let profile: [(Double, Double)] = [(skin, -1), (skin + deep, -1), (skin + deep, high),
+                                               (skin + deep / 2, high + deep / 2), (skin, high)]
             for x in spec.sideNotches {
                 for side in [-1.0, 1.0] {
                     var points: [NSNumber] = []

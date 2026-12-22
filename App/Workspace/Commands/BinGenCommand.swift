@@ -184,7 +184,7 @@ enum BinGenCommand: ModelCommandDriver {
             return "Unter 1,6 mm Wand sind es mit der 0,4er Düse weniger als vier Bahnen – der Kasten wird weich."
         }
         if spec.tabs, spec.tabThickness < 0.9 {
-            return "Die Stapelnasen sind nur \(number(spec.tabThickness)) mm stark. Ab 2,4 mm Wand werden sie stabiler."
+            return "Die Stapelnasen sind nur \(number(spec.tabThickness, 2)) mm stark, weil ihre Taschen ganz in der Wand liegen. Ab 3 mm Wand werden sie stabiler."
         }
         if spec.tabs, spec.sideTabs.count < 2, spec.depth >= 140 {
             return "Auf dem geraden Rand hat je Seite nur eine Nase Platz. Mit steilerer Neigung werden es zwei."

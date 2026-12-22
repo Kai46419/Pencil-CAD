@@ -1,5 +1,16 @@
 [
  {
+  "build": 221,
+  "date": "22.12.2026",
+  "title": "Stapelkasten: Nasen greifen unsichtbar ein, Wandmuster als Relief",
+  "details": [
+   "Die Kerben für die Stapelnasen sind jetzt Taschen in der Unterseite der Wand. Außen bleibt die Wand geschlossen – von der Seite sieht man keine Ausklinkung mehr.",
+   "Die Nasen sitzen dafür mittig auf dem Rand und sind schmaler (bei 2,4 mm Wand etwa 0,75 mm). Ab 3 mm Wand werden sie kräftiger.",
+   "Wände außen › Struktur: neu Wabe, Raute, Dreieck, Quadrat, Kreis und Herz – als flaches Relief, 0,6 mm tief. Es entstehen keine Löcher, der Kasten bleibt dicht.",
+   "An den Seitenwänden bleiben die Formen unter der Schräge der Öffnung."
+  ]
+ },
+ {
   "build": 220,
   "date": "22.12.2026",
   "title": "Extrudieren: Skizzenform direkt als Gitter aufziehen",
@@ -209,17 +220,6 @@
    "Dazu glatte Umlenkrollen mit Borden und Scheiben mit Keilrille.",
    "Bohrung rund, als D-Welle oder Sechskant; Nabe mit Querloch für eine Madenschraube M3.",
    "Die Nutform ist aus den Kennradien der Riemenprofile aufgebaut und mit echten Riemen noch nicht erprobt – bitte erst eine kleine Scheibe zur Probe drucken."
-  ]
- },
- {
-  "build": 201,
-  "date": "22.12.2026",
-  "title": "Neu: Haken-Generator – Wandhaken und Gabeln",
-  "details": [
-   "ERSTELLEN › Haken (oder in der Suche „Haken“): Weite der Öffnung, Höhe der Lippe, Stärke, Breite und Höhe der Rückplatte eingeben.",
-   "Die Rundung innen ist einstellbar: klein für einen Kleiderhaken, groß für eine Gabel, in der eine Stange oder ein Werkzeugstiel liegt.",
-   "Ein bis vier Schraublöcher über der Lippe, damit der Schraubendreher herankommt; M3, M4 oder Holzschrauben 3,5, mit Senkung.",
-   "Der Haken liegt auf der Seite: so gedruckt laufen die Schichten durch Arm und Platte und er trägt am meisten."
   ]
  }
 ]

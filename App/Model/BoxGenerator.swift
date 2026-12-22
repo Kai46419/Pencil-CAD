@@ -258,6 +258,56 @@ enum BoxProfile {
     }
 }
 
+/// Build 221: Konturen eines Wandmusters – gemeinsam für die Löcher in den Wänden der Box und das Relief auf den
+/// Wänden des Stapelkastens
+enum WallPattern {
+    /// Konturen des Musters in einem Feld width × height um den Ursprung der Achsen. keep: alle Eckpunkte einer
+    /// Öffnung müssen es erfüllen (z. B. unter der Schräge des Stapelkastens bleiben).
+    static func wires(_ pattern: BoxWall, width: Double, height: Double, opening: Double, web: Double, axes: GrilleAxes,
+                      keep: (SIMD2<Double>) -> Bool = { _ in true }) -> [[NSNumber]] {
+        guard pattern != .plain else { return [] }
+        if pattern == .heart {
+            return BoxHearts.wires(width: width, height: height, size: opening, web: web, axes: axes, keep: keep)
+        }
+        var grille = GrilleSpec()
+        grille.frame = .rectangle
+        grille.length = width + 2
+        grille.width = height + 2
+        grille.corner = 0
+        grille.border = 1
+        grille.opening = opening
+        grille.web = web
+        grille.clipped = false
+        switch pattern {
+        case .honeycomb, .plain, .heart: grille.kind = .honeycomb
+        case .diamond:
+            grille.kind = .diamond
+            grille.stretch = 1.7
+        case .triangle: grille.kind = .triangle
+        case .square: grille.kind = .square
+        case .round: grille.kind = .roundStaggered
+        }
+        guard let layout = GrilleLayout.cells(grille).result else { return [] }
+        var result: [[NSNumber]] = []
+        for cell in layout.cells {
+            var corners: [SIMD2<Double>] = []
+            switch cell {
+            case .polygon(let points):
+                corners = points
+            case .circle(let center, let radius):
+                corners = [center + SIMD2<Double>(radius, 0), center - SIMD2<Double>(radius, 0),
+                           center + SIMD2<Double>(0, radius), center - SIMD2<Double>(0, radius)]
+            case .slot(let from, let to, _):
+                corners = [from, to]
+            }
+            guard corners.allSatisfy(keep) else { continue }
+            let code = GrilleLayout.wire(cell, axes: axes, rounding: 0)
+            if !code.isEmpty { result.append(code) }
+        }
+        return result
+    }
+}
+
 /// Build 216: Herzen als Wandmuster – versetzte Reihen, jedes Herz ein Vieleck aus der bekannten Herzkurve
 enum BoxHearts {
     /// Umriss eines Herzens der Breite size um die Mitte center (Spitze nach unten), gegen den Uhrzeigersinn
@@ -278,7 +328,8 @@ enum BoxHearts {
     }
 
     /// Konturen aller Herzen in einem Feld width × height (Mitte im Ursprung der Achsen)
-    static func wires(width: Double, height: Double, size: Double, web: Double, axes: GrilleAxes) -> [[NSNumber]] {
+    static func wires(width: Double, height: Double, size: Double, web: Double, axes: GrilleAxes,
+                      keep: (SIMD2<Double>) -> Bool = { _ in true }) -> [[NSNumber]] {
         let tall: Double = size * 29 / 32
         let stepX: Double = size + web
         let stepY: Double = tall + web
@@ -294,6 +345,7 @@ enum BoxHearts {
             for column in 0..<count {
                 let x: Double = (Double(column) - Double(count - 1) / 2) * stepX
                 let points = outline(center: SIMD2<Double>(x, y), size: size)
+                guard points.allSatisfy(keep) else { continue }
                 var code: [NSNumber] = []
                 for index in points.indices {
                     let a: SIMD3<Double> = axes.world(points[index])
@@ -564,35 +616,8 @@ extension ModelStore {
             let axes = GrilleAxes(origin: origin + wall.0 + SIMD3<Double>(0, 0, (low + high) / 2), u: wall.1,
                                   v: SIMD3<Double>(0, 0, 1))
             let through: SIMD3<Double> = wall.2 * (spec.wall + 2)
-            var wires: [[NSNumber]] = []
-            if spec.wallPattern == .heart {
-                wires = BoxHearts.wires(width: fieldWidth, height: fieldHeight, size: spec.wallOpening, web: spec.wallWeb,
-                                        axes: axes)
-            } else {
-                var grille = GrilleSpec()
-                grille.frame = .rectangle
-                grille.length = fieldWidth + 2
-                grille.width = fieldHeight + 2
-                grille.corner = 0
-                grille.border = 1
-                grille.opening = spec.wallOpening
-                grille.web = spec.wallWeb
-                grille.clipped = false
-                switch spec.wallPattern {
-                case .honeycomb, .plain, .heart: grille.kind = .honeycomb
-                case .diamond:
-                    grille.kind = .diamond
-                    grille.stretch = 1.7
-                case .triangle: grille.kind = .triangle
-                case .square: grille.kind = .square
-                case .round: grille.kind = .roundStaggered
-                }
-                guard let layout = GrilleLayout.cells(grille).result else { continue }
-                for cell in layout.cells {
-                    let code = GrilleLayout.wire(cell, axes: axes, rounding: 0)
-                    if !code.isEmpty { wires.append(code) }
-                }
-            }
+            let wires: [[NSNumber]] = WallPattern.wires(spec.wallPattern, width: fieldWidth, height: fieldHeight,
+                                                        opening: spec.wallOpening, web: spec.wallWeb, axes: axes)
             for wire in wires {
                 if let prism = PCKShape.prism(profileWires: [wire], direction: through) { tools.append(prism) }
             }
