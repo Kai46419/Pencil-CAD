@@ -1,5 +1,16 @@
 [
  {
+  "build": 220,
+  "date": "22.12.2026",
+  "title": "Extrudieren: Skizzenform direkt als Gitter aufziehen",
+  "details": [
+   "Im Fenster Extrudieren gibt es bei gewählter Skizzenform die Zeile „Als Gitter aufziehen“: Wabe, Raute, Dreieck, Quadrat, Rundloch oder Langloch antippen.",
+   "Das wechselt mit derselben Form in den Mustergenerator. Dort zieht ein blauer Pfeil in der Mitte der Form die Dicke der Platte auf, in Schritten von 0,5 mm.",
+   "Nach dem Ziehen rechnet das Muster kurz nach. Öffnung, Steg und Randabstand stellst du rechts ein.",
+   "Aus Build 219: Stapelkasten mit geriffelten Wänden (Rillen senkrecht, quer, Waffel)."
+  ]
+ },
+ {
   "build": 219,
   "date": "22.12.2026",
   "title": "Stapelkasten: Wände außen geriffelt",
@@ -209,19 +220,6 @@
    "Die Rundung innen ist einstellbar: klein für einen Kleiderhaken, groß für eine Gabel, in der eine Stange oder ein Werkzeugstiel liegt.",
    "Ein bis vier Schraublöcher über der Lippe, damit der Schraubendreher herankommt; M3, M4 oder Holzschrauben 3,5, mit Senkung.",
    "Der Haken liegt auf der Seite: so gedruckt laufen die Schichten durch Arm und Platte und er trägt am meisten."
-  ]
- },
- {
-  "build": 200,
-  "date": "22.12.2026",
-  "title": "Neu: Schellen-Generator – Schnappclip und Sattelschelle",
-  "details": [
-   "ERSTELLEN › Schelle (oder in der Suche „Schelle“): Halter für Rohre und Kabel von 2 bis 160 mm.",
-   "Schnappclip: die Leitung rastet von vorn ein. Bis zu acht Ringe nebeneinander, Halt in drei Stufen.",
-   "Sattelschelle: Bügel über dem Rohr mit zwei Füßen zum Anschrauben.",
-   "Schraublöcher für M3, M4 oder Holzschrauben 3,5 mit Senkung – oder ohne Löcher zum Kleben.",
-   "Das Info-Fenster nennt die Öffnung und schätzt, wie stark sich die Arme beim Einrasten dehnen.",
-   "Die Schelle liegt auf der Seite: so gedruckt halten die Arme."
   ]
  }
 ]

@@ -301,6 +301,58 @@ enum GrilleGenCommand: ModelCommandDriver {
     }
 }
 
+extension GrilleGenCommand {
+    /// Build 220: wartet kurz, bevor nach dem Ziehen am Pfeil neu gerechnet wird (das Muster braucht Zeit)
+    private static var pendingDrag: Task<Void, Never>?
+
+    /// Build 220 (Kai: „beim Extrudieren … direkt die Waben aufziehen“): Mustergenerator mit einer Skizzenform und
+    /// einem Muster beginnen – aus dem Fenster Extrudieren heraus.
+    static func start(pattern id: String, region: RegionRef, thickness: Double, _ ws: Workspace) {
+        ws.start(.genGrille)
+        guard let cmd = ws.command, cmd.id == .genGrille else { return }
+        cmd.choices[GrilleKey.target] = "shape"
+        setTarget(cmd, shape: true)
+        cmd.setItems(GrilleKey.shape, [.region(region)])
+        if let kind = GrilleKind(rawValue: id) {
+            cmd.choices[GrilleKey.kind] = kind.rawValue
+            cmd.putNumber(GrilleKey.stretch, kind.usualStretch)
+        }
+        if thickness >= 0.4 { cmd.putNumber(GrilleKey.thickness, min(thickness, 50)) }
+        CommandCache.refreshNow(cmd, ws)
+    }
+
+    /// Blauer Pfeil in der Mitte der gewählten Skizzenform: zieht die Dicke der Gitterplatte auf
+    static func handles(_ cmd: ModelCommand, _ ws: Workspace) -> [DragHandle] {
+        guard usesShape(cmd), let ref = CommandPicks.regions(cmd, GrilleKey.shape).first,
+              ws.model.sketches.indices.contains(ref.sketch),
+              ws.model.sketches[ref.sketch].regions.indices.contains(ref.region) else { return [] }
+        let sketch = ws.model.sketches[ref.sketch]
+        let polygon: [Point2] = sketch.regions[ref.region].polygon
+        guard !polygon.isEmpty else { return [] }
+        var sum = Point2(0, 0)
+        for point in polygon { sum += point }
+        let center: SIMD3<Double> = sketch.plane.world(sum / Double(polygon.count))
+        let normal: SIMD3<Double> = simd_normalize(sketch.plane.normal)
+        return [DragHandle(kind: .command(GrilleKey.thickness), axisOrigin: SIMD3<Float>(center),
+                           direction: SIMD3<Float>(normal), value: cmd.number(GrilleKey.thickness, default: 2),
+                           color: Workspace.handleBlue)]
+    }
+
+    static func apply(handle: HandleKind, value: Double, _ cmd: ModelCommand, _ ws: Workspace) {
+        guard case .command(let key) = handle, key == GrilleKey.thickness else { return }
+        let snapped: Double = min(max((value * 2).rounded() / 2, 0.5), 50)
+        guard abs(snapped - cmd.number(key, default: 2)) > 1e-9 else { return }
+        cmd.putNumber(key, snapped)
+        // Erst rechnen, wenn der Pfeil einen Moment stillsteht
+        pendingDrag?.cancel()
+        pendingDrag = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            CommandCache.refreshNow(cmd, ws)
+        }
+    }
+}
+
 private struct GrilleRows: View {
     @ObservedObject var cmd: ModelCommand
     let ws: Workspace

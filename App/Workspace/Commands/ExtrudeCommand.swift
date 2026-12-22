@@ -812,8 +812,21 @@ private struct ExtrudeRows: View {
             } else {
                 faceRows(summary)
             }
+            // Build 220 (Kai: „beim Extrudieren direkt die Möglichkeit, daraus ein Muster zu generieren, also
+            // aufzuziehen“): ein Muster antippen wechselt mit dieser Form in den Mustergenerator; die Dicke zieht
+            // man dort am blauen Pfeil auf
+            if usesRegions, !editing, let region = ExtrudeCommand.regionRefs(cmd).first {
+                CommandSegmentRow(title: "Als Gitter aufziehen", options: Self.patternOptions, selected: "") { id in
+                    GrilleGenCommand.start(pattern: id, region: region,
+                                           thickness: abs(cmd.number(Key.distance, default: 0)), ws)
+                }
+            }
         }
     }
+
+    private static let patternOptions: [CommandChoice] = [GrilleKind.honeycomb, .diamond, .triangle, .square,
+                                                          .roundStaggered, .slot]
+        .map { CommandChoice(id: $0.rawValue, title: $0.rawValue) }
 
     // MARK: Flächen (Press Pull)
 
