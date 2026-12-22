@@ -402,7 +402,8 @@ private struct GrilleRows: View {
     @ViewBuilder private var details: some View {
         CommandNumberRow(title: "Muster drehen", cmd: cmd, key: Key.angle, fallback: 0, unit: "°", workspace: ws,
                          adjust: { min(max($0, -180), 180) })
-        if kind.polygonal, kind != .louver, !usesShape {
+        // Build 218: in einer Skizzenform lassen sich alle Muster am Randabstand anschneiden
+        if kind != .louver, usesShape || kind.polygonal {
             CommandOptionRow(title: "Öffnungen am Rand", cmd: cmd, key: Key.edge, options: Self.edges, fallback: "whole",
                              workspace: ws)
         }

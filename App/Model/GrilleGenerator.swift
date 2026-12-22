@@ -521,6 +521,28 @@ enum GrilleLayout {
         }
     }
 
+    /// Build 218 (Kai: „dass dann auch halbe Muster eingefügt werden, so dass wir einen gleichmäßigen Randabstand
+    /// haben“): Öffnungen, die über den Randabstand hinausragen, aber noch in die Form reichen. Sie werden am
+    /// Randabstand abgeschnitten (grillePlate).
+    static func edgeCells(_ spec: GrilleSpec, in outline: GrilleOutline, margin: Double) -> [GrilleCell] {
+        guard spec.kind != .louver else { return [] }
+        let middle: SIMD2<Double> = (outline.low + outline.high) / 2
+        let reach: Double = simd_distance(outline.low, outline.high) / 2
+        let built = cells(spec, center: middle, reach: reach, span: 2 * reach, boundary: []) { cell in
+            guard !outline.fits(cell, margin: margin) else { return false }
+            switch cell {
+            case .polygon(let points):
+                for point in points where outline.contains(point) { return true }
+                return false
+            case .circle(let center, _):
+                return outline.contains(center)
+            case .slot(let from, let to, _):
+                return outline.contains(from) || outline.contains(to)
+            }
+        }
+        return built.result?.cells ?? []
+    }
+
     /// Kern: Raster, Stege, Auswahl. center = Mitte des Felds, fieldReach = sein größter Abstand davon, span = seine
     /// Ausdehnung in Längsrichtung des Musters (für Lamellen), boundary = Rand zum Anschneiden (leer = nur ganze
     /// Öffnungen), fits = liegt die Öffnung ganz im Feld?
@@ -845,7 +867,34 @@ extension ModelStore {
         }
         guard let plate = PCKShape.prism(profileWires: wires, direction: plane.normal * spec.thickness),
               plate.volume > 1e-6 else { return (nil, nil, 0, failed) }
-        return (plate, layout, outline.area, nil)
+        guard spec.clipped else { return (plate, layout, outline.area, nil) }
+        // Build 218: Öffnungen am Rand anschneiden. Sie werden als Prismen gebaut, um ein Band der Breite des
+        // Randabstands entlang des Umrisses gekürzt und dann aus der Platte geschnitten – so bleibt rundum genau
+        // der Randabstand stehen. Gelingt ein Schritt nicht, bleibt die Platte mit den ganzen Öffnungen.
+        let edge: [GrilleCell] = GrilleLayout.edgeCells(spec, in: outline, margin: spec.border)
+        guard !edge.isEmpty, edge.count <= 500 else { return (plate, layout, outline.area, nil) }
+        let normal: SIMD3<Double> = plane.normal
+        let lowAxes = GrilleAxes(origin: plane.origin - normal * 1, u: plane.u, v: plane.v)
+        var tools: [PCKShape] = []
+        for cell in edge {
+            let code = GrilleLayout.wire(cell, axes: lowAxes, rounding: rounding)
+            if !code.isEmpty, let prism = PCKShape.prism(profileWires: [code], direction: normal * (spec.thickness + 2)) {
+                tools.append(prism)
+            }
+        }
+        guard !tools.isEmpty,
+              let band = PCKShape.thinPrism(profileWires: profileWires(region, plane: plane, offset: -2),
+                                            planeOrigin: plane.origin - normal * 2, planeNormal: normal,
+                                            thickness: spec.border, side: 1, direction: normal * (spec.thickness + 4)),
+              let all = PCKShape.compound(tools),
+              let inside = all.cutting(band, fuzzy: 0), inside.volume > 1e-6,
+              let trimmed = plate.cutting(inside, fuzzy: 0),
+              trimmed.volume > 1e-6, trimmed.volume < plate.volume else { return (plate, layout, outline.area, nil) }
+        var result: GrilleLayoutResult = layout
+        result.cut = tools.count
+        result.cells += edge
+        result.open += (plate.volume - trimmed.volume) / spec.thickness
+        return (trimmed, result, outline.area, nil)
     }
 
     /// Muster in eine ebene Fläche eines Körpers schneiden (Kai: „Ja, ich möchte die auch schneiden können“).

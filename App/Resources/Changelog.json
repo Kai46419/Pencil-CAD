@@ -1,5 +1,16 @@
 [
  {
+  "build": 218,
+  "date": "22.12.2026",
+  "title": "Muster in freier Form: angeschnittene Öffnungen, gleichmäßiger Randabstand",
+  "details": [
+   "Liegt das Muster in einer Skizzenform, werden die Öffnungen am Rand jetzt angeschnitten. Rundum bleibt genau der eingestellte Abstand zum Rand stehen.",
+   "Das gilt für alle Muster, auch für Kreise und Langlöcher. Unter „Feinheiten › Öffnungen am Rand“ lässt sich auf „Nur ganze“ zurückstellen.",
+   "Das Anschneiden braucht etwas mehr Rechenzeit. Gelingt es bei einer Form nicht, bleiben die ganzen Öffnungen stehen.",
+   "Beim Schneiden in eine Körperfläche bleibt es vorerst bei ganzen Öffnungen."
+  ]
+ },
+ {
   "build": 217,
   "date": "22.12.2026",
   "title": "Generatoren im Menü ERSTELLEN wieder offen",
@@ -212,19 +223,6 @@
    "Schrauben M3 bis M10 mit den Maßen für Loch, Schlüsselweite und Taschentiefe.",
    "Nabe in wählbarer Höhe, Kanten auf Wunsch angefast.",
    "Der Knauf liegt mit der Außenseite auf dem Druckbett und druckt ohne Stützen. Die Schnittansicht zeigt Loch und Tasche."
-  ]
- },
- {
-  "build": 198,
-  "date": "22.12.2026",
-  "title": "Neu: Rohrverbinder – Adapter, Muffe, Reduzierung, Schlauchtülle",
-  "details": [
-   "ERSTELLEN › Rohrverbinder (oder in der Suche „Rohrverbinder“): gerader Verbinder zwischen zwei Rohren oder Schläuchen.",
-   "Für jedes Ende wählbar: „Steckt in“ (Innen-Ø des Gegenstücks), „Geht über“ (Außen-Ø des Gegenstücks) oder „Schlauchtülle“ mit Rippen.",
-   "Wand, Spiel und Konus der Steckflächen einstellbar; innen auf Wunsch ein Anschlag, an dem das Rohr anliegt.",
-   "Der Übergang zwischen zwei Durchmessern ist flacher als 45° – der Verbinder steht aufrecht und druckt ohne Stützen.",
-   "Info-Fenster links: Länge, größter Durchmesser, Durchlass innen, Material. Schnittansicht zeigt das Innere.",
-   "Winkel, T- und Y-Stücke folgen später."
   ]
  }
 ]
